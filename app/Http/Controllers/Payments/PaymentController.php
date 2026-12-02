@@ -64,6 +64,13 @@ class PaymentController extends Controller
         $parties = ($receipt ? Customer::query() : Supplier::query())
             ->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']);
 
+        // Deep-link support (e.g. from Udhaar/Khata "Paisa Aaya/Diya"): pre-select
+        // the party when ?party=ID is a valid active party.
+        $preselectParty = $request->integer('party') ?: null;
+        if ($preselectParty && ! $parties->contains('id', $preselectParty)) {
+            $preselectParty = null;
+        }
+
         $open = $receipt
             ? SalesInvoice::where('status', 'posted')->whereColumn('amount_paid', '<', 'total')
                 ->orderBy('invoice_date')->get(['id', 'customer_id as party_id', 'number', 'invoice_date as date', 'currency', 'total', 'amount_paid'])
@@ -94,6 +101,7 @@ class PaymentController extends Controller
             'baseCurrency' => $base,
             'currencies' => array_keys($rates),
             'rates' => $rates,
+            'preselectParty' => $preselectParty,
         ]);
     }
 

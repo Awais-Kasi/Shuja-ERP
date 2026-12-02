@@ -34,6 +34,7 @@ export default function CreatePayment({
     baseCurrency,
     currencies,
     rates,
+    preselectParty,
 }: {
     direction: string;
     parties: Party[];
@@ -43,6 +44,7 @@ export default function CreatePayment({
     baseCurrency: string;
     currencies: string[];
     rates: Record<string, number>;
+    preselectParty: number | null;
 }) {
     const receipt = direction === 'receive';
     const base = receipt ? '/sales/receipts' : '/purchase/payments';
@@ -62,8 +64,8 @@ export default function CreatePayment({
 
     const [alloc, setAlloc] = useState<Record<number, string>>({});
     const form = useForm({
-        party_id: '',
-        account_id: '',
+        party_id: preselectParty ? String(preselectParty) : '',
+        account_id: accounts[0] ? String(accounts[0].id) : '',
         payment_date: today,
         amount: '',
         currency: baseCurrency,

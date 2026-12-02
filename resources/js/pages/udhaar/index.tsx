@@ -2,7 +2,9 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowDownLeft,
     ArrowUpRight,
+    Banknote,
     BookOpen,
+    HandCoins,
     MessageCircle,
     Phone,
 } from 'lucide-react';
@@ -173,6 +175,28 @@ export default function Udhaar({ receivables, payables }: Props) {
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center justify-end gap-2">
+                                                    <Link
+                                                        href={
+                                                            isLena
+                                                                ? `/sales/receipts/create?party=${p.id}`
+                                                                : `/purchase/payments/create?party=${p.id}`
+                                                        }
+                                                        title={
+                                                            isLena
+                                                                ? 'Is customer se paisa aaya — likhein'
+                                                                : 'Is supplier ko paisa diya — likhein'
+                                                        }
+                                                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white ${isLena ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`}
+                                                    >
+                                                        {isLena ? (
+                                                            <HandCoins className="size-3.5" />
+                                                        ) : (
+                                                            <Banknote className="size-3.5" />
+                                                        )}{' '}
+                                                        {isLena
+                                                            ? 'Paisa Aaya'
+                                                            : 'Paisa Diya'}
+                                                    </Link>
                                                     {isLena && (
                                                         <a
                                                             href={whatsappUrl(
