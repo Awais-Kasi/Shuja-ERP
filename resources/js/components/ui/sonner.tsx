@@ -1,11 +1,8 @@
-import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useAppearance } from '@/hooks/use-appearance';
-import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import { Toaster as Sonner, toast, type ToasterProps } from 'sonner';
 
 function Toaster({ ...props }: ToasterProps) {
     const { appearance } = useAppearance();
-
-    useFlashToast();
 
     return (
         <Sonner
@@ -24,4 +21,4 @@ function Toaster({ ...props }: ToasterProps) {
     );
 }
 
-export { Toaster };
+export { Toaster, toast };

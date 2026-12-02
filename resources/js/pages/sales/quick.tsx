@@ -396,8 +396,8 @@ export default function QuickSale({
                     >
                         <Zap className="size-4" />{' '}
                         {form.processing
-                            ? 'Post ho raha hai…'
-                            : 'Bikri Post Karein'}
+                            ? 'Save ho rahi hai…'
+                            : 'Bikri Pakki Karein'}
                     </Button>
                 </div>
             </form>

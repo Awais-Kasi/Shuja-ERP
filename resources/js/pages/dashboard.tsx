@@ -29,6 +29,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
 
@@ -172,6 +173,8 @@ export default function Dashboard({
 }: DashboardProps) {
     const { auth, tenant } = usePage().props;
     const { can } = usePermissions();
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
     const now = useClock();
     const currency = tenant?.current?.base_currency ?? 'PKR';
     const company = tenant?.current;
@@ -214,6 +217,15 @@ export default function Dashboard({
             permission: 'purchase.payment.manage',
         },
         {
+            title: 'Nai Kharcha',
+            sub: 'Kiraya, bijli, etc.',
+            href: '/expense',
+            icon: Wallet,
+            from: '#ef4444',
+            to: '#991b1b',
+            permission: 'purchase.payment.manage',
+        },
+        {
             title: 'Udhaar',
             sub: 'Lena / Dena',
             href: '/udhaar',
@@ -235,35 +247,35 @@ export default function Dashboard({
 
     const tiles: Tile[] = [
         {
-            label: 'Cash in Hand',
+            label: 'Naqdi (Cash)',
             value: kpis.cash,
             icon: Wallet,
             from: '#10b981',
             to: '#0f766e',
         },
         {
-            label: 'Bank Accounts',
+            label: 'Bank Mein',
             value: kpis.bank,
             icon: Landmark,
             from: '#0ea5e9',
             to: '#2563eb',
         },
         {
-            label: 'Customer Due',
+            label: 'Lena Hai',
             value: kpis.receivables,
             icon: ArrowDownLeft,
             from: '#8b5cf6',
             to: '#6d28d9',
         },
         {
-            label: 'Supplier Due',
+            label: 'Dena Hai',
             value: kpis.payables,
             icon: ArrowUpRight,
             from: '#f43f5e',
             to: '#be185d',
         },
         {
-            label: 'Inventory Value',
+            label: 'Maal (Stock)',
             value: kpis.inventory,
             icon: Boxes,
             from: '#f59e0b',
@@ -519,7 +531,9 @@ export default function Dashboard({
 
                 {/* KPI tiles */}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                    {tiles.map((t, i) => (
+                    {tiles
+                        .filter((t) => !(simple && t.label === 'Net Tax'))
+                        .map((t, i) => (
                         <KpiTile
                             key={t.label}
                             tile={t}
@@ -560,7 +574,8 @@ export default function Dashboard({
                     ))}
                 </div>
 
-                {/* Chart + net position */}
+                {/* Chart + net position — Poora mode only */}
+                {!simple && (
                 <div className="grid gap-4 lg:grid-cols-3">
                     <div
                         className="dash-anim lg:col-span-2"
@@ -619,6 +634,7 @@ export default function Dashboard({
                         </div>
                     </div>
                 </div>
+                )}
 
                 {/* Recent activity + top items */}
                 <div className="grid gap-4 lg:grid-cols-2">
@@ -780,7 +796,8 @@ export default function Dashboard({
                     </div>
                 </div>
 
-                {/* Modules */}
+                {/* Modules — Poora mode only */}
+                {!simple && (
                 <div>
                     <h2 className="text-muted-foreground mb-3 text-sm font-semibold tracking-wide uppercase">
                         Modules
@@ -833,8 +850,10 @@ export default function Dashboard({
                         })}
                     </div>
                 </div>
+                )}
 
-                {/* Fiscal + workspace */}
+                {/* Fiscal + workspace — Poora mode only */}
+                {!simple && (
                 <div className="grid gap-4 lg:grid-cols-2">
                     <div
                         className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
@@ -921,6 +940,7 @@ export default function Dashboard({
                         </dl>
                     </div>
                 </div>
+                )}
             </div>
         </>
     );

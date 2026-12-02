@@ -63,22 +63,28 @@ const navGroups: NavGroupX[] = [
         label: 'Home',
         items: [
             {
-                title: 'Dashboard',
+                title: 'Ghar (Dashboard)',
                 href: '/dashboard',
                 icon: LayoutGrid,
                 permission: 'dashboard.view',
             },
             {
-                title: 'Quick Sale',
+                title: 'Nai Bikri',
                 href: '/sales/quick',
                 icon: Zap,
                 permission: 'sales.invoice.post',
             },
             {
-                title: 'Quick Purchase',
+                title: 'Nai Khareed',
                 href: '/purchase/quick',
                 icon: ShoppingCart,
                 permission: 'purchase.bill.post',
+            },
+            {
+                title: 'Nai Kharcha',
+                href: '/expense',
+                icon: Wallet,
+                permission: 'purchase.payment.manage',
             },
             {
                 title: 'Udhaar (Lena / Dena)',
@@ -93,7 +99,7 @@ const navGroups: NavGroupX[] = [
                 permission: 'accounting.report.view',
             },
             {
-                title: 'Reports',
+                title: 'Saare Reports',
                 href: '/reports',
                 icon: BarChart3,
                 permission: 'dashboard.view',
@@ -101,7 +107,7 @@ const navGroups: NavGroupX[] = [
         ],
     },
     {
-        label: 'Stock',
+        label: 'Maal (Stock)',
         items: [
             {
                 title: 'Items',
@@ -114,12 +120,14 @@ const navGroups: NavGroupX[] = [
                 href: '/inventory/uoms',
                 icon: Ruler,
                 permission: 'inventory.item.view',
+                advanced: true,
             },
             {
                 title: 'Godowns',
                 href: '/inventory/warehouses',
                 icon: Warehouse,
                 permission: 'inventory.item.view',
+                advanced: true,
             },
             {
                 title: 'Stock on Hand',
@@ -132,12 +140,14 @@ const navGroups: NavGroupX[] = [
                 href: '/inventory/stock-ledger',
                 icon: ScrollText,
                 permission: 'inventory.stock.view',
+                advanced: true,
             },
             {
                 title: 'Stock Value',
                 href: '/reports/inventory-valuation',
                 icon: Scale,
                 permission: 'inventory.valuation.view',
+                advanced: true,
             },
             {
                 title: 'Stock Aging',
@@ -157,11 +167,12 @@ const navGroups: NavGroupX[] = [
                 href: '/inventory/transfers',
                 icon: ArrowLeftRight,
                 permission: 'inventory.stock.view',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Purchase (Buy)',
+        label: 'Khareed (Buy)',
         items: [
             {
                 title: 'Suppliers',
@@ -174,27 +185,30 @@ const navGroups: NavGroupX[] = [
                 href: '/purchase/orders',
                 icon: ShoppingCart,
                 permission: 'purchase.order.manage',
+                advanced: true,
             },
             {
                 title: 'Goods Received (GRN)',
                 href: '/purchase/receipts',
                 icon: PackageCheck,
                 permission: 'purchase.grn.create',
+                advanced: true,
             },
             {
                 title: 'Purchase Bills',
                 href: '/purchase/bills',
                 icon: ReceiptText,
                 permission: 'purchase.bill.post',
+                advanced: true,
             },
             {
-                title: 'Supplier Payments',
+                title: 'Paisa Diya (Supplier)',
                 href: '/purchase/payments',
                 icon: Banknote,
                 permission: 'purchase.payment.manage',
             },
             {
-                title: 'Purchase Returns',
+                title: 'Maal Wapsi (Supplier)',
                 href: '/purchase/returns',
                 icon: Undo2,
                 permission: 'purchase.return.create',
@@ -204,17 +218,19 @@ const navGroups: NavGroupX[] = [
                 href: '/purchase/supplier-ledger',
                 icon: BookUser,
                 permission: 'purchase.order.manage',
+                advanced: true,
             },
             {
                 title: 'Purchase Register',
                 href: '/purchase/purchase-register',
                 icon: ClipboardList,
                 permission: 'purchase.order.manage',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Sales (Sell)',
+        label: 'Bikri (Sell)',
         items: [
             {
                 title: 'Customers',
@@ -227,6 +243,7 @@ const navGroups: NavGroupX[] = [
                 href: '/sales/orders',
                 icon: FileText,
                 permission: 'sales.order.manage',
+                advanced: true,
             },
             {
                 title: 'Sales Invoices',
@@ -235,13 +252,13 @@ const navGroups: NavGroupX[] = [
                 permission: 'sales.invoice.post',
             },
             {
-                title: 'Customer Receipts',
+                title: 'Paisa Aaya (Customer)',
                 href: '/sales/receipts',
                 icon: HandCoins,
                 permission: 'sales.receipt.manage',
             },
             {
-                title: 'Sales Returns',
+                title: 'Maal Wapsi (Customer)',
                 href: '/sales/returns',
                 icon: Undo2,
                 permission: 'sales.return.create',
@@ -251,17 +268,20 @@ const navGroups: NavGroupX[] = [
                 href: '/sales/customer-ledger',
                 icon: BookOpen,
                 permission: 'sales.order.manage',
+                advanced: true,
             },
             {
                 title: 'Sales Register',
                 href: '/sales/sales-register',
                 icon: ClipboardList,
                 permission: 'sales.order.manage',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Production',
+        label: 'Banana (Production)',
+        advanced: true,
         items: [
             {
                 title: 'Recipe (BOM)',
@@ -278,7 +298,8 @@ const navGroups: NavGroupX[] = [
         ],
     },
     {
-        label: 'Agent Stock (Consignment)',
+        label: 'Agent ka Maal',
+        advanced: true,
         items: [
             {
                 title: 'Trips (Landed Cost)',
@@ -307,7 +328,7 @@ const navGroups: NavGroupX[] = [
         ],
     },
     {
-        label: 'Reports',
+        label: 'Hisaab-Kitaab (Reports)',
         items: [
             {
                 title: 'Profit & Loss',
@@ -320,6 +341,7 @@ const navGroups: NavGroupX[] = [
                 href: '/accounting/balance-sheet',
                 icon: BookOpen,
                 permission: 'accounting.report.view',
+                advanced: true,
             },
             {
                 title: 'Cash Flow',
@@ -340,12 +362,14 @@ const navGroups: NavGroupX[] = [
                 href: '/reports/aged-receivables',
                 icon: BookUser,
                 permission: 'accounting.report.view',
+                advanced: true,
             },
             {
                 title: 'Payables Aging',
                 href: '/reports/aged-payables',
                 icon: BookUser,
                 permission: 'accounting.report.view',
+                advanced: true,
             },
             {
                 title: 'Sales Tax',
@@ -357,7 +381,7 @@ const navGroups: NavGroupX[] = [
         ],
     },
     {
-        label: 'Staff (HR)',
+        label: 'Mulazim (Staff)',
         items: [
             {
                 title: 'Employees',
@@ -386,7 +410,7 @@ const navGroups: NavGroupX[] = [
         ],
     },
     {
-        label: 'Accountant',
+        label: 'Munshi (Accountant)',
         advanced: true,
         items: [
             {
@@ -459,6 +483,7 @@ const navGroups: NavGroupX[] = [
                 href: '/admin/roles',
                 icon: ShieldCheck,
                 permission: 'role.manage',
+                advanced: true,
             },
             {
                 title: 'Companies',
@@ -471,6 +496,7 @@ const navGroups: NavGroupX[] = [
                 href: '/admin/audit',
                 icon: ScrollText,
                 permission: 'audit.view',
+                advanced: true,
             },
         ],
     },
@@ -486,6 +512,7 @@ export function AppSidebar() {
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <CompanySwitcher />
+                <ModeToggle />
             </SidebarHeader>
 
             <SidebarContent>
@@ -514,7 +541,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <ModeToggle />
                 <NavUser />
                 {version && (
                     <a

@@ -89,6 +89,7 @@ export default function Items({
         uom_id: '' as string,
         sale_price: '' as string,
         standard_cost: '' as string,
+        reorder_level: '' as string,
         valuation_method: '' as string,
         ...accountDefaults('stock'),
     });
@@ -283,6 +284,30 @@ export default function Items({
                                                     }
                                                 />
                                             </div>
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reorder_level">
+                                                Kam ho to batao{' '}
+                                                <span className="text-muted-foreground font-normal">
+                                                    (Jitna stock reh jaye to
+                                                    dashboard par alert aaye)
+                                                </span>
+                                            </Label>
+                                            <Input
+                                                id="reorder_level"
+                                                type="number"
+                                                min="0"
+                                                step="any"
+                                                placeholder="0 = koi alert nahi"
+                                                value={form.data.reorder_level}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        'reorder_level',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
                                         </div>
 
                                         <p className="text-muted-foreground bg-muted/40 rounded-md px-3 py-2 text-xs">

@@ -61,6 +61,7 @@ class ItemController extends Controller
             'cogs_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
             'sale_price' => ['nullable', 'numeric', 'min:0'],
             'standard_cost' => ['nullable', 'numeric', 'min:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         // Derive usability flags from the item type so the new item shows up in the
@@ -71,6 +72,7 @@ class ItemController extends Controller
         $validated['is_sellable'] = true;
         $validated['sale_price'] = $validated['sale_price'] ?? 0;
         $validated['standard_cost'] = $validated['standard_cost'] ?? 0;
+        $validated['reorder_level'] = $validated['reorder_level'] ?? 0;
 
         Item::create($validated);
 

@@ -8,6 +8,7 @@ import {
     Truck,
     Users,
 } from 'lucide-react';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { usePermissions } from '@/hooks/use-permissions';
 
 type ReportLink = {
@@ -15,151 +16,164 @@ type ReportLink = {
     desc: string;
     href: string;
     permission?: string;
+    advanced?: boolean;
 };
 type Group = { label: string; icon: typeof Receipt; reports: ReportLink[] };
 
 const GROUPS: Group[] = [
     {
-        label: 'Sales',
+        label: 'Bikri (Sales)',
         icon: Receipt,
         reports: [
             {
-                title: 'Sales Register',
-                desc: 'Every posted invoice for a period, with tax and totals.',
+                title: 'Bikri Register',
+                desc: 'Ek muddat ki saari bikri (invoices), tax aur total ke sath.',
                 href: '/sales/sales-register',
                 permission: 'sales.order.manage',
             },
             {
-                title: 'Customer Ledger',
-                desc: 'Outstanding balance owed by each customer.',
+                title: 'Customer Khata (Lena)',
+                desc: 'Har customer se kitna lena baqaya hai.',
                 href: '/sales/customer-ledger',
                 permission: 'sales.order.manage',
             },
             {
-                title: 'Aged Receivables',
-                desc: 'What customers owe you, bucketed by how overdue.',
+                title: 'Lena — Umar ke hisaab se',
+                desc: 'Customers se lena, kitna purana hai us hisaab se.',
                 href: '/reports/aged-receivables',
                 permission: 'accounting.report.view',
+                advanced: true,
             },
             {
                 title: 'Sales Tax Return',
-                desc: 'Output vs input tax for a period, tied to the ledger.',
+                desc: 'Ek muddat ka output vs input tax, ledger se juRa.',
                 href: '/reports/sales-tax',
                 permission: 'accounting.report.view',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Purchase',
+        label: 'Khareed (Purchase)',
         icon: ShoppingCart,
         reports: [
             {
-                title: 'Purchase Register',
-                desc: 'Every posted supplier bill for a period, with tax and totals.',
+                title: 'Khareed Register',
+                desc: 'Ek muddat ki saari khareed (bills), tax aur total ke sath.',
                 href: '/purchase/purchase-register',
                 permission: 'purchase.order.manage',
             },
             {
-                title: 'Supplier Ledger',
-                desc: 'Outstanding balance owed to each supplier.',
+                title: 'Supplier Khata (Dena)',
+                desc: 'Har supplier ko kitna dena baqaya hai.',
                 href: '/purchase/supplier-ledger',
                 permission: 'purchase.order.manage',
             },
             {
-                title: 'Aged Payables',
-                desc: 'What you owe suppliers, bucketed by how overdue.',
+                title: 'Dena — Umar ke hisaab se',
+                desc: 'Suppliers ko dena, kitna purana hai us hisaab se.',
                 href: '/reports/aged-payables',
                 permission: 'accounting.report.view',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Inventory',
+        label: 'Maal (Inventory)',
         icon: Boxes,
         reports: [
             {
-                title: 'Stock Balance',
-                desc: 'Quantity and value on hand per item and warehouse.',
+                title: 'Maujooda Stock',
+                desc: 'Har maal aur godown ka mojooda stock aur qeemat.',
                 href: '/inventory/stock-balance',
                 permission: 'inventory.stock.view',
             },
             {
-                title: 'Stock Ledger',
-                desc: 'Every stock movement, in and out, with reasons.',
+                title: 'Stock Khata',
+                desc: 'Har stock ki aamad-o-raft (in/out), wajah ke sath.',
                 href: '/inventory/stock-ledger',
                 permission: 'inventory.stock.view',
+                advanced: true,
             },
             {
-                title: 'Stock Valuation',
-                desc: 'Total value of inventory held, by item.',
+                title: 'Stock ki Qeemat',
+                desc: 'Kul maal ki qeemat, har item ke hisaab se.',
                 href: '/reports/inventory-valuation',
                 permission: 'inventory.valuation.view',
+                advanced: true,
             },
             {
-                title: 'Stock Aging',
-                desc: 'How long stock has been sitting, in age buckets.',
+                title: 'Purana Stock (Aging)',
+                desc: 'Maal kitne arse se paRa hai, umar ke hisaab se.',
                 href: '/reports/stock-aging',
                 permission: 'inventory.valuation.view',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Accounting',
+        label: 'Munshi (Accounting)',
         icon: Landmark,
         reports: [
             {
-                title: 'Trial Balance',
-                desc: 'Every account balance — proof the books balance.',
-                href: '/accounting/trial-balance',
-                permission: 'accounting.report.view',
-            },
-            {
-                title: 'General Ledger',
-                desc: 'All postings to an account over a period.',
-                href: '/accounting/general-ledger',
-                permission: 'accounting.report.view',
-            },
-            {
-                title: 'Income Statement',
-                desc: 'Profit & loss — revenue, cost of sales, expenses.',
+                title: 'Nafa-Nuksan (Profit & Loss)',
+                desc: 'Aamdani, maal ki lagat aur kharchay — kitna munafa.',
                 href: '/accounting/income-statement',
                 permission: 'accounting.report.view',
             },
             {
+                title: 'Trial Balance',
+                desc: 'Har account ka balance — saboot ke books barabar hain.',
+                href: '/accounting/trial-balance',
+                permission: 'accounting.report.view',
+                advanced: true,
+            },
+            {
+                title: 'General Ledger',
+                desc: 'Kisi account par ek muddat ki saari postings.',
+                href: '/accounting/general-ledger',
+                permission: 'accounting.report.view',
+                advanced: true,
+            },
+            {
                 title: 'Balance Sheet',
-                desc: 'Assets, liabilities and equity at a point in time.',
+                desc: 'Assets, liabilities aur equity ek waqt par.',
                 href: '/accounting/balance-sheet',
                 permission: 'accounting.report.view',
+                advanced: true,
             },
             {
                 title: 'Cash Flow',
-                desc: 'Where cash came from and went — operating, investing, financing.',
+                desc: 'Cash kahan se aaya aur kahan gaya.',
                 href: '/accounting/cash-flow',
                 permission: 'accounting.report.view',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Consignment',
+        label: 'Agent ka Maal',
         icon: Truck,
         reports: [
             {
-                title: 'Consignment Stock',
-                desc: 'Goods held by each agent, reconciled to the ledger.',
+                title: 'Agent ke paas Maal',
+                desc: 'Har agent ke paas maal, ledger se barabar.',
                 href: '/consignment/stock',
                 permission: 'consignment.manage',
+                advanced: true,
             },
         ],
     },
     {
-        label: 'Payroll',
+        label: 'Tankhwa (Payroll)',
         icon: Users,
         reports: [
             {
                 title: 'Statutory Report',
-                desc: 'Tax, EOBI and provident-fund totals for a payroll period.',
+                desc: 'Tax, EOBI aur PF ke total ek payroll muddat ke.',
                 href: '/hr/payroll/statutory-report',
                 permission: 'hr.payroll.run',
+                advanced: true,
             },
         ],
     },
@@ -167,9 +181,15 @@ const GROUPS: Group[] = [
 
 export default function ReportsHub() {
     const { can } = usePermissions();
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
     const groups = GROUPS.map((g) => ({
         ...g,
-        reports: g.reports.filter((r) => !r.permission || can(r.permission)),
+        reports: g.reports.filter(
+            (r) =>
+                (!r.permission || can(r.permission)) &&
+                !(simple && r.advanced),
+        ),
     })).filter((g) => g.reports.length > 0);
 
     return (
@@ -178,18 +198,24 @@ export default function ReportsHub() {
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        Reports
+                        Reports (Hisaab-Kitaab)
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        Every report in the system, organised by module. Pick
-                        one to open it.
+                        System ki saari reportein, module ke hisaab se. Kisi ko
+                        kholne ke liye dabayein.
+                        {simple && (
+                            <>
+                                {' '}
+                                Zyada tafseeli (accountant wali) reportein dekhne
+                                ke liye sidebar se <b>"Poora"</b> mode on karein.
+                            </>
+                        )}
                     </p>
                 </div>
 
                 {groups.length === 0 && (
                     <div className="text-muted-foreground rounded-xl border p-10 text-center">
-                        You don't have access to any reports. Ask your
-                        administrator.
+                        Aap ko kisi report ki ijazat nahi. Admin se kahein.
                     </div>
                 )}
 

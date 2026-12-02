@@ -2,9 +2,11 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { FlashMessages } from '@/components/flash-messages';
 import { GuidedTour } from '@/components/guided-tour';
 import { HelpCenter } from '@/components/help-center';
 import { PrintHeader } from '@/components/print-header';
+import { Toaster } from '@/components/ui/sonner';
 import { WelcomeGuide } from '@/components/welcome-guide';
 import type { AppLayoutProps } from '@/types';
 
@@ -25,6 +27,8 @@ export default function AppSidebarLayout({
             </AppContent>
 
             {/* Non-technical-user helpers (render once, globally). */}
+            <Toaster />
+            <FlashMessages />
             <WelcomeGuide />
             <GuidedTour />
             <HelpCenter />

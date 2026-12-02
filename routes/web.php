@@ -19,6 +19,7 @@ use App\Http\Controllers\Consignment\ConsignmentSettlementController;
 use App\Http\Controllers\Consignment\ConsignmentTripController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayBookController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FixedAssets\FixedAssetController;
 use App\Http\Controllers\Hr\AttendanceController;
 use App\Http\Controllers\Hr\EmployeeController;
@@ -82,6 +83,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Everyday "easy" screens
     Route::get('udhaar', [UdhaarController::class, 'index'])->middleware('can:sales.order.manage')->name('udhaar');
     Route::get('day-book', [DayBookController::class, 'index'])->middleware('can:accounting.report.view')->name('day-book');
+    // One-screen business expense ("Nai Kharcha") — posts a balanced journal behind the scenes.
+    Route::get('expense', [ExpenseController::class, 'create'])->middleware('can:purchase.payment.manage')->name('expense.create');
+    Route::post('expense', [ExpenseController::class, 'store'])->middleware('can:purchase.payment.manage')->name('expense.store');
     Route::get('search', [SearchController::class, 'index'])->name('search');
 
     // Active-company switching

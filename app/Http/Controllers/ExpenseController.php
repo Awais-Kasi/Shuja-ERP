@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Ledger\LedgerEntry;
+use App\Ledger\LedgerLine;
+use App\Ledger\PostingEngine;
+use App\Ledger\PostingException;
+use App\Models\Account;
+use App\Support\Tenancy\TenantManager;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * One-screen "Nai Kharcha": the owner picks a friendly category (Kiraya, Bijli,
+ * Transport…), an amount and Cash/Bank, and we post the balanced journal behind
+ * the scenes — so a non-accountant can record a business expense without ever
+ * touching a double-entry voucher. Mirrors Quick Sale/Purchase on the spend side.
+ */
+class ExpenseController extends Controller
+{
+    /** Friendly category key + label -> the expense account code it posts to. */
+    private const CATEGORIES = [
+        ['key' => 'kiraya', 'label' => 'Kiraya (Rent)', 'icon' => 'home', 'code' => '6200'],
+        ['key' => 'bijli', 'label' => 'Bijli / Gas / Paani', 'icon' => 'zap', 'code' => '6300'],
+        ['key' => 'transport', 'label' => 'Transport / Petrol', 'icon' => 'truck', 'code' => '6400'],
+        ['key' => 'mazdoori', 'label' => 'Mazdoori / Labour', 'icon' => 'users', 'code' => '6500'],
+        ['key' => 'tankhwa', 'label' => 'Tankhwa (cash)', 'icon' => 'wallet', 'code' => '6100'],
+        ['key' => 'bank_charges', 'label' => 'Bank Charges', 'icon' => 'landmark', 'code' => '6700'],
+        ['key' => 'deegar', 'label' => 'Deegar (Doosra kharcha)', 'icon' => 'more', 'code' => '6900'],
+    ];
+
+    public function create(TenantManager $tenant): Response
+    {
+        return Inertia::render('expense/create', [
+            'categories' => array_map(
+                fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'icon' => $c['icon']],
+                self::CATEGORIES,
+            ),
+            'accounts' => Account::whereIn('control_type', ['cash', 'bank'])->where('is_group', false)
+                ->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'control_type']),
+            'today' => now()->toDateString(),
+            'baseCurrency' => $tenant->get()->base_currency,
+        ]);
+    }
+
+    public function store(Request $request, PostingEngine $engine, TenantManager $tenant): RedirectResponse
+    {
+        $validated = $request->validate([
+            'category' => ['required', Rule::in(array_column(self::CATEGORIES, 'key'))],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
+            'expense_date' => ['required', 'date'],
+            'paid_to' => ['nullable', 'string', 'max:150'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $category = collect(self::CATEGORIES)->firstWhere('key', $validated['category']);
+
+        // Expense account (6xxx) and the chosen Cash/Bank account — both company-scoped.
+        $expenseAccount = Account::where('code', $category['code'])->where('is_group', false)->first();
+        if (! $expenseAccount) {
+            return back()->withErrors(['category' => 'Is kharche ka khata nahi mila. Admin se kahein.'])->withInput();
+        }
+        $cashBank = Account::whereKey($validated['account_id'])->first();
+
+        $amount = round((float) $validated['amount'], 2);
+        $parts = array_filter([
+            $category['label'],
+            $validated['paid_to'] ?? null,
+            $validated['note'] ?? null,
+        ]);
+        $memo = implode(' — ', $parts);
+
+        try {
+            $engine->post(new LedgerEntry(
+                entryDate: $validated['expense_date'],
+                type: 'expense',
+                memo: $memo,
+                reference: $validated['paid_to'] ?? null,
+                lines: [
+                    LedgerLine::debit($expenseAccount->id, $amount, $category['label']),
+                    LedgerLine::credit($cashBank->id, $amount, 'Paid from '.$cashBank->name),
+                ],
+            ));
+        } catch (PostingException $e) {
+            return back()->withErrors(['posting' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()->route('day-book')
+            ->with('success', "Kharcha likh liya — {$category['label']}, Rs ".number_format($amount, 0).'.');
+    }
+}

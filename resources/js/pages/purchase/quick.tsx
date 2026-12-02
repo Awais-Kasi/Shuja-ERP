@@ -412,8 +412,8 @@ export default function QuickPurchase({
                     >
                         <ShoppingCart className="size-4" />{' '}
                         {form.processing
-                            ? 'Post ho raha hai…'
-                            : 'Khareed Post Karein'}
+                            ? 'Save ho rahi hai…'
+                            : 'Khareed Pakki Karein'}
                     </Button>
                 </div>
             </form>

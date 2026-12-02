@@ -90,6 +90,23 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
         },
     },
     {
+        match: '/expense',
+        entry: {
+            title: 'Nai Kharcha',
+            intro: 'Business ka kharcha (kiraya, bijli, transport, mazdoori, chai-paani) yahan likhein — accounting khud ho jayegi.',
+            steps: [
+                {
+                    text: 'Upar se kharche ki qism chunein (Kiraya, Bijli, Transport, Mazdoori…).',
+                },
+                { text: 'Kitna kharcha hua woh raqam likhein.' },
+                { text: 'Cash ya Bank — jahan se paisa diya woh chunein.' },
+                {
+                    text: '"Kharcha Pakka Karein" dabayein — "Aaj ka Hisaab" mein khud shaamil ho jayega.',
+                },
+            ],
+        },
+    },
+    {
         match: '/udhaar',
         entry: {
             title: 'Udhaar — Lena / Dena',
