@@ -107,6 +107,23 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
         },
     },
     {
+        match: '/hr/tankhwa',
+        entry: {
+            title: 'Tankhwa Dein',
+            intro: 'Mulazim ko tankhwa dena yahan se — ek click. Accounting khud ho jayegi.',
+            steps: [
+                { text: 'Mulazim chunein — uski tankhwa khud bhar jayegi.' },
+                { text: 'Zaroorat ho to raqam badal dein.' },
+                {
+                    text: 'Cash ya Bank chunein, aur kis maheene ki tankhwa hai woh likhein.',
+                },
+                {
+                    text: '"Tankhwa Dein" dabayein — "Aaj ka Hisaab" mein aa jayegi.',
+                },
+            ],
+        },
+    },
+    {
         match: '/udhaar',
         entry: {
             title: 'Udhaar — Lena / Dena',

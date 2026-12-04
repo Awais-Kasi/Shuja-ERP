@@ -25,6 +25,7 @@ use App\Http\Controllers\Hr\AttendanceController;
 use App\Http\Controllers\Hr\EmployeeController;
 use App\Http\Controllers\Hr\PayrollRunController;
 use App\Http\Controllers\Hr\PayrollSettingController;
+use App\Http\Controllers\Hr\TankhwaController;
 use App\Http\Controllers\Hr\WageController;
 use App\Http\Controllers\Inventory\ItemController;
 use App\Http\Controllers\Inventory\StockAdjustmentController;
@@ -350,6 +351,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // HR & Payroll (Phase 7)
     Route::prefix('hr')->name('hr.')->group(function () {
         Route::get('/', fn () => redirect()->route('hr.employees.index'))->name('index');
+
+        // One-click "Tankhwa Dein" — a simple salary payment (Dr salary / Cr cash|bank).
+        Route::get('tankhwa', [TankhwaController::class, 'create'])->middleware('can:hr.payroll.pay')->name('tankhwa.create');
+        Route::post('tankhwa', [TankhwaController::class, 'store'])->middleware('can:hr.payroll.pay')->name('tankhwa.store');
 
         Route::get('employees', [EmployeeController::class, 'index'])->middleware('can:hr.employee.view')->name('employees.index');
         Route::post('employees', [EmployeeController::class, 'store'])->middleware('can:hr.employee.manage')->name('employees.store');

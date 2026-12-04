@@ -384,6 +384,12 @@ const navGroups: NavGroupX[] = [
         label: 'Mulazim (Staff)',
         items: [
             {
+                title: 'Tankhwa Dein',
+                href: '/hr/tankhwa',
+                icon: HandCoins,
+                permission: 'hr.payroll.pay',
+            },
+            {
                 title: 'Employees',
                 href: '/hr/employees',
                 icon: Users,
@@ -400,6 +406,7 @@ const navGroups: NavGroupX[] = [
                 href: '/hr/payroll',
                 icon: Wallet,
                 permission: 'hr.payroll.run',
+                advanced: true,
             },
             {
                 title: 'Daily Wages',
