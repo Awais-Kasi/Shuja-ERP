@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Sales;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Support\Tenancy\TenantManager;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -47,5 +48,35 @@ class CustomerController extends Controller
         Customer::create($validated);
 
         return back()->with('success', "Customer {$validated['code']} created.");
+    }
+
+    /**
+     * Inline create from Quick Sale (name + phone only) — returns JSON so the
+     * half-filled sale is never lost. The code is auto-generated.
+     */
+    public function quickStore(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        $n = Customer::where('code', 'like', 'C-%')->count() + 1;
+        do {
+            $code = 'C-'.str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+            $n++;
+        } while (Customer::where('code', $code)->exists());
+
+        $customer = Customer::create([
+            'code' => $code,
+            'name' => $validated['name'],
+            'phone' => $validated['phone'] ?? null,
+        ]);
+
+        return response()->json([
+            'id' => $customer->id,
+            'code' => $customer->code,
+            'name' => $customer->name,
+        ]);
     }
 }

@@ -1,5 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { NewPartyDialog, type Party } from '@/components/new-party-dialog';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +34,7 @@ const selectClass =
     'border-input bg-background h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 export default function QuickSale({
-    customers,
+    customers: customersProp,
     warehouses,
     items,
     accounts,
@@ -40,6 +42,7 @@ export default function QuickSale({
     baseCurrency,
     defaultCustomerId,
 }: Props) {
+    const [customers, setCustomers] = useState<Party[]>(customersProp);
     const form = useForm<{
         customer_id: string;
         warehouse_id: string;
@@ -144,7 +147,16 @@ export default function QuickSale({
                 {/* Header fields */}
                 <div className="bg-card grid gap-4 rounded-2xl border p-4 shadow-sm sm:grid-cols-3">
                     <div className="space-y-1.5 sm:col-span-1">
-                        <Label>Customer</Label>
+                        <div className="flex items-center justify-between">
+                            <Label>Customer</Label>
+                            <NewPartyDialog
+                                kind="customer"
+                                onCreated={(c) => {
+                                    setCustomers((prev) => [...prev, c]);
+                                    form.setData('customer_id', String(c.id));
+                                }}
+                            />
+                        </div>
                         <select
                             className={selectClass}
                             value={form.data.customer_id}

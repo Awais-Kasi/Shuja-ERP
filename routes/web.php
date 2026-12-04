@@ -167,6 +167,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('suppliers', [SupplierController::class, 'index'])->middleware('can:purchase.supplier.manage')->name('suppliers.index');
         Route::post('suppliers', [SupplierController::class, 'store'])->middleware('can:purchase.supplier.manage')->name('suppliers.store');
+        Route::post('suppliers/quick', [SupplierController::class, 'quickStore'])->middleware('can:purchase.supplier.manage')->name('suppliers.quick');
 
         Route::get('orders', [PurchaseOrderController::class, 'index'])->middleware('can:purchase.order.manage')->name('orders.index');
         Route::get('orders/create', [PurchaseOrderController::class, 'create'])->middleware('can:purchase.order.manage')->name('orders.create');
@@ -211,6 +212,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('customers', [CustomerController::class, 'index'])->middleware('can:sales.customer.manage')->name('customers.index');
         Route::post('customers', [CustomerController::class, 'store'])->middleware('can:sales.customer.manage')->name('customers.store');
+        Route::post('customers/quick', [CustomerController::class, 'quickStore'])->middleware('can:sales.customer.manage')->name('customers.quick');
 
         Route::get('orders', [SalesOrderController::class, 'index'])->middleware('can:sales.order.manage')->name('orders.index');
         Route::get('orders/create', [SalesOrderController::class, 'create'])->middleware('can:sales.order.manage')->name('orders.create');

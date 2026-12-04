@@ -1,5 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { NewPartyDialog, type Party } from '@/components/new-party-dialog';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,13 +33,14 @@ const selectClass =
     'border-input bg-background h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 export default function QuickPurchase({
-    suppliers,
+    suppliers: suppliersProp,
     warehouses,
     items,
     accounts,
     today,
     baseCurrency,
 }: Props) {
+    const [suppliers, setSuppliers] = useState<Party[]>(suppliersProp);
     const form = useForm<{
         supplier_id: string;
         warehouse_id: string;
@@ -142,7 +145,16 @@ export default function QuickPurchase({
 
                 <div className="bg-card grid gap-4 rounded-2xl border p-4 shadow-sm sm:grid-cols-4">
                     <div className="space-y-1.5 sm:col-span-2">
-                        <Label>Supplier</Label>
+                        <div className="flex items-center justify-between">
+                            <Label>Supplier</Label>
+                            <NewPartyDialog
+                                kind="supplier"
+                                onCreated={(s) => {
+                                    setSuppliers((prev) => [...prev, s]);
+                                    form.setData('supplier_id', String(s.id));
+                                }}
+                            />
+                        </div>
                         <select
                             className={selectClass}
                             value={form.data.supplier_id}
