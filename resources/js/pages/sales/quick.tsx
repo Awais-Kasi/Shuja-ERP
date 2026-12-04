@@ -23,6 +23,7 @@ type Props = {
     accounts: AccountOpt[];
     today: string;
     baseCurrency: string;
+    defaultCustomerId: number | null;
 };
 
 type Line = { item_id: string; quantity: string; rate: string };
@@ -37,6 +38,7 @@ export default function QuickSale({
     accounts,
     today,
     baseCurrency,
+    defaultCustomerId,
 }: Props) {
     const form = useForm<{
         customer_id: string;
@@ -47,7 +49,7 @@ export default function QuickSale({
         amount_received: string;
         account_id: string;
     }>({
-        customer_id: '',
+        customer_id: defaultCustomerId ? String(defaultCustomerId) : '',
         warehouse_id: warehouses[0] ? String(warehouses[0].id) : '',
         invoice_date: today,
         memo: '',
@@ -123,10 +125,10 @@ export default function QuickSale({
                 </div>
 
                 <ScreenHelp>
-                    Aik hi screen par bikri: customer chunein, maal daalein, aur
-                    agar paisa mil gaya to "Paisa mila" mein likh dein — sab
-                    kuch aik saath post ho jayega. Cash customer ke liye aik
-                    baar <b>"Cash Sale"</b> naam ka customer bana lein.
+                    Aik hi screen par bikri: customer chunein (phutkar bikri ke
+                    liye <b>"Cash Walk-in"</b> pehle se chuna hua hai), maal
+                    daalein, aur agar paisa mil gaya to "Paisa mila" mein likh
+                    dein — sab kuch aik saath ho jata hai.
                 </ScreenHelp>
 
                 {errors.length > 0 && (

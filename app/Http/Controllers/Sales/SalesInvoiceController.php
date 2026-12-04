@@ -176,6 +176,8 @@ class SalesInvoiceController extends Controller
                 ->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'control_type']),
             'today' => now()->toDateString(),
             'baseCurrency' => $tenant->get()->base_currency,
+            // Pre-select the built-in "Cash Walk-in" customer for phutkar sales.
+            'defaultCustomerId' => Customer::where('code', 'CASH')->value('id'),
         ]);
     }
 
