@@ -79,6 +79,7 @@ type DashboardProps = {
         items: number;
         employees: number;
     };
+    today: { sales: number; cash_in: number; expenses: number };
     trend: Trend[];
     recent: RecentRow[];
     topItems: TopItem[];
@@ -161,6 +162,7 @@ export default function Dashboard({
     kpis,
     stats,
     counts,
+    today,
     trend,
     recent,
     topItems,
@@ -499,6 +501,45 @@ export default function Dashboard({
                         </div>
                     </div>
                 )}
+
+                {/* Aaj — today's headline figures (the owner's main daily question) */}
+                <div
+                    className="dash-anim grid grid-cols-3 gap-3"
+                    style={{ animation: 'dashRise .5s ease-out .09s both' }}
+                >
+                    {[
+                        {
+                            label: 'Aaj ki Bikri',
+                            value: today.sales,
+                            color: '#10b981',
+                        },
+                        {
+                            label: 'Aaj Paisa Aaya',
+                            value: today.cash_in,
+                            color: '#0ea5e9',
+                        },
+                        {
+                            label: 'Aaj Kharcha',
+                            value: today.expenses,
+                            color: '#f43f5e',
+                        },
+                    ].map((t) => (
+                        <div
+                            key={t.label}
+                            className="bg-card rounded-2xl border p-3 shadow-sm sm:p-4"
+                        >
+                            <div className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase sm:text-xs">
+                                {t.label}
+                            </div>
+                            <div
+                                className="mt-1 font-mono text-base font-bold tabular-nums sm:text-2xl"
+                                style={{ color: t.color }}
+                            >
+                                {money(t.value)}
+                            </div>
+                        </div>
+                    ))}
+                </div>
 
                 {/* Low-stock alert — "ye maal khatam ho raha hai" */}
                 {lowStock.length > 0 && (

@@ -67,6 +67,7 @@ class DashboardController extends Controller
                 'items' => $companyId ? Item::count() : 0,
                 'employees' => $companyId ? Employee::where('is_active', true)->count() : 0,
             ],
+            'today' => $this->todaySummary($companyId),
             'trend' => $this->revenueExpenseTrend($companyId),
             'recent' => $this->recentJournals($companyId),
             'topItems' => $this->topItems($companyId),
@@ -82,6 +83,45 @@ class DashboardController extends Controller
             ] : null,
             'role' => $request->user()->currentRole()?->name,
         ]);
+    }
+
+    /**
+     * Today's headline figures for the dashboard "Aaj" strip — the owner's main
+     * daily question answered on the home screen: sales, money in, and expenses.
+     *
+     * @return array{sales:float,cash_in:float,expenses:float}
+     */
+    private function todaySummary(?int $companyId): array
+    {
+        if (! $companyId) {
+            return ['sales' => 0.0, 'cash_in' => 0.0, 'expenses' => 0.0];
+        }
+
+        $date = Carbon::today()->toDateString();
+
+        $byType = DB::table('journal_lines as l')
+            ->join('journals as j', 'j.id', '=', 'l.journal_id')
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('j.company_id', $companyId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', $date)
+            ->whereIn('a.type', ['income', 'expense'])
+            ->groupBy('a.type')
+            ->select('a.type', DB::raw('SUM(l.base_credit - l.base_debit) as net'))
+            ->pluck('net', 'a.type');
+
+        $cashIn = DB::table('journal_lines as l')
+            ->join('journals as j', 'j.id', '=', 'l.journal_id')
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('j.company_id', $companyId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', $date)
+            ->whereIn('a.control_type', ['cash', 'bank'])
+            ->sum('l.base_debit');
+
+        return [
+            'sales' => round((float) ($byType['income'] ?? 0), 2),
+            'cash_in' => round((float) $cashIn, 2),
+            'expenses' => round(-(float) ($byType['expense'] ?? 0), 2),
+        ];
     }
 
     /**
