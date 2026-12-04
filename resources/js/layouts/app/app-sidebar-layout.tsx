@@ -2,6 +2,7 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { ConfirmProvider } from '@/components/confirm-dialog';
 import { FlashMessages } from '@/components/flash-messages';
 import { GuidedTour } from '@/components/guided-tour';
 import { HelpCenter } from '@/components/help-center';
@@ -15,6 +16,7 @@ export default function AppSidebarLayout({
     breadcrumbs = [],
 }: AppLayoutProps) {
     return (
+        <ConfirmProvider>
         <AppShell variant="sidebar">
             <AppSidebar />
             <AppContent variant="sidebar" className="min-w-0 overflow-x-clip">
@@ -33,5 +35,6 @@ export default function AppSidebarLayout({
             <GuidedTour />
             <HelpCenter />
         </AppShell>
+        </ConfirmProvider>
     );
 }

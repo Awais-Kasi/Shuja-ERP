@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Undo2 } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -32,16 +33,22 @@ export default function PaymentShow({
     payment: Payment;
 }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const receipt = direction === 'receive';
     const base = receipt ? '/sales/receipts' : '/purchase/payments';
     const perm = receipt ? 'sales.receipt.manage' : 'purchase.payment.manage';
     const { errors } = usePage().props as { errors: Record<string, string> };
 
-    const reverse = () => {
+    const reverse = async () => {
         if (
-            confirm(
-                'Reverse this payment? A mirror journal is posted and the settled documents are reopened.',
-            )
+            await confirm({
+                title: receipt
+                    ? 'Yeh receipt wapas karein?'
+                    : 'Yeh payment wapas karein?',
+                body: 'Is ka ulta hisaab lag jayega aur jo bills/invoices is se settle hue the woh dobara khul jayenge.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(
                 `${base}/${payment.id}/reverse`,

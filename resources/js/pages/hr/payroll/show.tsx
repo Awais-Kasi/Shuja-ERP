@@ -9,6 +9,7 @@ import {
     Undo2,
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -145,13 +146,17 @@ export default function PayrollShow({
         },
     ];
 
+    const confirm = useConfirm();
     const postAccrual = () =>
         router.post(`/hr/payroll/${run.id}/post`, {}, { preserveScroll: true });
-    const reverseAccrual = () => {
+    const reverseAccrual = async () => {
         if (
-            confirm(
-                'Reverse this payroll accrual? A mirror journal will be posted and the accrual undone.',
-            )
+            await confirm({
+                title: 'Tankhwa wapas karein (galti theek karein)?',
+                body: 'Is ka ulta hisaab lag jayega aur tankhwa ki entry undo ho jayegi.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(
                 `/hr/payroll/${run.id}/reverse`,
@@ -160,11 +165,14 @@ export default function PayrollShow({
             );
         }
     };
-    const reversePayment = (paymentId: number) => {
+    const reversePayment = async (paymentId: number) => {
         if (
-            confirm(
-                'Reverse this payment? Net pay will become outstanding again.',
-            )
+            await confirm({
+                title: 'Yeh tankhwa payment wapas karein?',
+                body: 'Mulazim ko di gayi tankhwa dobara baqaya ho jayegi.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(
                 `/hr/payroll-payments/${paymentId}/reverse`,

@@ -133,21 +133,29 @@ export function amountInWords(
     const whole = Math.floor(n);
     const paisa = Math.round((n - whole) * 100);
 
-    const scales = ['', ' Thousand', ' Million', ' Billion', ' Trillion'];
     let rupees = '';
     if (whole === 0) {
         rupees = 'Zero';
     } else {
-        const groups: number[] = [];
-        let rem = whole;
-        while (rem > 0) {
-            groups.push(rem % 1000);
-            rem = Math.floor(rem / 1000);
-        }
+        // South-Asian scale so the words match the lakh/crore digit grouping:
+        // the last 3 digits are hundreds, then groups of 2 — Thousand, Lakh,
+        // Crore, Arab… e.g. 12,34,567 → "Twelve Lakh Thirty-Four Thousand Five
+        // Hundred Sixty-Seven".
+        const scales = ['Thousand', 'Lakh', 'Crore', 'Arab', 'Kharab'];
         const parts: string[] = [];
-        for (let i = groups.length - 1; i >= 0; i--) {
-            if (groups[i])
-                parts.push(threeDigitsToWords(groups[i]) + scales[i]);
+        const hundreds = whole % 1000;
+        let rest = Math.floor(whole / 1000);
+        let i = 0;
+        while (rest > 0 && i < scales.length) {
+            const g = rest % 100;
+            if (g) {
+                parts.unshift(`${threeDigitsToWords(g)} ${scales[i]}`);
+            }
+            rest = Math.floor(rest / 100);
+            i++;
+        }
+        if (hundreds) {
+            parts.push(threeDigitsToWords(hundreds));
         }
         rupees = parts.join(' ');
     }

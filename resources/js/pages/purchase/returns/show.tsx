@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Undo2 } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -30,12 +31,16 @@ export default function PurchaseReturnShow({
     purchaseReturn: R;
 }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const { errors } = usePage().props as { errors: Record<string, string> };
-    const reverse = () => {
+    const reverse = async () => {
         if (
-            confirm(
-                'Reverse this debit note? Goods return to stock and the payable is restored.',
-            )
+            await confirm({
+                title: 'Yeh Maal Wapsi cancel karein?',
+                body: 'Maal dobara aap ke godown mein aa jayega aur supplier ko dena pehle jaisa ho jayega.',
+                confirmLabel: 'Haan, cancel karein',
+                destructive: true,
+            })
         )
             router.post(
                 `/purchase/returns/${purchaseReturn.id}/reverse`,

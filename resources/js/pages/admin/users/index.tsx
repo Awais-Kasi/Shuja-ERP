@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { KeyRound, Pencil, Trash2, UserPlus, Users } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,6 +47,7 @@ export default function UsersIndex({
     const [addOpen, setAddOpen] = useState(false);
     const [edit, setEdit] = useState<UserRow | null>(null);
     const [pw, setPw] = useState<UserRow | null>(null);
+    const confirm = useConfirm();
 
     return (
         <>
@@ -151,11 +153,15 @@ export default function UsersIndex({
                                                 variant="ghost"
                                                 size="icon"
                                                 title="Remove"
-                                                onClick={() => {
+                                                onClick={async () => {
                                                     if (
-                                                        confirm(
-                                                            `Remove ${u.name} from this company?`,
-                                                        )
+                                                        await confirm({
+                                                            title: `${u.name} ko nikaal dein?`,
+                                                            body: 'Woh is company mein dobara login nahi kar payega. (Account delete nahi hoga, sirf is company se hat jayega.)',
+                                                            confirmLabel:
+                                                                'Haan, nikaal dein',
+                                                            destructive: true,
+                                                        })
                                                     )
                                                         router.delete(
                                                             `/admin/users/${u.id}`,
