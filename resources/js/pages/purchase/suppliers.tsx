@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Building2, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -197,6 +198,17 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                             </tr>
                         </thead>
                         <tbody className="divide-y">
+                            {suppliers.length === 0 && (
+                                <tr>
+                                    <td colSpan={5}>
+                                        <EmptyState
+                                            icon={Building2}
+                                            title="Abhi tak koi supplier nahi"
+                                            hint="Upar 'Add supplier' se apne suppliers daalein — naam aur phone kaafi hai."
+                                        />
+                                    </td>
+                                </tr>
+                            )}
                             {suppliers.map((s) => (
                                 <tr key={s.id} className="hover:bg-muted/40">
                                     <td className="px-4 py-2.5 font-mono text-xs">

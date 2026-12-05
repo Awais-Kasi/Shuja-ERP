@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Contact, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -197,6 +198,17 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                             </tr>
                         </thead>
                         <tbody className="divide-y">
+                            {customers.length === 0 && (
+                                <tr>
+                                    <td colSpan={5}>
+                                        <EmptyState
+                                            icon={Contact}
+                                            title="Abhi tak koi customer nahi"
+                                            hint="Upar 'Add customer' se apne gahak daalein — naam aur phone kaafi hai."
+                                        />
+                                    </td>
+                                </tr>
+                            )}
                             {customers.map((c) => (
                                 <tr key={c.id} className="hover:bg-muted/40">
                                     <td className="px-4 py-2.5 font-mono text-xs">

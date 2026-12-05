@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Plus, Receipt } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -56,11 +57,14 @@ export default function InvoicesIndex({
                         <tbody className="divide-y">
                             {invoices.data.length === 0 && (
                                 <tr>
-                                    <td
-                                        colSpan={5}
-                                        className="text-muted-foreground px-4 py-10 text-center"
-                                    >
-                                        No invoices yet.
+                                    <td colSpan={5}>
+                                        <EmptyState
+                                            icon={Receipt}
+                                            title="Abhi tak koi bikri nahi"
+                                            hint="Nayi bikri 'Nai Bikri' se shuru karein — maal chunein aur pakki karein."
+                                            actionLabel="Nai Bikri"
+                                            actionHref="/sales/quick"
+                                        />
                                     </td>
                                 </tr>
                             )}

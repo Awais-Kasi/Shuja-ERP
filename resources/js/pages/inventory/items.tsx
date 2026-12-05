@@ -1,5 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Package, Plus } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -539,6 +540,17 @@ export default function Items({
                             </tr>
                         </thead>
                         <tbody className="divide-y">
+                            {items.length === 0 && (
+                                <tr>
+                                    <td colSpan={7}>
+                                        <EmptyState
+                                            icon={Package}
+                                            title="Abhi tak koi maal nahi"
+                                            hint="'Naya Maal' se apni cheezein daalein — naam, unit, aur bikri rate."
+                                        />
+                                    </td>
+                                </tr>
+                            )}
                             {items.map((i) => (
                                 <tr key={i.id} className="hover:bg-muted/40">
                                     <td className="px-4 py-2.5 font-mono text-xs">
