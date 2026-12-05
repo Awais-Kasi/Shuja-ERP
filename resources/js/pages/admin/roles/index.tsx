@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -87,6 +88,7 @@ export default function RolesIndex({
 }) {
     const [addOpen, setAddOpen] = useState(false);
     const [edit, setEdit] = useState<Role | null>(null);
+    const confirm = useConfirm();
 
     return (
         <>
@@ -175,11 +177,15 @@ export default function RolesIndex({
                                                     variant="ghost"
                                                     size="icon"
                                                     title="Delete"
-                                                    onClick={() => {
+                                                    onClick={async () => {
                                                         if (
-                                                            confirm(
-                                                                `Delete role ${r.name}?`,
-                                                            )
+                                                            await confirm({
+                                                                title: `Role "${r.name}" delete karein?`,
+                                                                body: 'Yeh wapas nahi aayega.',
+                                                                confirmLabel:
+                                                                    'Haan, delete karein',
+                                                                destructive: true,
+                                                            })
                                                         )
                                                             router.delete(
                                                                 `/admin/roles/${r.id}`,

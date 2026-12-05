@@ -10,6 +10,7 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -123,11 +124,14 @@ export default function ShowTrip({
     const updS = (i: number, f: keyof SaleLine, v: string) =>
         setSLines(sLines.map((l, idx) => (idx === i ? { ...l, [f]: v } : l)));
 
-    const post = () => {
+    const confirm = useConfirm();
+    const post = async () => {
         if (
-            confirm(
-                'Post this trip? Every leg cost will be capitalised onto the goods (landed costing).',
-            )
+            await confirm({
+                title: 'Is safar ka hisaab pakka karein?',
+                body: 'Saara raaste ka kharcha maal ki lagat mein jama ho jayega.',
+                confirmLabel: 'Haan, pakka karein',
+            })
         ) {
             router.post(
                 `/consignment/trips/${trip.id}/post`,

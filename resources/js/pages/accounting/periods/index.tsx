@@ -6,6 +6,7 @@ import {
     LockOpen,
     RotateCcw,
 } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -35,6 +36,7 @@ const gradient = (from: string, to: string) => ({
 
 export default function PeriodsIndex({ years }: { years: Year[] }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const canLock = can('accounting.period.lock');
     const canClose = can('accounting.period.close');
     const errors = (usePage().props.errors ?? {}) as Record<string, string>;
@@ -45,11 +47,14 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
             {},
             { preserveScroll: true },
         );
-    const closeYear = (y: Year) => {
+    const closeYear = async (y: Year) => {
         if (
-            confirm(
-                `Close ${y.name}? This posts the year-end closing entry to Retained Earnings and locks every period.`,
-            )
+            await confirm({
+                title: `${y.name} band (close) karein?`,
+                body: 'Saal ke aakhir ki closing entry lag jayegi aur har period lock ho jayega.',
+                confirmLabel: 'Haan, band karein',
+                destructive: true,
+            })
         )
             router.post(
                 `/accounting/fiscal-years/${y.id}/close`,
@@ -57,11 +62,14 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                 { preserveScroll: true },
             );
     };
-    const reopenYear = (y: Year) => {
+    const reopenYear = async (y: Year) => {
         if (
-            confirm(
-                `Reopen ${y.name}? This reverses the closing entry and unlocks its periods.`,
-            )
+            await confirm({
+                title: `${y.name} dobara kholein?`,
+                body: 'Closing entry wapas ho jayegi aur periods unlock ho jayenge.',
+                confirmLabel: 'Haan, kholein',
+                destructive: true,
+            })
         )
             router.post(
                 `/accounting/fiscal-years/${y.id}/reopen`,

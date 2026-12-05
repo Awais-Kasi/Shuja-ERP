@@ -6,6 +6,7 @@ import {
     PlusCircle,
     Undo2,
 } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -52,16 +53,20 @@ type Dispatch = {
 
 export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const { errors } = usePage().props as { errors: Record<string, string> };
     const open =
         dispatch.status !== 'settled' && dispatch.status !== 'reversed';
     const readyToSettle = open && dispatch.status !== 'in_transit';
 
-    const reverse = () => {
+    const reverse = async () => {
         if (
-            confirm(
-                'Reverse this dispatch? The goods return to the source warehouse and a mirror journal is posted.',
-            )
+            await confirm({
+                title: 'Yeh dispatch wapas karein?',
+                body: 'Maal wapas source godown mein chala jayega aur ulta hisaab lag jayega.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(
                 `/consignment/dispatches/${dispatch.id}/reverse`,
@@ -77,11 +82,14 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
             { preserveScroll: true },
         );
     };
-    const reverseExpense = (id: number) => {
+    const reverseExpense = async (id: number) => {
         if (
-            confirm(
-                'Reverse this expense? The capitalised landed cost is removed from consignment stock.',
-            )
+            await confirm({
+                title: 'Yeh kharcha wapas karein?',
+                body: 'Jo lagat maal par chaRhi thi woh consignment stock se hat jayegi.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(
                 `/consignment/expenses/${id}/reverse`,

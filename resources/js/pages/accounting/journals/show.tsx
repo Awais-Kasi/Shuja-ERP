@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Undo2 } from 'lucide-react';
 import { type ReactNode } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -42,14 +43,18 @@ function Meta({ label, value }: { label: string; value: ReactNode }) {
 
 export default function ShowJournal({ journal }: { journal: Journal }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const totalDebit = journal.lines.reduce((s, l) => s + l.debit, 0);
     const totalCredit = journal.lines.reduce((s, l) => s + l.credit, 0);
 
-    const reverse = () => {
+    const reverse = async () => {
         if (
-            confirm(
-                `Reverse journal ${journal.number}? This posts a mirror entry.`,
-            )
+            await confirm({
+                title: `Voucher ${journal.number} wapas karein?`,
+                body: 'Is ka ulta (mirror) hisaab lag jayega; purana record mehfooz rahega.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(`/accounting/journals/${journal.id}/reverse`);
         }

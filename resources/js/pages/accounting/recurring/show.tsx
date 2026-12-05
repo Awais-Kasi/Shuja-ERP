@@ -7,6 +7,7 @@ import {
     Repeat,
     Trash2,
 } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -54,6 +55,7 @@ export default function RecurringShow({
     generated: Generated[];
 }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const manage = can('accounting.recurring.manage');
     const errors = (usePage().props.errors ?? {}) as Record<string, string>;
 
@@ -64,8 +66,15 @@ export default function RecurringShow({
             {},
             { preserveScroll: true },
         );
-    const remove = () => {
-        if (confirm('Delete this template? Journals already posted are kept.'))
+    const remove = async () => {
+        if (
+            await confirm({
+                title: 'Yeh template delete karein?',
+                body: 'Jo vouchers pehle ban chuke hain woh rahenge; aage apne-aap nahi banenge.',
+                confirmLabel: 'Haan, delete karein',
+                destructive: true,
+            })
+        )
             router.delete(`/accounting/recurring/${template.id}`);
     };
 

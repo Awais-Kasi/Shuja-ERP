@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, BookOpenText, Undo2 } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -42,14 +43,18 @@ export default function ShowSettlement({
     settlement: Settlement;
 }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const { errors } = usePage().props as { errors: Record<string, string> };
     const grossProfit = settlement.subtotal - settlement.cogs_total;
 
-    const reverse = () => {
+    const reverse = async () => {
         if (
-            confirm(
-                'Reverse this settlement? The sale is un-recognized and the stock returns to consignment.',
-            )
+            await confirm({
+                title: 'Yeh hisaab (settlement) wapas karein?',
+                body: 'Bikri wapas ho jayegi aur maal dobara agent ke paas (consignment) chala jayega.',
+                confirmLabel: 'Haan, wapas karein',
+                destructive: true,
+            })
         ) {
             router.post(
                 `/consignment/settlements/${settlement.id}/reverse`,
