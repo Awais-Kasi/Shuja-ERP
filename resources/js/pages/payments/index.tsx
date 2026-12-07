@@ -34,24 +34,24 @@ export default function PaymentsIndex({
     const base = receipt ? '/sales/receipts' : '/purchase/payments';
     const cfg = receipt
         ? {
-              title: 'Customer Receipts',
-              sub: 'Record money received from customers and settle their invoices.',
+              title: 'Paisa Aaya (Customer se)',
+              sub: 'Jab customer paisa de, yahan likhein — uska baqaya khud kam ho jayega.',
               party: 'Customer',
               from: '#0f766e',
               to: '#0891b2',
               Icon: HandCoins,
               perm: 'sales.receipt.manage',
-              add: 'Record receipt',
+              add: 'Paisa Likhein',
           }
         : {
-              title: 'Supplier Payments',
-              sub: 'Record money paid to suppliers and settle their bills.',
+              title: 'Paisa Diya (Supplier ko)',
+              sub: 'Jab aap supplier ko paisa dein, yahan likhein — uska dena khud kam ho jayega.',
               party: 'Supplier',
               from: '#b45309',
               to: '#c2410c',
               Icon: Banknote,
               perm: 'purchase.payment.manage',
-              add: 'Record payment',
+              add: 'Paisa Likhein',
           };
 
     return (
@@ -91,12 +91,12 @@ export default function PaymentsIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Number</th>
-                                <th className="text-left">Date</th>
+                                <th className="text-left">Tareekh</th>
                                 <th className="text-left">{cfg.party}</th>
-                                <th className="text-left">Account</th>
-                                <th className="text-right">Amount</th>
-                                <th className="text-center">Items</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-left">Khata</th>
+                                <th className="text-right">Raqam</th>
+                                <th className="text-center">Bills</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -106,7 +106,7 @@ export default function PaymentsIndex({
                                         colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        Nothing recorded yet.
+                                        Abhi tak kuch nahi.
                                     </td>
                                 </tr>
                             )}

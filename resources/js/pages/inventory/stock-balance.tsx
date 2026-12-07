@@ -39,19 +39,19 @@ export default function StockBalance({
 
     return (
         <>
-            <Head title="Stock Balance" />
+            <Head title="Maujooda Stock" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Stock Balance
+                            Maujooda Stock
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Valued on-hand position
+                            Abhi godown mein kitna maal hai
                         </p>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">Warehouse</Label>
+                        <Label className="text-xs">Godown</Label>
                         <Select
                             value={
                                 filters.warehouse_id
@@ -65,7 +65,7 @@ export default function StockBalance({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">
-                                    All warehouses
+                                    Saare Godown
                                 </SelectItem>
                                 {warehouses.map((w) => (
                                     <SelectItem key={w.id} value={String(w.id)}>
@@ -81,11 +81,11 @@ export default function StockBalance({
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Item</th>
-                                <th className="w-24 text-left">Warehouse</th>
-                                <th className="w-32 text-right">Quantity</th>
-                                <th className="w-32 text-right">Avg rate</th>
-                                <th className="w-40 text-right">Value</th>
+                                <th className="text-left">Maal</th>
+                                <th className="w-24 text-left">Godown</th>
+                                <th className="w-32 text-right">Tadaad</th>
+                                <th className="w-32 text-right">Rate</th>
+                                <th className="w-40 text-right">Qeemat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -95,7 +95,7 @@ export default function StockBalance({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No stock on hand.
+                                        Abhi koi stock nahi.
                                     </td>
                                 </tr>
                             )}
@@ -128,7 +128,7 @@ export default function StockBalance({
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
                                 <td colSpan={4} className="text-right">
-                                    Total inventory value
+                                    Kul maal ki qeemat
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(totalValue)}
@@ -138,7 +138,7 @@ export default function StockBalance({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Click a row to open the item's stock ledger.
+                    Kisi maal par click karke uska poora stock hisaab dekhein.
                 </p>
             </div>
         </>
