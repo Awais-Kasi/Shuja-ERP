@@ -28,7 +28,7 @@ const COLS: {
     { key: 'd31_60', label: '31–60' },
     { key: 'd61_90', label: '61–90' },
     { key: 'd90_plus', label: '90+' },
-    { key: 'total', label: 'Total' },
+    { key: 'total', label: 'Kul' },
 ];
 
 export default function StockAging({ report }: { report: Report }) {
@@ -41,20 +41,20 @@ export default function StockAging({ report }: { report: Report }) {
 
     return (
         <>
-            <Head title="Stock Aging" />
+            <Head title="Purana Stock" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Stock Aging
+                            Purana Stock
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Inventory value by days held (FIFO layers; last
-                            receipt for weighted-average) as of {report.as_of}
+                            Maal kitne din se paRa hai, us ke hisaab se qeemat —
+                            {report.as_of} tak
                         </p>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">As of date</Label>
+                        <Label className="text-xs">Kis tareekh tak</Label>
                         <Input
                             type="date"
                             value={report.as_of}
@@ -68,8 +68,8 @@ export default function StockAging({ report }: { report: Report }) {
                     <table className="w-full min-w-[820px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Item</th>
-                                <th className="text-left">Warehouse</th>
+                                <th className="text-left">Maal</th>
+                                <th className="text-left">Godown</th>
                                 {COLS.map((c) => (
                                     <th key={c.key} className="text-right">
                                         {c.label}
@@ -84,7 +84,7 @@ export default function StockAging({ report }: { report: Report }) {
                                         colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No stock on hand.
+                                        Koi stock mojood nahi.
                                     </td>
                                 </tr>
                             )}
@@ -115,7 +115,7 @@ export default function StockAging({ report }: { report: Report }) {
                         </tbody>
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
-                                <td colSpan={2}>Total</td>
+                                <td colSpan={2}>Kul</td>
                                 {COLS.map((c) => (
                                     <td
                                         key={c.key}

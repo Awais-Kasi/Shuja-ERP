@@ -54,28 +54,28 @@ export default function StatutoryReport({
         to: string;
     }[] = [
         {
-            label: 'Income Tax Payable',
+            label: 'Income Tax (dena hai)',
             value: outstanding.income_tax,
             icon: Receipt,
             from: '#6366f1',
             to: '#4338ca',
         },
         {
-            label: 'EOBI Payable',
+            label: 'EOBI (dena hai)',
             value: outstanding.eobi,
             icon: Landmark,
             from: '#0ea5e9',
             to: '#2563eb',
         },
         {
-            label: 'Provident Fund Payable',
+            label: 'Provident Fund (dena hai)',
             value: outstanding.pf,
             icon: PiggyBank,
             from: '#10b981',
             to: '#0f766e',
         },
         {
-            label: 'Wages Payable',
+            label: 'Tankhwa (dena hai)',
             value: outstanding.wages_payable,
             icon: Banknote,
             from: '#f59e0b',
@@ -85,21 +85,21 @@ export default function StatutoryReport({
 
     return (
         <>
-            <Head title="Statutory Report" />
+            <Head title="Tankhwa aur Sarkari Report" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <Link
                         href="/hr/payroll"
                         className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
                     >
-                        <ArrowLeft className="size-4" /> Back to payroll
+                        <ArrowLeft className="size-4" /> Tankhwa par wapas
                     </Link>
                     <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-                        Statutory &amp; Payroll Report
+                        Tankhwa aur Sarkari Report
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        Outstanding statutory liabilities to deposit, and the
-                        payroll register by period.
+                        Jo sarkari raqam jama karani hai, aur har mahine ka
+                        tankhwa record.
                     </p>
                 </div>
 
@@ -119,7 +119,7 @@ export default function StatutoryReport({
                                     {money(t.value)}
                                 </div>
                                 <div className="text-[11px] font-medium text-white/70">
-                                    Outstanding
+                                    Baqi
                                 </div>
                             </div>
                         </div>
@@ -130,13 +130,13 @@ export default function StatutoryReport({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Run</th>
-                                <th className="text-left">Period</th>
-                                <th className="text-right">Gross</th>
+                                <th className="text-left">Number</th>
+                                <th className="text-left">Mahina</th>
+                                <th className="text-right">Kul Tankhwa</th>
                                 <th className="text-right">Income Tax</th>
-                                <th className="text-right">EOBI (total)</th>
-                                <th className="text-right">PF (total)</th>
-                                <th className="text-right">Net Paid</th>
+                                <th className="text-right">EOBI</th>
+                                <th className="text-right">PF</th>
+                                <th className="text-right">Net (ada)</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -146,7 +146,7 @@ export default function StatutoryReport({
                                         colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No posted payroll runs yet.
+                                        Abhi tak koi pakki tankhwa nahi.
                                     </td>
                                 </tr>
                             )}
@@ -183,7 +183,7 @@ export default function StatutoryReport({
                             <tfoot className="bg-muted/30 font-semibold">
                                 <tr className="[&>td]:px-4 [&>td]:py-2.5">
                                     <td colSpan={2} className="text-left">
-                                        Total ({rows.length})
+                                        Kul ({rows.length})
                                     </td>
                                     <td className="text-right font-mono tabular-nums">
                                         {money(totals.gross)}
@@ -206,10 +206,9 @@ export default function StatutoryReport({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    EOBI &amp; PF totals include both employee and employer
-                    shares. Outstanding balances are the current credit balances
-                    of accounts 2141 (income tax), 2142 (EOBI), 2143 (PF) and
-                    2140 (net wages) — what remains to be deposited/disbursed.
+                    EOBI aur PF ke totals mein mulazim aur malik dono ke hisse
+                    shamil hain. “Baqi” woh raqam hai jo abhi sarkar ko jama ya
+                    mulazim ko ada karni hai.
                 </p>
             </div>
         </>

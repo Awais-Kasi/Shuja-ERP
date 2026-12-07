@@ -119,7 +119,7 @@ export default function PayrollSettings({
 
     return (
         <>
-            <Head title="Payroll Settings" />
+            <Head title="Tankhwa Settings" />
             <form
                 onSubmit={submit}
                 className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 md:p-6"
@@ -128,7 +128,7 @@ export default function PayrollSettings({
                     href="/hr/payroll"
                     className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
                 >
-                    <ArrowLeft className="size-4" /> Back to payroll
+                    <ArrowLeft className="size-4" /> Tankhwa par wapas
                 </Link>
 
                 <div
@@ -139,14 +139,14 @@ export default function PayrollSettings({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                Payroll
+                                Tankhwa
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Configuration
+                                Settings
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Statutory rates &amp; income-tax slabs. Changes
-                                apply to runs created afterwards.
+                                Sarkari rates aur income-tax slabs. Tabdeeli
+                                nayi tankhwa par lagegi.
                             </p>
                         </div>
                         <Button
@@ -161,7 +161,7 @@ export default function PayrollSettings({
 
                 {form.recentlySuccessful && (
                     <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-400">
-                        Configuration saved.
+                        Settings save ho gayi.
                     </div>
                 )}
 
@@ -209,8 +209,9 @@ export default function PayrollSettings({
                         {rateField('pf_rate', 'Provident fund (of basic)')}
                     </div>
                     <p className="text-muted-foreground mt-3 text-xs">
-                        EOBI is charged on the fixed wage base; PF is a share of
-                        each employee’s basic salary, matched by the employer.
+                        EOBI tay-shuda wage base par lagta hai; PF har mulazim
+                        ki basic tankhwa ka hissa hai, jise malik bhi barabar
+                        deta hai.
                     </p>
                 </div>
 
@@ -226,7 +227,7 @@ export default function PayrollSettings({
                             size="sm"
                             onClick={addSlab}
                         >
-                            <Plus className="size-4" /> Add slab
+                            <Plus className="size-4" /> Slab Shamil
                         </Button>
                     </div>
                     {slabsError && (

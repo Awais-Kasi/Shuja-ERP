@@ -45,11 +45,11 @@ function Register({ title, lines }: { title: string; lines: Line[] }) {
                 <table className="w-full min-w-[640px] text-sm">
                     <thead className="bg-muted/50 text-muted-foreground">
                         <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                            <th className="text-left">Type</th>
+                            <th className="text-left">Qism</th>
                             <th className="text-left">Number</th>
-                            <th className="text-left">Date</th>
+                            <th className="text-left">Tareekh</th>
                             <th className="text-left">Party</th>
-                            <th className="text-right">Taxable</th>
+                            <th className="text-right">Qabil-e-tax</th>
                             <th className="text-right">Tax</th>
                         </tr>
                     </thead>
@@ -60,7 +60,7 @@ function Register({ title, lines }: { title: string; lines: Line[] }) {
                                     colSpan={6}
                                     className="text-muted-foreground px-4 py-8 text-center"
                                 >
-                                    No taxed documents in this period.
+                                    Is muddat mein koi tax wala document nahi.
                                 </td>
                             </tr>
                         )}
@@ -90,7 +90,7 @@ function Register({ title, lines }: { title: string; lines: Line[] }) {
                     <tfoot className="border-t-2 font-semibold">
                         <tr className="[&>td]:px-4 [&>td]:py-2.5">
                             <td colSpan={4} className="text-right">
-                                Total
+                                Kul
                             </td>
                             <td className="text-right font-mono tabular-nums">
                                 {money(taxable)}
@@ -134,20 +134,20 @@ export default function SalesTax({
                     <div className="relative flex flex-wrap items-end justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-teal-100 uppercase">
-                                Finance · Compliance
+                                Tax
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 Sales Tax Return
                             </h1>
                             <p className="mt-1 text-sm text-teal-50/80">
-                                Output tax on sales less input tax on purchases,{' '}
-                                {report.from} → {report.to}.
+                                Bikri ka tax minus khareed ka tax, {report.from}{' '}
+                                → {report.to}.
                             </p>
                         </div>
                         <div className="flex gap-3">
                             <div className="grid gap-1.5">
                                 <Label className="text-xs text-teal-50">
-                                    From
+                                    Se
                                 </Label>
                                 <Input
                                     type="date"
@@ -160,7 +160,7 @@ export default function SalesTax({
                             </div>
                             <div className="grid gap-1.5">
                                 <Label className="text-xs text-teal-50">
-                                    To
+                                    Tak
                                 </Label>
                                 <Input
                                     type="date"
@@ -181,13 +181,13 @@ export default function SalesTax({
                         style={gradient('#10b981', '#0f766e')}
                     >
                         <div className="text-xs font-medium tracking-wide text-white/80 uppercase">
-                            Output tax (sales)
+                            Bikri ka Tax
                         </div>
                         <div className="mt-2 font-mono text-2xl font-bold tabular-nums">
                             {money(s.output_tax)}
                         </div>
                         <div className="mt-1 text-xs text-white/80">
-                            on {money(s.taxable_sales)} taxable
+                            qabil-e-tax {money(s.taxable_sales)} par
                         </div>
                     </div>
                     <div
@@ -195,13 +195,13 @@ export default function SalesTax({
                         style={gradient('#f59e0b', '#b45309')}
                     >
                         <div className="text-xs font-medium tracking-wide text-white/80 uppercase">
-                            Input tax (purchases)
+                            Khareed ka Tax
                         </div>
                         <div className="mt-2 font-mono text-2xl font-bold tabular-nums">
                             {money(s.input_tax)}
                         </div>
                         <div className="mt-1 text-xs text-white/80">
-                            on {money(s.taxable_purchases)} taxable
+                            qabil-e-tax {money(s.taxable_purchases)} par
                         </div>
                     </div>
                     <div
@@ -213,14 +213,14 @@ export default function SalesTax({
                     >
                         <div className="text-xs font-medium tracking-wide text-white/80 uppercase">
                             {s.net_payable >= 0
-                                ? 'Net tax payable'
-                                : 'Net tax refundable'}
+                                ? 'Net Tax (dena hai)'
+                                : 'Net Tax (wapas milega)'}
                         </div>
                         <div className="mt-2 font-mono text-2xl font-bold tabular-nums">
                             {money(Math.abs(s.net_payable))}
                         </div>
                         <div className="mt-1 text-xs text-white/80">
-                            output − input
+                            bikri − khareed
                         </div>
                     </div>
                 </div>
@@ -234,20 +234,20 @@ export default function SalesTax({
                         <AlertTriangle className="size-4" />
                     )}
                     <span>
-                        Ledger check — output tax account{' '}
+                        Ledger jaanch — bikri tax khata{' '}
                         {money(s.ledger_output_tax)} (
-                        {outputTies ? 'ties' : 'differs'}), input tax account{' '}
-                        {money(s.ledger_input_tax)} (
-                        {inputTies ? 'ties' : 'differs'}).
+                        {outputTies ? 'barabar' : 'farq hai'}), khareed tax
+                        khata {money(s.ledger_input_tax)} (
+                        {inputTies ? 'barabar' : 'farq hai'}).
                     </span>
                 </div>
 
                 <Register
-                    title="Output tax — sales & credit notes"
+                    title="Bikri ka Tax — bikri aur wapsi"
                     lines={report.output}
                 />
                 <Register
-                    title="Input tax — purchases & debit notes"
+                    title="Khareed ka Tax — khareed aur wapsi"
                     lines={report.input}
                 />
             </div>

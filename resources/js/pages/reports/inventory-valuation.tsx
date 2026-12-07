@@ -38,19 +38,19 @@ export default function InventoryValuation({
 
     return (
         <>
-            <Head title="Stock Valuation" />
+            <Head title="Stock ki Qeemat" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Stock Valuation
+                            Stock ki Qeemat
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Current inventory holdings at cost
+                            Mojooda maal ki lagat ke hisaab se qeemat
                         </p>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">Warehouse</Label>
+                        <Label className="text-xs">Godown</Label>
                         <Select
                             value={
                                 filters.warehouse_id
@@ -64,7 +64,7 @@ export default function InventoryValuation({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">
-                                    All warehouses
+                                    Saare Godown
                                 </SelectItem>
                                 {warehouses.map((w) => (
                                     <SelectItem key={w.id} value={String(w.id)}>
@@ -81,11 +81,11 @@ export default function InventoryValuation({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Code</th>
-                                <th className="text-left">Item</th>
-                                <th className="text-left">Warehouse</th>
-                                <th className="text-right">Quantity</th>
-                                <th className="text-right">Avg rate</th>
-                                <th className="text-right">Value</th>
+                                <th className="text-left">Maal</th>
+                                <th className="text-left">Godown</th>
+                                <th className="text-right">Tadaad</th>
+                                <th className="text-right">Rate (average)</th>
+                                <th className="text-right">Qeemat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -95,7 +95,7 @@ export default function InventoryValuation({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No stock on hand.
+                                        Koi stock mojood nahi.
                                     </td>
                                 </tr>
                             )}
@@ -126,7 +126,7 @@ export default function InventoryValuation({
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
                                 <td colSpan={5} className="text-right">
-                                    Total inventory value
+                                    Kul maal ki qeemat
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(report.total)}
