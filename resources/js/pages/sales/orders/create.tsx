@@ -69,17 +69,17 @@ export default function CreateSalesOrder({
 
     return (
         <>
-            <Head title="New Sales Order" />
+            <Head title="Naya Bikri Order" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Sales Order
+                        Naya Bikri Order
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Create order
+                        Order Banayein
                     </Button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-4">
@@ -92,7 +92,7 @@ export default function CreateSalesOrder({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {customers.map((s) => (
@@ -109,7 +109,7 @@ export default function CreateSalesOrder({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Fulfilment warehouse</Label>
+                        <Label>Kis Godown se</Label>
                         <Select
                             value={form.data.warehouse_id}
                             onValueChange={(v) =>
@@ -129,7 +129,7 @@ export default function CreateSalesOrder({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Order date</Label>
+                        <Label htmlFor="d">Order ki Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -140,7 +140,7 @@ export default function CreateSalesOrder({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="ed">Expected date</Label>
+                        <Label htmlFor="ed">Maal Dene ki Tareekh</Label>
                         <Input
                             id="ed"
                             type="date"
@@ -156,10 +156,10 @@ export default function CreateSalesOrder({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[36%]">Item</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th className="w-[36%]">Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-32 text-right">Amount</th>
+                                <th className="w-32 text-right">Raqam</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -181,7 +181,7 @@ export default function CreateSalesOrder({
                                                 }
                                             >
                                                 <SelectTrigger className="w-full">
-                                                    <SelectValue placeholder="Select item" />
+                                                    <SelectValue placeholder="Maal chunein" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {items.map((it) => (
@@ -267,10 +267,10 @@ export default function CreateSalesOrder({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
-                                <td className="text-right">Total</td>
+                                <td className="text-right">Kul</td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(total)}
                                 </td>

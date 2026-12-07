@@ -109,17 +109,17 @@ export default function CreateReceipt({
 
     return (
         <>
-            <Head title="New Goods Receipt" />
+            <Head title="Nayi Maal Rasid" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Goods Receipt
+                        Nayi Maal Rasid
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Post receipt
+                        Rasid Pakka Karein
                     </Button>
                 </div>
                 {postingError && (
@@ -129,7 +129,7 @@ export default function CreateReceipt({
                 )}
                 {prefill && (
                     <p className="text-muted-foreground text-sm">
-                        Receiving against purchase order{' '}
+                        Is kharidari order ka maal:{' '}
                         <span className="text-foreground font-mono">
                             {prefill.number}
                         </span>
@@ -139,7 +139,7 @@ export default function CreateReceipt({
                 {!prefill && openOrders.length > 0 && (
                     <div className="grid gap-1.5 sm:max-w-md">
                         <Label className="text-xs">
-                            Receive against a purchase order
+                            Kisi kharidari order ka maal
                         </Label>
                         <Select
                             onValueChange={(v) =>
@@ -149,7 +149,7 @@ export default function CreateReceipt({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select a purchase order (optional)" />
+                                <SelectValue placeholder="Kharidari order chunein (optional)" />
                             </SelectTrigger>
                             <SelectContent>
                                 {openOrders.map((o) => (
@@ -172,7 +172,7 @@ export default function CreateReceipt({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {suppliers.map((s) => (
@@ -189,7 +189,7 @@ export default function CreateReceipt({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Warehouse</Label>
+                        <Label>Godown</Label>
                         <Select
                             value={form.data.warehouse_id}
                             onValueChange={(v) =>
@@ -197,7 +197,7 @@ export default function CreateReceipt({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -214,7 +214,7 @@ export default function CreateReceipt({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Receipt date</Label>
+                        <Label htmlFor="d">Rasid ki Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -225,7 +225,7 @@ export default function CreateReceipt({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="dn">Supplier DN no.</Label>
+                        <Label htmlFor="dn">Supplier Rasid No.</Label>
                         <Input
                             id="dn"
                             value={form.data.supplier_dn_no}
@@ -241,10 +241,10 @@ export default function CreateReceipt({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[40%]">Item</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th className="w-[40%]">Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-32 text-right">Amount</th>
+                                <th className="w-32 text-right">Raqam</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -266,7 +266,7 @@ export default function CreateReceipt({
                                                 }
                                             >
                                                 <SelectTrigger className="w-full">
-                                                    <SelectValue placeholder="Select item" />
+                                                    <SelectValue placeholder="Maal chunein" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {items.map((it) => (
@@ -352,10 +352,10 @@ export default function CreateReceipt({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
-                                <td className="text-right">Total</td>
+                                <td className="text-right">Kul</td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(total)}
                                 </td>
@@ -365,8 +365,8 @@ export default function CreateReceipt({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Posting receives stock at these rates and books Dr Inventory
-                    / Cr Goods Received Not Invoiced.
+                    Pakka karne par maal in rates par stock mein aa jayega —
+                    bill baad mein banega.
                 </p>
             </form>
         </>

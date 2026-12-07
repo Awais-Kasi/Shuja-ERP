@@ -57,17 +57,17 @@ export default function CreateTransfer({
 
     return (
         <>
-            <Head title="New Stock Transfer" />
+            <Head title="Naya Maal Transfer" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Stock Transfer
+                        Naya Maal Transfer
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Post transfer
+                        Transfer Pakka Karein
                     </Button>
                 </div>
 
@@ -79,7 +79,7 @@ export default function CreateTransfer({
 
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label htmlFor="date">Date</Label>
+                        <Label htmlFor="date">Tareekh</Label>
                         <Input
                             id="date"
                             type="date"
@@ -90,7 +90,7 @@ export default function CreateTransfer({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>From</Label>
+                        <Label>Kahan se</Label>
                         <Select
                             value={form.data.from_warehouse_id}
                             onValueChange={(v) =>
@@ -98,7 +98,7 @@ export default function CreateTransfer({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Source" />
+                                <SelectValue placeholder="Kis godown se" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -115,7 +115,7 @@ export default function CreateTransfer({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>To</Label>
+                        <Label>Kahan</Label>
                         <Select
                             value={form.data.to_warehouse_id}
                             onValueChange={(v) =>
@@ -123,7 +123,7 @@ export default function CreateTransfer({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Destination" />
+                                <SelectValue placeholder="Kis godown mein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -140,7 +140,7 @@ export default function CreateTransfer({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="memo">Memo</Label>
+                        <Label htmlFor="memo">Tafseel</Label>
                         <Input
                             id="memo"
                             value={form.data.memo}
@@ -156,9 +156,9 @@ export default function CreateTransfer({
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[40%]">Item</th>
-                                <th className="w-40 text-right">Quantity</th>
-                                <th>Description</th>
+                                <th className="w-[40%]">Maal</th>
+                                <th className="w-40 text-right">Tadaad</th>
+                                <th>Tafseel</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -176,7 +176,7 @@ export default function CreateTransfer({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select item" />
+                                                <SelectValue placeholder="Maal chunein" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {items.map((it) => (
@@ -254,7 +254,7 @@ export default function CreateTransfer({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
                             </tr>
@@ -262,8 +262,8 @@ export default function CreateTransfer({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Stock and its cost move from the source to the destination
-                    warehouse at the current valued rate.
+                    Maal ek godown se doosre godown mein chala jayega (maujooda
+                    rate par).
                 </p>
             </form>
         </>

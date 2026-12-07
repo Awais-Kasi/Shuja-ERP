@@ -115,7 +115,7 @@ export default function CreatePurchaseReturn({
 
     return (
         <>
-            <Head title="New Debit Note" />
+            <Head title="Nayi Kharidari Wapsi" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
@@ -128,11 +128,11 @@ export default function CreatePurchaseReturn({
                         className="mb-3 -ml-2"
                         onClick={() => router.visit('/purchase/returns')}
                     >
-                        <ArrowLeft className="size-4" /> Back
+                        <ArrowLeft className="size-4" /> Wapas
                     </Button>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            New Debit Note
+                            Nayi Kharidari Wapsi
                         </h1>
                         <Button
                             type="submit"
@@ -142,7 +142,7 @@ export default function CreatePurchaseReturn({
                                 !form.data.warehouse_id
                             }
                         >
-                            Post debit note
+                            Wapsi Pakka Karein
                         </Button>
                     </div>
                 </div>
@@ -160,7 +160,7 @@ export default function CreatePurchaseReturn({
                             onValueChange={setSupplier}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select supplier" />
+                                <SelectValue placeholder="Supplier chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {suppliers.map((s) => (
@@ -177,14 +177,14 @@ export default function CreatePurchaseReturn({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Against bill (optional)</Label>
+                        <Label>Kis bill ke khilaf (optional)</Label>
                         <Select
                             value={form.data.purchase_bill_id}
                             onValueChange={loadBill}
                             disabled={!form.data.supplier_id}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Free debit note" />
+                                <SelectValue placeholder="Bina bill ke" />
                             </SelectTrigger>
                             <SelectContent>
                                 {supplierBills.map((b) => (
@@ -196,7 +196,7 @@ export default function CreatePurchaseReturn({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Ship from warehouse</Label>
+                        <Label>Kis Godown se</Label>
                         <Select
                             value={form.data.warehouse_id}
                             onValueChange={(v) =>
@@ -204,7 +204,7 @@ export default function CreatePurchaseReturn({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Warehouse" />
+                                <SelectValue placeholder="Godown" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -221,7 +221,7 @@ export default function CreatePurchaseReturn({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Date</Label>
+                        <Label>Tareekh</Label>
                         <Input
                             type="date"
                             value={form.data.return_date}
@@ -236,8 +236,8 @@ export default function CreatePurchaseReturn({
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[60%]">Item</th>
-                                <th className="w-40 text-right">Qty</th>
+                                <th className="w-[60%]">Maal</th>
+                                <th className="w-40 text-right">Tadaad</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -255,7 +255,7 @@ export default function CreatePurchaseReturn({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select item">
+                                                <SelectValue placeholder="Maal chunein">
                                                     {itemLabel(line.item_id)}
                                                 </SelectValue>
                                             </SelectTrigger>
@@ -319,7 +319,7 @@ export default function CreatePurchaseReturn({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
                             </tr>
@@ -330,7 +330,7 @@ export default function CreatePurchaseReturn({
                 <div className="flex flex-col items-end gap-1.5 text-sm">
                     <div className="flex w-64 items-center justify-between">
                         <span className="text-muted-foreground">
-                            Input tax to reverse
+                            Tax jo wapas karna hai
                         </span>
                         <Input
                             inputMode="decimal"
@@ -344,9 +344,8 @@ export default function CreatePurchaseReturn({
                     </div>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Goods leave the selected warehouse at their carried cost;
-                    inventory and input tax are reversed and the supplier's
-                    balance is reduced.
+                    Maal chune hue godown se nikal jayega; stock aur tax wapas
+                    ho jayega aur supplier ka dena (udhaar) kam ho jayega.
                 </p>
             </form>
         </>

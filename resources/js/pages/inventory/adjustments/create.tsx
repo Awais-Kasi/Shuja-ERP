@@ -33,6 +33,12 @@ const emptyLine = (): Line => ({
 });
 
 const REASONS = ['adjustment', 'opening', 'damage', 'count'];
+const REASON_LABELS: Record<string, string> = {
+    adjustment: 'Durusti',
+    opening: 'Shuruaati stock',
+    damage: 'Nuqsaan / Tuta',
+    count: 'Ginti',
+};
 
 export default function CreateAdjustment({
     items,
@@ -75,17 +81,17 @@ export default function CreateAdjustment({
 
     return (
         <>
-            <Head title="New Stock Adjustment" />
+            <Head title="Nayi Stock Durusti" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Stock Adjustment
+                        Nayi Stock Durusti
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Post adjustment
+                        Durusti Pakka Karein
                     </Button>
                 </div>
 
@@ -97,7 +103,7 @@ export default function CreateAdjustment({
 
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label htmlFor="date">Date</Label>
+                        <Label htmlFor="date">Tareekh</Label>
                         <Input
                             id="date"
                             type="date"
@@ -108,7 +114,7 @@ export default function CreateAdjustment({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Reason</Label>
+                        <Label>Wajah</Label>
                         <Select
                             value={form.data.reason}
                             onValueChange={(v) => form.setData('reason', v)}
@@ -118,19 +124,15 @@ export default function CreateAdjustment({
                             </SelectTrigger>
                             <SelectContent>
                                 {REASONS.map((r) => (
-                                    <SelectItem
-                                        key={r}
-                                        value={r}
-                                        className="capitalize"
-                                    >
-                                        {r}
+                                    <SelectItem key={r} value={r}>
+                                        {REASON_LABELS[r] ?? r}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Offset account</Label>
+                        <Label>Dusra Khata</Label>
                         <Select
                             value={form.data.offset_account_id}
                             onValueChange={(v) =>
@@ -138,7 +140,7 @@ export default function CreateAdjustment({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select account" />
+                                <SelectValue placeholder="Khata chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {accounts.map((a) => (
@@ -155,7 +157,7 @@ export default function CreateAdjustment({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="memo">Memo</Label>
+                        <Label htmlFor="memo">Tafseel</Label>
                         <Input
                             id="memo"
                             value={form.data.memo}
@@ -171,11 +173,11 @@ export default function CreateAdjustment({
                     <table className="w-full min-w-[820px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[28%]">Item</th>
-                                <th className="w-40">Warehouse</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th className="w-[28%]">Maal</th>
+                                <th className="w-40">Godown</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th>Description</th>
+                                <th>Tafseel</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -193,7 +195,7 @@ export default function CreateAdjustment({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select item" />
+                                                <SelectValue placeholder="Maal chunein" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {items.map((it) => (
@@ -308,7 +310,7 @@ export default function CreateAdjustment({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
                             </tr>
@@ -316,8 +318,8 @@ export default function CreateAdjustment({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Positive quantity increases stock (uses the rate); negative
-                    decreases it (valued automatically by the item's method).
+                    Plus (+) tadaad stock barhaati hai (is rate par); minus (−)
+                    tadaad stock kam karti hai.
                 </p>
             </form>
         </>

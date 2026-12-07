@@ -125,7 +125,7 @@ export default function CreateSalesReturn({
 
     return (
         <>
-            <Head title="New Credit Note" />
+            <Head title="Nayi Bikri Wapsi" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
@@ -138,11 +138,11 @@ export default function CreateSalesReturn({
                         className="mb-3 -ml-2"
                         onClick={() => router.visit('/sales/returns')}
                     >
-                        <ArrowLeft className="size-4" /> Back
+                        <ArrowLeft className="size-4" /> Wapas
                     </Button>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            New Credit Note
+                            Nayi Bikri Wapsi
                         </h1>
                         <Button
                             type="submit"
@@ -152,7 +152,7 @@ export default function CreateSalesReturn({
                                 !form.data.warehouse_id
                             }
                         >
-                            Post credit note
+                            Wapsi Pakka Karein
                         </Button>
                     </div>
                 </div>
@@ -170,7 +170,7 @@ export default function CreateSalesReturn({
                             onValueChange={setCustomer}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select customer" />
+                                <SelectValue placeholder="Customer chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {customers.map((c) => (
@@ -187,14 +187,14 @@ export default function CreateSalesReturn({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Against invoice (optional)</Label>
+                        <Label>Kis bill ke khilaf (optional)</Label>
                         <Select
                             value={form.data.sales_invoice_id}
                             onValueChange={loadInvoice}
                             disabled={!form.data.customer_id}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Free credit note" />
+                                <SelectValue placeholder="Bina bill ke" />
                             </SelectTrigger>
                             <SelectContent>
                                 {customerInvoices.map((i) => (
@@ -206,7 +206,7 @@ export default function CreateSalesReturn({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Return to warehouse</Label>
+                        <Label>Kis Godown mein wapas</Label>
                         <Select
                             value={form.data.warehouse_id}
                             onValueChange={(v) =>
@@ -214,7 +214,7 @@ export default function CreateSalesReturn({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Warehouse" />
+                                <SelectValue placeholder="Godown" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -231,7 +231,7 @@ export default function CreateSalesReturn({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Date</Label>
+                        <Label>Tareekh</Label>
                         <Input
                             type="date"
                             value={form.data.return_date}
@@ -246,10 +246,10 @@ export default function CreateSalesReturn({
                     <table className="w-full min-w-[680px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[40%]">Item</th>
-                                <th className="w-32 text-right">Qty</th>
+                                <th className="w-[40%]">Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-32 text-right">Amount</th>
+                                <th className="w-32 text-right">Raqam</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -267,7 +267,7 @@ export default function CreateSalesReturn({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select item">
+                                                <SelectValue placeholder="Maal chunein">
                                                     {itemLabel(line.item_id)}
                                                 </SelectValue>
                                             </SelectTrigger>
@@ -352,7 +352,7 @@ export default function CreateSalesReturn({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
                             </tr>
@@ -362,15 +362,15 @@ export default function CreateSalesReturn({
 
                 <div className="flex flex-col items-end gap-1.5 text-sm">
                     <div className="flex w-64 justify-between">
-                        <span className="text-muted-foreground">Subtotal</span>
+                        <span className="text-muted-foreground">
+                            Maal ki Qeemat
+                        </span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal)}
                         </span>
                     </div>
                     <div className="flex w-64 items-center justify-between">
-                        <span className="text-muted-foreground">
-                            Output tax
-                        </span>
+                        <span className="text-muted-foreground">Tax</span>
                         <Input
                             inputMode="decimal"
                             value={form.data.tax_amount}
@@ -382,16 +382,15 @@ export default function CreateSalesReturn({
                         />
                     </div>
                     <div className="flex w-64 justify-between border-t pt-1.5 text-base font-semibold">
-                        <span>Credit total</span>
+                        <span>Kul Wapsi</span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal + tax)}
                         </span>
                     </div>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Goods return to the selected warehouse at their original
-                    cost; revenue, tax and COGS are reversed and the customer's
-                    balance is reduced.
+                    Maal chune hue godown mein wapas aa jayega; bikri, tax aur
+                    lagat wapas ho jayegi aur customer ka udhaar kam ho jayega.
                 </p>
             </form>
         </>
