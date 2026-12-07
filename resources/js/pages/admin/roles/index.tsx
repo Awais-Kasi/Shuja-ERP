@@ -102,19 +102,20 @@ export default function RolesIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-teal-100 uppercase">
-                                Administration
+                                Intezamia
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 Roles &amp; Permissions
                             </h1>
                             <p className="mt-1 text-sm text-teal-50/80">
-                                Define what each role can do across the system.
+                                Har role kya kya kar sakta hai, yahan tay
+                                karein.
                             </p>
                         </div>
                         <Dialog open={addOpen} onOpenChange={setAddOpen}>
                             <DialogTrigger asChild>
                                 <Button className="bg-white text-teal-700 hover:bg-white/90">
-                                    <Plus className="size-4" /> New role
+                                    <Plus className="size-4" /> Naya Role
                                 </Button>
                             </DialogTrigger>
                             <RoleDialog
@@ -130,7 +131,7 @@ export default function RolesIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Role</th>
-                                <th className="text-left">Description</th>
+                                <th className="text-left">Tafseel</th>
                                 <th className="text-center">Users</th>
                                 <th className="text-center">Permissions</th>
                                 <th className="w-24"></th>
@@ -167,7 +168,7 @@ export default function RolesIndex({
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                title="Edit"
+                                                title="Tabdeeli"
                                                 onClick={() => setEdit(r)}
                                             >
                                                 <Pencil className="size-4" />
@@ -176,7 +177,7 @@ export default function RolesIndex({
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    title="Delete"
+                                                    title="Nikaal dein"
                                                     onClick={async () => {
                                                         if (
                                                             await confirm({
@@ -276,13 +277,13 @@ function RoleDialog({
         <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
                 <DialogTitle>
-                    {role ? `Edit ${role.name}` : 'New role'}
+                    {role ? `${role.name} — Tabdeeli` : 'Naya Role'}
                 </DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-1.5">
-                        <Label>Name</Label>
+                        <Label>Naam</Label>
                         <Input
                             value={form.data.name}
                             onChange={(e) =>
@@ -296,13 +297,13 @@ function RoleDialog({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Description</Label>
+                        <Label>Tafseel</Label>
                         <Input
                             value={form.data.description}
                             onChange={(e) =>
                                 form.setData('description', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Marzi se"
                         />
                     </div>
                 </div>
@@ -310,7 +311,7 @@ function RoleDialog({
                     <div className="mb-1.5 flex items-center justify-between">
                         <Label>Permissions</Label>
                         <span className="text-muted-foreground text-xs">
-                            {selected.size} selected
+                            {selected.size} chune gaye
                         </span>
                     </div>
                     <PermissionPicker
@@ -322,7 +323,7 @@ function RoleDialog({
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        {role ? 'Save role' : 'Create role'}
+                        {role ? 'Role Save karein' : 'Role Banayein'}
                     </Button>
                 </DialogFooter>
             </form>

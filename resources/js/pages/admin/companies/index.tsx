@@ -65,7 +65,7 @@ export default function CompaniesIndex({
 
     return (
         <>
-            <Head title="Companies" />
+            <Head title="Companies (Kaarobar)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -75,20 +75,21 @@ export default function CompaniesIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-blue-200 uppercase">
-                                Administration
+                                Intezamia
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 Companies
                             </h1>
                             <p className="mt-1 text-sm text-blue-100/80">
-                                Each company is a self-contained ledger. New
-                                companies are fully provisioned on creation.
+                                Har company ka apna alag hisaab-kitaab hota hai.
+                                Nai company banate hi sab kuch khud tayyar ho
+                                jata hai.
                             </p>
                         </div>
                         <Dialog open={addOpen} onOpenChange={setAddOpen}>
                             <DialogTrigger asChild>
                                 <Button className="bg-white text-blue-800 hover:bg-white/90">
-                                    <Plus className="size-4" /> New company
+                                    <Plus className="size-4" /> Nayi Company
                                 </Button>
                             </DialogTrigger>
                             <AddDialog
@@ -133,7 +134,7 @@ export default function CompaniesIndex({
                                     {c.base_currency}
                                 </Badge>
                                 <Badge variant="secondary">
-                                    FY starts{' '}
+                                    Saal shuru:{' '}
                                     {MONTHS[(c.fiscal_start_month || 1) - 1]}
                                 </Badge>
                                 {c.is_active ? (
@@ -141,14 +142,14 @@ export default function CompaniesIndex({
                                         variant="secondary"
                                         className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                                     >
-                                        Active
+                                        Chaalu
                                     </Badge>
                                 ) : (
                                     <Badge
                                         variant="secondary"
                                         className="bg-rose-500/15 text-rose-600 dark:text-rose-400"
                                     >
-                                        Inactive
+                                        Band
                                     </Badge>
                                 )}
                             </div>
@@ -202,12 +203,12 @@ function AddDialog({
     return (
         <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-                <DialogTitle>New company</DialogTitle>
+                <DialogTitle>Nayi Company</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-1.5">
-                        <Label>Name</Label>
+                        <Label>Naam</Label>
                         <Input
                             value={form.data.name}
                             onChange={(e) =>
@@ -231,17 +232,17 @@ function AddDialog({
                         {err('code')}
                     </div>
                     <div className="grid gap-1.5 sm:col-span-2">
-                        <Label>Legal name</Label>
+                        <Label>Qanooni naam</Label>
                         <Input
                             value={form.data.legal_name}
                             onChange={(e) =>
                                 form.setData('legal_name', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Marzi se"
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Base currency</Label>
+                        <Label>Currency</Label>
                         <Select
                             value={form.data.base_currency}
                             onValueChange={(v) =>
@@ -262,7 +263,7 @@ function AddDialog({
                         {err('base_currency')}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Fiscal year starts</Label>
+                        <Label>Saal shuru hota hai</Label>
                         <Select
                             value={form.data.fiscal_start_month}
                             onValueChange={(v) =>
@@ -282,7 +283,7 @@ function AddDialog({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Country</Label>
+                        <Label>Mulk</Label>
                         <Input
                             value={form.data.country}
                             onChange={(e) =>
@@ -305,12 +306,12 @@ function AddDialog({
                     </div>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Creates the chart of accounts, fiscal calendar, number
-                    sequences and an Owner role, and adds you as owner.
+                    Chart of accounts, saal ka calendar, number sequences aur ek
+                    Owner role khud ban jate hain, aur aap owner ban jate hain.
                 </p>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Create &amp; provision
+                        Banayein
                     </Button>
                 </DialogFooter>
             </form>
@@ -345,12 +346,12 @@ function EditDialog({
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Edit {company.name}</DialogTitle>
+                    <DialogTitle>{company.name} — Tabdeeli</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={submit} className="grid gap-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-1.5">
-                            <Label>Name</Label>
+                            <Label>Naam</Label>
                             <Input
                                 value={form.data.name}
                                 onChange={(e) =>
@@ -359,7 +360,7 @@ function EditDialog({
                             />
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Legal name</Label>
+                            <Label>Qanooni naam</Label>
                             <Input
                                 value={form.data.legal_name}
                                 onChange={(e) =>
@@ -368,7 +369,7 @@ function EditDialog({
                             />
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Country</Label>
+                            <Label>Mulk</Label>
                             <Input
                                 value={form.data.country}
                                 onChange={(e) =>
@@ -402,7 +403,7 @@ function EditDialog({
                             />
                         </div>
                         <div className="grid gap-1.5 sm:col-span-2">
-                            <Label>Address</Label>
+                            <Label>Pata</Label>
                             <Input
                                 value={form.data.address}
                                 onChange={(e) =>
@@ -419,11 +420,11 @@ function EditDialog({
                                 form.setData('is_active', e.target.checked)
                             }
                         />{' '}
-                        Active
+                        Chaalu
                     </label>
                     <DialogFooter>
                         <Button type="submit" disabled={form.processing}>
-                            Save
+                            Save karein
                         </Button>
                     </DialogFooter>
                 </form>

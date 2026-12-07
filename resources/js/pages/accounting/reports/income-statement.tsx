@@ -45,7 +45,7 @@ function SectionBlock({ title, section }: { title: string; section: Section }) {
             ))}
             <tr className="border-t font-medium [&>td]:px-4 [&>td]:py-1.5">
                 <td className="text-muted-foreground text-right">
-                    {title} total
+                    {title} — kul
                 </td>
                 <td className="text-right font-mono tabular-nums">
                     {money(section.total)}
@@ -94,7 +94,7 @@ export default function IncomeStatement({
 
     return (
         <>
-            <Head title="Income Statement" />
+            <Head title="Income Statement (Nafa-Nuksan)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
@@ -102,12 +102,12 @@ export default function IncomeStatement({
                             Income Statement
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Profit &amp; loss for {report.from} → {report.to}
+                            Nafa-nuksan {report.from} → {report.to}
                         </p>
                     </div>
                     <div className="flex gap-3">
                         <div className="grid gap-1.5">
-                            <Label className="text-xs">From</Label>
+                            <Label className="text-xs">Se</Label>
                             <Input
                                 type="date"
                                 value={filters.from}
@@ -118,7 +118,7 @@ export default function IncomeStatement({
                             />
                         </div>
                         <div className="grid gap-1.5">
-                            <Label className="text-xs">To</Label>
+                            <Label className="text-xs">Tak</Label>
                             <Input
                                 type="date"
                                 value={filters.to}

@@ -26,7 +26,7 @@ function Statement({ title, section }: { title: string; section: Section }) {
                     {section.rows.length === 0 && (
                         <tr>
                             <td className="text-muted-foreground px-4 py-6 text-center">
-                                None
+                                Koi nahi
                             </td>
                         </tr>
                     )}
@@ -49,7 +49,7 @@ function Statement({ title, section }: { title: string; section: Section }) {
                 </tbody>
                 <tfoot className="border-t-2 font-semibold">
                     <tr className="[&>td]:px-4 [&>td]:py-2.5">
-                        <td>Total {title}</td>
+                        <td>Kul {title}</td>
                         <td className="text-right font-mono tabular-nums">
                             {money(section.total)}
                         </td>
@@ -78,11 +78,11 @@ export default function BalanceSheet({ report }: { report: Report }) {
                             Balance Sheet
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Financial position as of {report.as_of}
+                            {report.as_of} tak maali soorat-e-haal
                         </p>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">As of date</Label>
+                        <Label className="text-xs">Is tareekh tak</Label>
                         <Input
                             type="date"
                             value={report.as_of}
@@ -111,9 +111,7 @@ export default function BalanceSheet({ report }: { report: Report }) {
                         Assets {money(report.assets.total)} = Liabilities +
                         Equity {money(report.liabilities_equity_total)}
                     </span>
-                    <span>
-                        {report.balanced ? 'Balanced' : 'Out of balance'}
-                    </span>
+                    <span>{report.balanced ? 'Barabar' : 'Barabar nahi'}</span>
                 </div>
             </div>
         </>

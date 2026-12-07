@@ -39,12 +39,12 @@ export default function TrialBalance({ report }: { report: Report }) {
                             Trial Balance
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Posted balances as of {report.as_of}
+                            {report.as_of} tak pakka balance
                         </p>
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="as_of" className="text-xs">
-                            As of date
+                            Is tareekh tak
                         </Label>
                         <Input
                             id="as_of"
@@ -61,8 +61,8 @@ export default function TrialBalance({ report }: { report: Report }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="w-28 text-left">Code</th>
-                                <th className="text-left">Account</th>
-                                <th className="w-32 text-left">Type</th>
+                                <th className="text-left">Khaata</th>
+                                <th className="w-32 text-left">Qism</th>
                                 <th className="w-40 text-right">Debit</th>
                                 <th className="w-40 text-right">Credit</th>
                             </tr>
@@ -74,7 +74,7 @@ export default function TrialBalance({ report }: { report: Report }) {
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No posted transactions yet.
+                                        Abhi koi pakki entry nahi.
                                     </td>
                                 </tr>
                             )}
@@ -107,13 +107,11 @@ export default function TrialBalance({ report }: { report: Report }) {
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
                                 <td colSpan={3} className="text-right">
-                                    Totals
+                                    Kul
                                     <span
                                         className={`ml-3 rounded px-2 py-0.5 text-xs font-medium ${balanced ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'}`}
                                     >
-                                        {balanced
-                                            ? 'In balance'
-                                            : 'Out of balance'}
+                                        {balanced ? 'Barabar' : 'Barabar nahi'}
                                     </span>
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
@@ -127,7 +125,7 @@ export default function TrialBalance({ report }: { report: Report }) {
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Click any account to open its ledger.
+                    Kisi khaate par click karke uska ledger kholein.
                 </p>
             </div>
         </>

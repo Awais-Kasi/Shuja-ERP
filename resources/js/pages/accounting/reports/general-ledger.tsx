@@ -53,13 +53,13 @@ export default function GeneralLedger({
                         General Ledger
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        Account statement with running balance
+                        Khaate ka statement, chalta balance ke saath
                     </p>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-3">
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">Account</Label>
+                        <Label className="text-xs">Khaata</Label>
                         <Select
                             value={
                                 filters.account_id
@@ -71,7 +71,7 @@ export default function GeneralLedger({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select account" />
+                                <SelectValue placeholder="Khaata chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {accounts.map((a) => (
@@ -84,7 +84,7 @@ export default function GeneralLedger({
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="from" className="text-xs">
-                            From
+                            Se
                         </Label>
                         <Input
                             id="from"
@@ -95,7 +95,7 @@ export default function GeneralLedger({
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="to" className="text-xs">
-                            To
+                            Tak
                         </Label>
                         <Input
                             id="to"
@@ -108,7 +108,7 @@ export default function GeneralLedger({
 
                 {!statement ? (
                     <div className="text-muted-foreground rounded-xl border py-16 text-center text-sm">
-                        Select an account to view its ledger.
+                        Ledger dekhne ke liye khaata chunein.
                     </div>
                 ) : (
                     <div className="overflow-x-auto rounded-xl border">
@@ -118,9 +118,9 @@ export default function GeneralLedger({
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                    <th className="w-28 text-left">Date</th>
-                                    <th className="w-32 text-left">Journal</th>
-                                    <th className="text-left">Narration</th>
+                                    <th className="w-28 text-left">Tareekh</th>
+                                    <th className="w-32 text-left">Voucher</th>
+                                    <th className="text-left">Tafseel</th>
                                     <th className="w-32 text-right">Debit</th>
                                     <th className="w-32 text-right">Credit</th>
                                     <th className="w-36 text-right">Balance</th>
@@ -129,7 +129,7 @@ export default function GeneralLedger({
                             <tbody className="divide-y">
                                 <tr className="text-muted-foreground bg-muted/20">
                                     <td className="px-4 py-2" colSpan={5}>
-                                        Opening balance
+                                        Shuru balance
                                     </td>
                                     <td className="px-4 py-2 text-right font-mono tabular-nums">
                                         {money(statement.opening)}
@@ -169,7 +169,7 @@ export default function GeneralLedger({
                             <tfoot className="border-t-2 font-semibold">
                                 <tr className="[&>td]:px-4 [&>td]:py-2.5">
                                     <td colSpan={5} className="text-right">
-                                        Closing balance
+                                        Aakhri balance
                                     </td>
                                     <td className="text-right font-mono tabular-nums">
                                         {money(statement.closing)}

@@ -40,7 +40,7 @@ export default function JournalsIndex({
 
     return (
         <>
-            <Head title="Journal Entries" />
+            <Head title="Journal Entries (Voucher)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -48,13 +48,13 @@ export default function JournalsIndex({
                             Journal Entries
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {journals.total} journals
+                            {journals.total} voucher
                         </p>
                     </div>
                     {can('accounting.journal.create') && (
                         <Button asChild>
                             <Link href="/accounting/journals/create">
-                                <Plus className="size-4" /> New journal
+                                <Plus className="size-4" /> Naya Voucher
                             </Link>
                         </Button>
                     )}
@@ -65,11 +65,11 @@ export default function JournalsIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-28">Date</th>
-                                <th className="w-24">Type</th>
-                                <th>Narration</th>
-                                <th className="w-36 text-right">Amount</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-28">Tareekh</th>
+                                <th className="w-24">Qism</th>
+                                <th>Tafseel</th>
+                                <th className="w-36 text-right">Raqam</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -79,7 +79,7 @@ export default function JournalsIndex({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No journals yet.
+                                        Abhi koi voucher nahi.
                                     </td>
                                 </tr>
                             )}

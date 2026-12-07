@@ -98,7 +98,7 @@ export default function CreateRecurring({
 
     return (
         <>
-            <Head title="New Recurring Journal" />
+            <Head title="Naya Recurring Voucher" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
@@ -111,25 +111,25 @@ export default function CreateRecurring({
                         className="mb-3 -ml-2"
                         onClick={() => router.visit('/accounting/recurring')}
                     >
-                        <ArrowLeft className="size-4" /> All templates
+                        <ArrowLeft className="size-4" /> Sab Templates
                     </Button>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            New Recurring Journal
+                            Naya Recurring Voucher
                         </h1>
                         <div className="flex items-center gap-3">
                             <div
                                 className={`rounded-md px-3 py-1.5 text-sm font-medium tabular-nums ${balanced ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}`}
                             >
                                 {balanced
-                                    ? 'Balanced'
-                                    : `Out by ${money(Math.abs(diff))}`}
+                                    ? 'Barabar'
+                                    : `Farq ${money(Math.abs(diff))}`}
                             </div>
                             <Button
                                 type="submit"
                                 disabled={!balanced || form.processing}
                             >
-                                Save template
+                                Template Save karein
                             </Button>
                         </div>
                     </div>
@@ -143,13 +143,13 @@ export default function CreateRecurring({
 
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="grid gap-1.5">
-                        <Label>Name</Label>
+                        <Label>Naam</Label>
                         <Input
                             value={form.data.name}
                             onChange={(e) =>
                                 form.setData('name', e.target.value)
                             }
-                            placeholder="Monthly office rent"
+                            placeholder="Mahana office kiraya"
                         />
                         {form.errors.name && (
                             <p className="text-destructive text-xs">
@@ -158,30 +158,30 @@ export default function CreateRecurring({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Reference</Label>
+                        <Label>Hawala</Label>
                         <Input
                             value={form.data.reference}
                             onChange={(e) =>
                                 form.setData('reference', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Marzi se"
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Narration</Label>
+                        <Label>Tafseel</Label>
                         <Input
                             value={form.data.memo}
                             onChange={(e) =>
                                 form.setData('memo', e.target.value)
                             }
-                            placeholder="Posted on each entry"
+                            placeholder="Har entry par lagega"
                         />
                     </div>
                 </div>
 
                 <div className="bg-muted/20 grid gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label>Frequency</Label>
+                        <Label>Kab kab</Label>
                         <Select
                             value={form.data.frequency}
                             onValueChange={(v) => form.setData('frequency', v)}
@@ -203,7 +203,7 @@ export default function CreateRecurring({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Every</Label>
+                        <Label>Har</Label>
                         <Input
                             inputMode="numeric"
                             value={form.data.interval}
@@ -219,7 +219,7 @@ export default function CreateRecurring({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Start date</Label>
+                        <Label>Shuru tareekh</Label>
                         <Input
                             type="date"
                             value={form.data.start_date}
@@ -234,7 +234,7 @@ export default function CreateRecurring({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>End date (optional)</Label>
+                        <Label>Khatma tareekh (marzi se)</Label>
                         <Input
                             type="date"
                             value={form.data.end_date}
@@ -249,14 +249,14 @@ export default function CreateRecurring({
                         )}
                     </div>
                     <p className="text-muted-foreground col-span-full text-xs">
-                        Posts{' '}
+                        Lagega{' '}
                         <span className="font-medium">
                             {scheduleLabel(
                                 form.data.frequency,
                                 parseInt(form.data.interval) || 1,
                             )}
-                        </span>{' '}
-                        starting {form.data.start_date || '—'}.
+                        </span>
+                        , shuru {form.data.start_date || '—'} se.
                     </p>
                 </div>
 
@@ -264,8 +264,8 @@ export default function CreateRecurring({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[30%]">Account</th>
-                                <th>Description</th>
+                                <th className="w-[30%]">Khaata</th>
+                                <th>Tafseel</th>
                                 <th className="w-40">Cost center</th>
                                 <th className="w-32 text-right">Debit</th>
                                 <th className="w-32 text-right">Credit</th>
@@ -286,7 +286,7 @@ export default function CreateRecurring({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select account" />
+                                                <SelectValue placeholder="Khaata chunein" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {accounts.map((a) => (
@@ -405,7 +405,7 @@ export default function CreateRecurring({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Nayi line
                                     </Button>
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
@@ -420,8 +420,8 @@ export default function CreateRecurring({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Amounts in {baseCurrency}. Each line takes either a debit or
-                    a credit; the template must balance before it can be saved.
+                    Raqam {baseCurrency} mein. Har line mein ya debit ya credit;
+                    template barabar hone par hi save hoga.
                 </p>
             </form>
         </>

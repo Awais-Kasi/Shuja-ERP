@@ -80,7 +80,7 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
 
     return (
         <>
-            <Head title="Period Close" />
+            <Head title="Period Close (Band-bandi)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -89,14 +89,14 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                     <CalendarClock className="pointer-events-none absolute -right-4 -bottom-6 size-40 opacity-15" />
                     <div className="relative">
                         <div className="text-xs font-medium tracking-widest text-slate-300 uppercase">
-                            Accounting · Controls
+                            Hisaab-Kitaab · Controls
                         </div>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight">
                             Period Close
                         </h1>
                         <p className="mt-1 text-sm text-slate-300/90">
-                            Lock periods against further posting and run the
-                            year-end close to Retained Earnings.
+                            Periods ko aage entry se lock karein, aur saal ke
+                            aakhir ki closing Retained Earnings mein chalayein.
                         </p>
                     </div>
                 </div>
@@ -123,8 +123,10 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                                             : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                     }
                                 >
-                                    <span className="capitalize">
-                                        {y.status}
+                                    <span>
+                                        {y.status === 'closed'
+                                            ? 'Band'
+                                            : 'Khula'}
                                     </span>
                                 </Badge>
                                 <span className="text-muted-foreground text-xs">
@@ -134,8 +136,9 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                             <div className="flex items-center gap-3">
                                 <div className="text-right">
                                     <div className="text-muted-foreground text-[10px] tracking-wide uppercase">
-                                        Net{' '}
-                                        {y.net_profit >= 0 ? 'profit' : 'loss'}
+                                        {y.net_profit >= 0
+                                            ? 'Saaf Nafa'
+                                            : 'Saaf Nuksan'}
                                     </div>
                                     <div
                                         className={`font-mono text-sm font-semibold tabular-nums ${y.net_profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}
@@ -148,7 +151,8 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                                         size="sm"
                                         onClick={() => closeYear(y)}
                                     >
-                                        <Lock className="size-4" /> Close year
+                                        <Lock className="size-4" /> Saal Band
+                                        Karein
                                     </Button>
                                 )}
                                 {canClose && y.status === 'closed' && (
@@ -157,8 +161,8 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                                         variant="outline"
                                         onClick={() => reopenYear(y)}
                                     >
-                                        <RotateCcw className="size-4" /> Reopen
-                                        year
+                                        <RotateCcw className="size-4" /> Saal
+                                        Dobara Kholein
                                     </Button>
                                 )}
                             </div>
@@ -182,13 +186,13 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                                             <Button
                                                 size="icon"
                                                 variant="ghost"
-                                                title="Reopen period"
+                                                title="Period kholein"
                                                 onClick={() => lock(p)}
                                             >
                                                 <Lock className="size-4 text-rose-500" />
                                             </Button>
                                         ) : (
-                                            <span title="Locked">
+                                            <span title="Band">
                                                 <Lock className="text-muted-foreground/50 size-4" />
                                             </span>
                                         )
@@ -196,13 +200,13 @@ export default function PeriodsIndex({ years }: { years: Year[] }) {
                                         <Button
                                             size="icon"
                                             variant="ghost"
-                                            title="Lock period"
+                                            title="Period band karein"
                                             onClick={() => lock(p)}
                                         >
                                             <LockOpen className="size-4 text-emerald-500" />
                                         </Button>
                                     ) : (
-                                        <span title="Open">
+                                        <span title="Khula">
                                             <LockOpen className="text-muted-foreground/50 size-4" />
                                         </span>
                                     )}

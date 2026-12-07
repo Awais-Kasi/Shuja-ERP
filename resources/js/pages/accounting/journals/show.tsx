@@ -82,7 +82,7 @@ export default function ShowJournal({ journal }: { journal: Journal }) {
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm capitalize">
-                                {journal.type} entry
+                                {journal.type} voucher
                             </p>
                         </div>
                     </div>
@@ -90,23 +90,23 @@ export default function ShowJournal({ journal }: { journal: Journal }) {
                         journal.type !== 'reversal' &&
                         can('accounting.journal.post') && (
                             <Button variant="outline" onClick={reverse}>
-                                <Undo2 className="size-4" /> Reverse
+                                <Undo2 className="size-4" /> Wapas karein
                             </Button>
                         )}
                 </div>
 
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
-                    <Meta label="Date" value={journal.entry_date} />
-                    <Meta label="Reference" value={journal.reference} />
-                    <Meta label="Posted" value={journal.posted_at} />
-                    <Meta label="Created by" value={journal.created_by} />
+                    <Meta label="Tareekh" value={journal.entry_date} />
+                    <Meta label="Hawala" value={journal.reference} />
+                    <Meta label="Pakka hua" value={journal.posted_at} />
+                    <Meta label="Banaya" value={journal.created_by} />
                     {journal.memo && (
                         <div className="col-span-2 sm:col-span-4">
-                            <Meta label="Narration" value={journal.memo} />
+                            <Meta label="Tafseel" value={journal.memo} />
                         </div>
                     )}
                     {journal.reverses && (
-                        <Meta label="Reverses" value={journal.reverses} />
+                        <Meta label="Kis ka ulta" value={journal.reverses} />
                     )}
                 </dl>
 
@@ -114,8 +114,8 @@ export default function ShowJournal({ journal }: { journal: Journal }) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Account</th>
-                                <th>Description</th>
+                                <th>Khaata</th>
+                                <th>Tafseel</th>
                                 <th className="w-40">Cost center</th>
                                 <th className="w-36 text-right">Debit</th>
                                 <th className="w-36 text-right">Credit</th>
@@ -143,7 +143,7 @@ export default function ShowJournal({ journal }: { journal: Journal }) {
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-2.5">
                                 <td colSpan={3} className="text-right">
-                                    Total
+                                    Kul
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {moneyOrDash(totalDebit)}

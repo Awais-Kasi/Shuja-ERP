@@ -24,18 +24,18 @@ const gradient = (from: string, to: string) => ({
 export function scheduleLabel(freq: string, interval: number): string {
     const unit =
         {
-            weekly: 'week',
-            monthly: 'month',
-            quarterly: 'quarter',
-            yearly: 'year',
+            weekly: 'hafte',
+            monthly: 'mahine',
+            quarterly: 'teen-mahi',
+            yearly: 'saal',
         }[freq] ?? freq;
     return interval > 1
-        ? `Every ${interval} ${unit}s`
+        ? `Har ${interval} ${unit}`
         : ({
-              weekly: 'Weekly',
-              monthly: 'Monthly',
-              quarterly: 'Quarterly',
-              yearly: 'Yearly',
+              weekly: 'Haftawar',
+              monthly: 'Mahana',
+              quarterly: 'Har teen mahine',
+              yearly: 'Salana',
           }[freq] ?? freq);
 }
 
@@ -43,6 +43,12 @@ const statusStyle: Record<string, string> = {
     active: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
     paused: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
     ended: 'bg-slate-500/15 text-slate-600 dark:text-slate-400',
+};
+
+const statusText: Record<string, string> = {
+    active: 'Chaalu',
+    paused: 'Rukka hua',
+    ended: 'Khatam',
 };
 
 export default function RecurringIndex({
@@ -60,7 +66,7 @@ export default function RecurringIndex({
 
     return (
         <>
-            <Head title="Recurring Journals" />
+            <Head title="Recurring Journals (Baar baar voucher)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -70,14 +76,15 @@ export default function RecurringIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                Accounting
+                                Hisaab-Kitaab
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 Recurring Journals
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Schedule repeating entries — rent, depreciation
-                                accruals, amortisation — and post them on time.
+                                Baar baar lagne wali entries set karein —
+                                kiraya, depreciation waghera — aur waqt par khud
+                                lag jayein.
                             </p>
                         </div>
                         {can('accounting.recurring.manage') && (
@@ -88,7 +95,7 @@ export default function RecurringIndex({
                                     disabled={dueCount === 0}
                                     onClick={runDue}
                                 >
-                                    <Play className="size-4" /> Run due
+                                    <Play className="size-4" /> Abhi chalayein
                                     {dueCount > 0 ? ` (${dueCount})` : ''}
                                 </Button>
                                 <Button
@@ -99,7 +106,7 @@ export default function RecurringIndex({
                                         )
                                     }
                                 >
-                                    <Plus className="size-4" /> New template
+                                    <Plus className="size-4" /> Naya Template
                                 </Button>
                             </div>
                         )}
@@ -117,11 +124,11 @@ export default function RecurringIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Template</th>
-                                <th className="text-left">Schedule</th>
-                                <th className="text-left">Next run</th>
-                                <th className="text-right">Amount</th>
-                                <th className="text-center">Posted</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-left">Kab kab</th>
+                                <th className="text-left">Agli dafa</th>
+                                <th className="text-right">Raqam</th>
+                                <th className="text-center">Lag chuke</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -131,7 +138,7 @@ export default function RecurringIndex({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No recurring journals yet.
+                                        Abhi koi recurring voucher nahi.
                                     </td>
                                 </tr>
                             )}
@@ -163,9 +170,11 @@ export default function RecurringIndex({
                                     <td>
                                         <Badge
                                             variant="secondary"
-                                            className={`capitalize ${statusStyle[t.status] ?? ''}`}
+                                            className={
+                                                statusStyle[t.status] ?? ''
+                                            }
                                         >
-                                            {t.status}
+                                            {statusText[t.status] ?? t.status}
                                         </Badge>
                                     </td>
                                 </tr>

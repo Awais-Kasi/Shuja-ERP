@@ -33,7 +33,7 @@ function SectionBlock({ title, section }: { title: string; section: Section }) {
                         colSpan={2}
                         className="text-muted-foreground px-4 py-2 text-center text-xs"
                     >
-                        No movement
+                        Koi harkat nahi
                     </td>
                 </tr>
             )}
@@ -54,7 +54,7 @@ function SectionBlock({ title, section }: { title: string; section: Section }) {
             ))}
             <tr className="border-t font-medium [&>td]:px-4 [&>td]:py-1.5">
                 <td className="text-muted-foreground text-right">
-                    Net cash from {title.toLowerCase()}
+                    {title} se net cash
                 </td>
                 <td className="text-right font-mono tabular-nums">
                     {money(section.total)}
@@ -88,13 +88,12 @@ export default function CashFlow({
                             Cash Flow Statement
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Movement in cash &amp; equivalents, {report.from} →{' '}
-                            {report.to}
+                            Cash ki aamad-o-raft, {report.from} → {report.to}
                         </p>
                     </div>
                     <div className="flex gap-3">
                         <div className="grid gap-1.5">
-                            <Label className="text-xs">From</Label>
+                            <Label className="text-xs">Se</Label>
                             <Input
                                 type="date"
                                 value={filters.from}
@@ -105,7 +104,7 @@ export default function CashFlow({
                             />
                         </div>
                         <div className="grid gap-1.5">
-                            <Label className="text-xs">To</Label>
+                            <Label className="text-xs">Tak</Label>
                             <Input
                                 type="date"
                                 value={filters.to}
@@ -120,9 +119,9 @@ export default function CashFlow({
 
                 <div className="grid gap-4 sm:grid-cols-3">
                     {[
-                        { label: 'Opening cash', value: report.opening_cash },
-                        { label: 'Net change', value: report.net_change },
-                        { label: 'Closing cash', value: report.closing_cash },
+                        { label: 'Shuru cash', value: report.opening_cash },
+                        { label: 'Farq', value: report.net_change },
+                        { label: 'Aakhri cash', value: report.closing_cash },
                     ].map((t) => (
                         <div
                             key={t.label}
@@ -156,23 +155,21 @@ export default function CashFlow({
                                 section={report.financing}
                             />
                             <tr className="border-t-2 font-bold [&>td]:px-4 [&>td]:py-2.5">
-                                <td className="text-right">
-                                    Net change in cash
-                                </td>
+                                <td className="text-right">Cash mein farq</td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(report.net_change)}
                                 </td>
                             </tr>
                             <tr className="[&>td]:px-4 [&>td]:py-1.5">
                                 <td className="text-muted-foreground text-right">
-                                    Opening cash
+                                    Shuru cash
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(report.opening_cash)}
                                 </td>
                             </tr>
                             <tr className="border-t font-bold [&>td]:px-4 [&>td]:py-2.5">
-                                <td className="text-right">Closing cash</td>
+                                <td className="text-right">Aakhri cash</td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(report.closing_cash)}
                                 </td>

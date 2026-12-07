@@ -90,7 +90,7 @@ export default function ChartOfAccounts({
 
     return (
         <>
-            <Head title="Chart of Accounts" />
+            <Head title="Chart of Accounts (Khaton ki Fehrist)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -98,22 +98,23 @@ export default function ChartOfAccounts({
                             Chart of Accounts
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {accounts.length} accounts
+                            {accounts.length} khaate
                         </p>
                     </div>
                     {can('accounting.account.manage') && (
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New account
+                                    <Plus className="size-4" /> Naya Khaata
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
-                                        <DialogTitle>New account</DialogTitle>
+                                        <DialogTitle>Naya Khaata</DialogTitle>
                                         <DialogDescription>
-                                            Add a ledger account to the chart.
+                                            Chart mein ek naya khaata shamil
+                                            karein.
                                         </DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
@@ -140,7 +141,7 @@ export default function ChartOfAccounts({
                                             </div>
                                             <div className="col-span-2 grid gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -161,7 +162,7 @@ export default function ChartOfAccounts({
                                         </div>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="grid gap-1.5">
-                                                <Label>Type</Label>
+                                                <Label>Qism</Label>
                                                 <Select
                                                     value={form.data.type}
                                                     onValueChange={(v) =>
@@ -185,7 +186,9 @@ export default function ChartOfAccounts({
                                                 </Select>
                                             </div>
                                             <div className="grid gap-1.5">
-                                                <Label>Parent (group)</Label>
+                                                <Label>
+                                                    Oopri khaata (group)
+                                                </Label>
                                                 <Select
                                                     value={form.data.parent_id}
                                                     onValueChange={(v) =>
@@ -196,7 +199,7 @@ export default function ChartOfAccounts({
                                                     }
                                                 >
                                                     <SelectTrigger>
-                                                        <SelectValue placeholder="None" />
+                                                        <SelectValue placeholder="Koi nahi" />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {groups.map((g) => (
@@ -224,8 +227,8 @@ export default function ChartOfAccounts({
                                                     )
                                                 }
                                             />
-                                            This is a group / header account
-                                            (not postable)
+                                            Yeh ek group / header khaata hai
+                                            (ismein entry nahi hoti)
                                         </label>
                                     </div>
                                     <DialogFooter>
@@ -233,7 +236,7 @@ export default function ChartOfAccounts({
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Create account
+                                            Khaata Banayein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -247,10 +250,10 @@ export default function ChartOfAccounts({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Account</th>
-                                <th className="w-32">Type</th>
+                                <th>Khaata</th>
+                                <th className="w-32">Qism</th>
                                 <th className="w-32">Control</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -301,11 +304,11 @@ export default function ChartOfAccounts({
                                             </span>
                                         ) : a.is_active ? (
                                             <span className="text-xs text-emerald-600 dark:text-emerald-400">
-                                                active
+                                                chaalu
                                             </span>
                                         ) : (
                                             <span className="text-muted-foreground text-xs">
-                                                inactive
+                                                band
                                             </span>
                                         )}
                                     </td>

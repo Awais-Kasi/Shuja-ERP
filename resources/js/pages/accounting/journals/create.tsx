@@ -90,14 +90,14 @@ export default function CreateJournal({
 
     return (
         <>
-            <Head title="New Journal Entry" />
+            <Head title="Naya Voucher" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Journal Entry
+                        Naya Voucher
                     </h1>
                     <div className="flex items-center gap-3">
                         <div
@@ -108,14 +108,14 @@ export default function CreateJournal({
                             }`}
                         >
                             {balanced
-                                ? 'Balanced'
-                                : `Out by ${money(Math.abs(diff))}`}
+                                ? 'Barabar'
+                                : `Farq ${money(Math.abs(diff))}`}
                         </div>
                         <Button
                             type="submit"
                             disabled={!balanced || form.processing}
                         >
-                            Post journal
+                            Voucher Pakka Karein
                         </Button>
                     </div>
                 </div>
@@ -128,7 +128,7 @@ export default function CreateJournal({
 
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="grid gap-1.5">
-                        <Label htmlFor="entry_date">Date</Label>
+                        <Label htmlFor="entry_date">Tareekh</Label>
                         <Input
                             id="entry_date"
                             type="date"
@@ -144,25 +144,25 @@ export default function CreateJournal({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="reference">Reference</Label>
+                        <Label htmlFor="reference">Hawala</Label>
                         <Input
                             id="reference"
                             value={form.data.reference}
                             onChange={(e) =>
                                 form.setData('reference', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Marzi se"
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="memo">Narration</Label>
+                        <Label htmlFor="memo">Tafseel</Label>
                         <Input
                             id="memo"
                             value={form.data.memo}
                             onChange={(e) =>
                                 form.setData('memo', e.target.value)
                             }
-                            placeholder="What is this entry for?"
+                            placeholder="Yeh entry kis liye hai?"
                         />
                     </div>
                 </div>
@@ -171,8 +171,8 @@ export default function CreateJournal({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[30%]">Account</th>
-                                <th>Description</th>
+                                <th className="w-[30%]">Khaata</th>
+                                <th>Tafseel</th>
                                 <th className="w-40">Cost center</th>
                                 <th className="w-32 text-right">Debit</th>
                                 <th className="w-32 text-right">Credit</th>
@@ -193,7 +193,7 @@ export default function CreateJournal({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select account" />
+                                                <SelectValue placeholder="Khaata chunein" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {accounts.map((a) => (
@@ -312,7 +312,7 @@ export default function CreateJournal({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Nayi line
                                     </Button>
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
@@ -327,8 +327,8 @@ export default function CreateJournal({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Amounts in {baseCurrency}. Each line takes either a debit or
-                    a credit; the entry must balance before it can post.
+                    Raqam {baseCurrency} mein. Har line mein ya debit ya credit;
+                    voucher barabar hone par hi pakka hoga.
                 </p>
             </form>
         </>

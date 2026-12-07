@@ -64,21 +64,20 @@ export default function AuditIndex({
                     <ScrollText className="pointer-events-none absolute -right-4 -bottom-6 size-40 opacity-15" />
                     <div className="relative">
                         <div className="text-xs font-medium tracking-widest text-slate-300 uppercase">
-                            Administration
+                            Intezamia
                         </div>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight">
                             Audit Log
                         </h1>
                         <p className="mt-1 text-sm text-slate-300/90">
-                            Who changed what, and when — across master data and
-                            security.
+                            Kis ne kya aur kab badla — poora record.
                         </p>
                     </div>
                 </div>
 
                 <div className="flex flex-wrap items-end gap-3">
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">Event</Label>
+                        <Label className="text-xs">Kaam</Label>
                         <Select
                             value={filters.event ?? 'all'}
                             onValueChange={(v) =>
@@ -89,15 +88,15 @@ export default function AuditIndex({
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">All events</SelectItem>
-                                <SelectItem value="created">Created</SelectItem>
-                                <SelectItem value="updated">Updated</SelectItem>
-                                <SelectItem value="deleted">Deleted</SelectItem>
+                                <SelectItem value="all">Sab</SelectItem>
+                                <SelectItem value="created">Banaya</SelectItem>
+                                <SelectItem value="updated">Badla</SelectItem>
+                                <SelectItem value="deleted">Nikaala</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">From</Label>
+                        <Label className="text-xs">Se</Label>
                         <Input
                             type="date"
                             value={filters.from ?? ''}
@@ -108,7 +107,7 @@ export default function AuditIndex({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">To</Label>
+                        <Label className="text-xs">Tak</Label>
                         <Input
                             type="date"
                             value={filters.to ?? ''}
@@ -124,11 +123,11 @@ export default function AuditIndex({
                     <table className="w-full min-w-[820px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">When</th>
+                                <th className="text-left">Kab</th>
                                 <th className="text-left">User</th>
-                                <th className="text-left">Event</th>
+                                <th className="text-left">Kaam</th>
                                 <th className="text-left">Record</th>
-                                <th className="text-left">Changed fields</th>
+                                <th className="text-left">Kya badla</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -138,7 +137,7 @@ export default function AuditIndex({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No audit entries for this filter.
+                                        Is filter pe koi record nahi.
                                     </td>
                                 </tr>
                             )}

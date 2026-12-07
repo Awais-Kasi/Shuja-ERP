@@ -122,20 +122,21 @@ export default function FxIndex({
                     <div className="relative flex flex-wrap items-end justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-sky-100 uppercase">
-                                Accounting · Period-end
+                                Hisaab-Kitaab · Period-end
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 FX Revaluation
                             </h1>
                             <p className="mt-1 text-sm text-sky-50/80">
-                                Revalue open {baseCurrency} monetary balances
-                                held in foreign currencies to the closing rate.
+                                Foreign currency mein rakhe gaye balances ko
+                                closing rate par {baseCurrency} mein dobara
+                                hisaab karein.
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
                             <div className="flex items-center gap-2 rounded-lg bg-white/15 px-3 py-1.5">
                                 <span className="text-xs text-sky-50">
-                                    As of
+                                    Tareekh
                                 </span>
                                 <input
                                     type="date"
@@ -151,7 +152,7 @@ export default function FxIndex({
                                     disabled={missing || effective.length === 0}
                                     onClick={run}
                                 >
-                                    Post revaluation
+                                    Revaluation Pakka Karein
                                 </Button>
                             )}
                         </div>
@@ -165,9 +166,8 @@ export default function FxIndex({
                 )}
                 {missing && (
                     <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
-                        <AlertTriangle className="size-4" /> Some balances have
-                        no closing rate on or before {date}. Add a rate below
-                        before posting.
+                        <AlertTriangle className="size-4" /> Kuch balances ka
+                        {date} tak closing rate nahi. Pehle neeche rate daalein.
                     </div>
                 )}
 
@@ -210,13 +210,13 @@ export default function FxIndex({
 
                 <div>
                     <h2 className="text-muted-foreground mb-2 text-sm font-semibold">
-                        Open foreign-currency balances as of {date}
+                        Foreign currency ke khule balances, {date} tak
                     </h2>
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full min-w-[880px] text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                    <th className="text-left">Account</th>
+                                    <th className="text-left">Khaata</th>
                                     <th className="text-left">Ccy</th>
                                     <th className="text-right">
                                         Foreign balance
@@ -238,8 +238,7 @@ export default function FxIndex({
                                             colSpan={7}
                                             className="text-muted-foreground px-4 py-10 text-center"
                                         >
-                                            No foreign-currency monetary
-                                            balances.
+                                            Koi foreign currency balance nahi.
                                         </td>
                                     </tr>
                                 )}
@@ -301,7 +300,8 @@ export default function FxIndex({
                                 >
                                     <DialogTrigger asChild>
                                         <Button size="sm" variant="outline">
-                                            <Plus className="size-4" /> Add rate
+                                            <Plus className="size-4" /> Rate
+                                            daalein
                                         </Button>
                                     </DialogTrigger>
                                     <RateDialog
@@ -318,7 +318,7 @@ export default function FxIndex({
                                     <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                         <th className="text-left">Currency</th>
                                         <th className="text-right">Rate</th>
-                                        <th className="text-left">Date</th>
+                                        <th className="text-left">Tareekh</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
@@ -328,7 +328,7 @@ export default function FxIndex({
                                                 colSpan={3}
                                                 className="text-muted-foreground px-4 py-8 text-center"
                                             >
-                                                No rates yet.
+                                                Abhi koi rate nahi.
                                             </td>
                                         </tr>
                                     )}
@@ -355,13 +355,13 @@ export default function FxIndex({
 
                     <div>
                         <h2 className="text-muted-foreground mb-2 text-sm font-semibold">
-                            Past revaluations
+                            Pichli revaluations
                         </h2>
                         <div className="overflow-x-auto rounded-xl border">
                             <table className="w-full text-sm">
                                 <thead className="bg-muted/50 text-muted-foreground">
                                     <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                        <th className="text-left">Date</th>
+                                        <th className="text-left">Tareekh</th>
                                         <th className="text-right">Gain</th>
                                         <th className="text-right">Loss</th>
                                     </tr>
@@ -373,7 +373,7 @@ export default function FxIndex({
                                                 colSpan={3}
                                                 className="text-muted-foreground px-4 py-8 text-center"
                                             >
-                                                None yet.
+                                                Abhi koi nahi.
                                             </td>
                                         </tr>
                                     )}
@@ -436,7 +436,7 @@ function RateDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Add exchange rate</DialogTitle>
+                <DialogTitle>Rate daalein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-1.5">
@@ -446,7 +446,7 @@ function RateDialog({
                         onValueChange={(v) => form.setData('quote_code', v)}
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Select currency" />
+                            <SelectValue placeholder="Currency chunein" />
                         </SelectTrigger>
                         <SelectContent>
                             {currencies.map((c) => (
@@ -470,7 +470,7 @@ function RateDialog({
                     {err('rate')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Rate date</Label>
+                    <Label>Rate ki tareekh</Label>
                     <Input
                         type="date"
                         value={form.data.rate_date}
@@ -482,7 +482,7 @@ function RateDialog({
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Save rate
+                        Rate Save karein
                     </Button>
                 </DialogFooter>
             </form>
