@@ -53,3 +53,18 @@ export function itemTypeLabel(type: string | null | undefined): string {
     const key = String(type).toLowerCase();
     return ITEM_TYPE_LABELS[key] ?? String(type).replace(/_/g, ' ');
 }
+
+/** Daily-attendance status → a plain Urdu word. */
+const ATTENDANCE_LABELS: Record<string, string> = {
+    present: 'Hazir',
+    absent: 'Ghair-hazir',
+    leave: 'Chutti',
+    half_day: 'Aadha din',
+    holiday: 'Chutti ka din',
+};
+
+export function attendanceLabel(status: string | null | undefined): string {
+    if (!status) return '—';
+    const key = String(status).toLowerCase();
+    return ATTENDANCE_LABELS[key] ?? String(status).replace(/_/g, ' ');
+}

@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Run = {
     id: number;
@@ -53,21 +54,21 @@ export default function PayrollIndex({
         to: string;
     }[] = [
         {
-            label: 'Payroll Runs',
+            label: 'Kitni Baar',
             value: String(summary.runs),
             icon: Layers,
             from: '#6366f1',
             to: '#4338ca',
         },
         {
-            label: 'Posted',
+            label: 'Pakka',
             value: String(summary.posted),
             icon: CheckCircle2,
             from: '#10b981',
             to: '#0f766e',
         },
         {
-            label: 'Net Paid / Payable',
+            label: 'Kul Ada / Baqi',
             value: money(summary.net_ytd),
             icon: Wallet,
             from: '#f59e0b',
@@ -77,7 +78,7 @@ export default function PayrollIndex({
 
     return (
         <>
-            <Head title="Payroll" />
+            <Head title="Tankhwa" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -87,14 +88,14 @@ export default function PayrollIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                Payroll
+                                Tankhwa
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Payroll Runs
+                                Mahana Tankhwa
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Accrue monthly salaries with statutory
-                                deductions, then disburse.
+                                Har mahine ki tankhwa banayein — kaat
+                                (deductions) ke saath — phir ada karein.
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -125,7 +126,8 @@ export default function PayrollIndex({
                                     className="bg-white text-indigo-700 hover:bg-white/90"
                                 >
                                     <Link href="/hr/payroll/create">
-                                        <Plus className="size-4" /> Run payroll
+                                        <Plus className="size-4" /> Tankhwa
+                                        Banayein
                                     </Link>
                                 </Button>
                             )}
@@ -158,11 +160,13 @@ export default function PayrollIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th>Period</th>
-                                <th className="w-24 text-right">Staff</th>
-                                <th className="w-36 text-right">Gross</th>
-                                <th className="w-36 text-right">Net</th>
-                                <th className="w-28">Status</th>
+                                <th>Mahina</th>
+                                <th className="w-24 text-right">Mulazim</th>
+                                <th className="w-36 text-right">Kul Tankhwa</th>
+                                <th className="w-36 text-right">
+                                    Net (haath mein)
+                                </th>
+                                <th className="w-28">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -172,7 +176,7 @@ export default function PayrollIndex({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No payroll runs yet.
+                                        Abhi tak koi tankhwa nahi bani.
                                     </td>
                                 </tr>
                             )}
@@ -202,9 +206,11 @@ export default function PayrollIndex({
                                     <td className="px-4 py-2.5">
                                         <Badge
                                             variant="secondary"
-                                            className={`capitalize ${statusStyle[r.status] ?? ''}`}
+                                            className={
+                                                statusStyle[r.status] ?? ''
+                                            }
                                         >
-                                            {r.status.replace('_', ' ')}
+                                            {statusLabel(r.status)}
                                         </Badge>
                                     </td>
                                 </tr>

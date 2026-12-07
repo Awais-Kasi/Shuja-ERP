@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Line = { label: string; quantity: number; rate: number; amount: number };
 type Bill = {
@@ -35,11 +36,8 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                         <div>
                             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
                                 {bill.number}
-                                <Badge
-                                    variant="secondary"
-                                    className="capitalize"
-                                >
-                                    {bill.status}
+                                <Badge variant="secondary">
+                                    {statusLabel(bill.status)}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
@@ -52,7 +50,7 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                             <Link
                                 href={`/accounting/journals/${bill.journal_id}`}
                             >
-                                View journal
+                                Voucher Dekhein
                             </Link>
                         </Button>
                     )}
@@ -60,7 +58,7 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Supplier Bill No.
+                            Supplier ka Bill No.
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {bill.supplier_invoice_no ?? '—'}
@@ -68,7 +66,7 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                     </div>
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Due Date
+                            Paisa Dene ki Tareekh
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {bill.due_date ?? '—'}
@@ -79,10 +77,10 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Maal / Account</th>
-                                <th className="w-32 text-right">Qty</th>
+                                <th>Maal / Khata</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-36 text-right">Amount</th>
+                                <th className="w-36 text-right">Raqam</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

@@ -51,7 +51,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
 
     return (
         <>
-            <Head title="Customers" />
+            <Head title="Gahak" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -194,7 +194,9 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                 <th>Naam</th>
                                 <th className="w-40">Tax No.</th>
                                 <th className="w-32">Phone</th>
-                                <th className="w-28 text-right">Udhaar (din)</th>
+                                <th className="w-28 text-right">
+                                    Udhaar (din)
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

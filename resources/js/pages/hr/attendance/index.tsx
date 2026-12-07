@@ -10,6 +10,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { attendanceLabel } from '@/lib/labels';
 
 type Row = {
     employee_id: number;
@@ -65,21 +66,21 @@ export default function AttendanceIndex({
 
     const tiles = [
         {
-            label: 'Present',
+            label: 'Hazir',
             value: summary.present,
             icon: CalendarCheck,
             from: '#10b981',
             to: '#0f766e',
         },
         {
-            label: 'On Leave',
+            label: 'Chutti',
             value: summary.leave,
             icon: Plane,
             from: '#f59e0b',
             to: '#c2410c',
         },
         {
-            label: 'Absent',
+            label: 'Ghair-hazir',
             value: summary.absent,
             icon: CalendarX,
             from: '#f43f5e',
@@ -89,7 +90,7 @@ export default function AttendanceIndex({
 
     return (
         <>
-            <Head title="Attendance" />
+            <Head title="Hazri" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
@@ -102,19 +103,20 @@ export default function AttendanceIndex({
                     <div className="relative flex flex-wrap items-end justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-emerald-200 uppercase">
-                                People
+                                Mulazim
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Daily Attendance
+                                Rozana Hazri
                             </h1>
                             <p className="mt-1 text-sm text-emerald-100/80">
-                                Mark attendance and save the day’s register.
+                                Har mulazim ki hazri lagayein aur din ka
+                                register save karein.
                             </p>
                         </div>
                         <div className="flex items-end gap-3">
                             <div className="grid gap-1.5">
                                 <label className="text-xs font-medium text-emerald-100/80">
-                                    Date
+                                    Tareekh
                                 </label>
                                 <Input
                                     type="date"
@@ -128,7 +130,7 @@ export default function AttendanceIndex({
                                 disabled={form.processing}
                                 className="bg-white text-emerald-700 hover:bg-white/90"
                             >
-                                Save register
+                                Hazri Save Karein
                             </Button>
                         </div>
                     </div>
@@ -159,10 +161,10 @@ export default function AttendanceIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Name</th>
-                                <th>Department</th>
-                                <th className="w-40">Status</th>
-                                <th>Remarks</th>
+                                <th>Naam</th>
+                                <th>Shuba</th>
+                                <th className="w-40">Halat</th>
+                                <th>Tafseel</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -172,7 +174,7 @@ export default function AttendanceIndex({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No active employees.
+                                        Koi chaalu mulazim nahi.
                                     </td>
                                 </tr>
                             )}
@@ -194,7 +196,7 @@ export default function AttendanceIndex({
                                             }
                                         >
                                             <SelectTrigger
-                                                className={`w-full capitalize ${statusStyle[r.status] ?? ''}`}
+                                                className={`w-full ${statusStyle[r.status] ?? ''}`}
                                             >
                                                 <SelectValue />
                                             </SelectTrigger>
@@ -203,9 +205,8 @@ export default function AttendanceIndex({
                                                     <SelectItem
                                                         key={s}
                                                         value={s}
-                                                        className="capitalize"
                                                     >
-                                                        {s.replace('_', ' ')}
+                                                        {attendanceLabel(s)}
                                                     </SelectItem>
                                                 ))}
                                             </SelectContent>

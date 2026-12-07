@@ -113,7 +113,7 @@ export default function Items({
 
     return (
         <>
-            <Head title="Items" />
+            <Head title="Maal" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Row = {
     id: number;
@@ -20,21 +21,21 @@ export default function BillsIndex({ bills }: { bills: Paginator<Row> }) {
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Purchase Bills" />
+            <Head title="Kharidari" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Purchase Bills
+                            Kharidari (Bills)
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {bills.total} bills
+                            {bills.total} bill
                         </p>
                     </div>
                     {can('purchase.bill.post') && (
                         <Button asChild>
                             <Link href="/purchase/bills/create">
-                                <Plus className="size-4" /> New bill
+                                <Plus className="size-4" /> Naya Bill
                             </Link>
                         </Button>
                     )}
@@ -44,11 +45,11 @@ export default function BillsIndex({ bills }: { bills: Paginator<Row> }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-32">Invoice no.</th>
-                                <th className="w-28">Date</th>
+                                <th className="w-32">Supplier Bill No.</th>
+                                <th className="w-28">Tareekh</th>
                                 <th>Supplier</th>
-                                <th className="w-36 text-right">Total</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-36 text-right">Kul</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -58,7 +59,7 @@ export default function BillsIndex({ bills }: { bills: Paginator<Row> }) {
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No bills yet.
+                                        Abhi tak koi bill nahi.
                                     </td>
                                 </tr>
                             )}
@@ -86,11 +87,8 @@ export default function BillsIndex({ bills }: { bills: Paginator<Row> }) {
                                         {money(b.total)}
                                     </td>
                                     <td className="px-4 py-2.5">
-                                        <Badge
-                                            variant="secondary"
-                                            className="capitalize"
-                                        >
-                                            {b.status}
+                                        <Badge variant="secondary">
+                                            {statusLabel(b.status)}
                                         </Badge>
                                     </td>
                                 </tr>

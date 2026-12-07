@@ -55,16 +55,16 @@ export default function WagesIndex({
 
     return (
         <>
-            <Head title="Daily Wages" />
+            <Head title="Dihari" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                            <Coins className="size-6" /> Daily Wages (Dihari)
+                            <Coins className="size-6" /> Dihari Mazdoor
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Per-unit (e.g. per KG) workers. Each worker has a
-                            wallet — total owed now:{' '}
+                            Fi-unit (jaise per KG) kaam karne wale mazdoor. Har
+                            mazdoor ka apna khata hai — abhi kul baqi:{' '}
                             <span className="font-mono font-medium">
                                 {money(totalOwed)}
                             </span>
@@ -75,14 +75,14 @@ export default function WagesIndex({
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New worker
+                                    <Plus className="size-4" /> Naya Mazdoor
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
                                         <DialogTitle>
-                                            New daily-wage worker
+                                            Naya Dihari Mazdoor
                                         </DialogTitle>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
@@ -110,7 +110,7 @@ export default function WagesIndex({
                                             </div>
                                             <div className="col-span-2 grid min-w-0 gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -189,7 +189,7 @@ export default function WagesIndex({
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Add worker
+                                            Mazdoor Shamil Karein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -203,11 +203,11 @@ export default function WagesIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-24">Code</th>
-                                <th>Worker</th>
+                                <th>Mazdoor</th>
                                 <th className="w-32">Phone</th>
                                 <th className="w-28 text-right">Rate / KG</th>
                                 <th className="w-40 text-right">
-                                    Wallet (owed)
+                                    Khata (baqi)
                                 </th>
                             </tr>
                         </thead>
@@ -218,9 +218,9 @@ export default function WagesIndex({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No workers yet. Click{' '}
-                                        <strong>New worker</strong> to add your
-                                        first daily-wage worker.
+                                        Abhi koi mazdoor nahi. Pehla dihari
+                                        mazdoor shamil karne ke liye{' '}
+                                        <strong>Naya Mazdoor</strong> dabayein.
                                     </td>
                                 </tr>
                             )}
@@ -255,8 +255,9 @@ export default function WagesIndex({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Click a worker to open their wallet — record per-KG work and
-                    pay them daily, weekly or on demand.
+                    Kisi mazdoor par click karke uska khata kholein — per-KG
+                    kaam likhein aur unhein rozana, haftawar ya jab chahein
+                    paisa dein.
                 </p>
             </div>
         </>

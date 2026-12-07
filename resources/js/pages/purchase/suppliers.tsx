@@ -51,7 +51,7 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
 
     return (
         <>
-            <Head title="Suppliers" />
+            <Head title="Suppliers (Maal wale)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -194,7 +194,9 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                 <th>Naam</th>
                                 <th className="w-40">Tax No.</th>
                                 <th className="w-32">Phone</th>
-                                <th className="w-28 text-right">Udhaar (din)</th>
+                                <th className="w-28 text-right">
+                                    Udhaar (din)
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

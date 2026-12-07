@@ -48,20 +48,20 @@ export default function StockLedger({
 
     return (
         <>
-            <Head title="Stock Ledger" />
+            <Head title="Maal ki Aamad-o-Raft" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        Stock Ledger
+                        Maal ki Aamad-o-Raft
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        Movement history with running balance
+                        Har maal ki aamad aur raft — baaki ke saath
                     </p>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">Item</Label>
+                        <Label className="text-xs">Maal</Label>
                         <Select
                             value={
                                 filters.item_id ? String(filters.item_id) : ''
@@ -69,7 +69,7 @@ export default function StockLedger({
                             onValueChange={(v) => reload({ item_id: v })}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select item" />
+                                <SelectValue placeholder="Maal chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {items.map((i) => (
@@ -81,7 +81,7 @@ export default function StockLedger({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">Warehouse</Label>
+                        <Label className="text-xs">Godown</Label>
                         <Select
                             value={
                                 filters.warehouse_id
@@ -97,11 +97,11 @@ export default function StockLedger({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="All warehouses" />
+                                <SelectValue placeholder="Saare Godown" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">
-                                    All warehouses
+                                    Saare Godown
                                 </SelectItem>
                                 {warehouses.map((w) => (
                                     <SelectItem key={w.id} value={String(w.id)}>
@@ -115,23 +115,25 @@ export default function StockLedger({
 
                 {!entries ? (
                     <div className="text-muted-foreground rounded-xl border py-16 text-center text-sm">
-                        Select an item to view its ledger.
+                        Aamad-o-raft dekhne ke liye maal chunein.
                     </div>
                 ) : (
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                    <th className="w-28 text-left">Date</th>
-                                    <th className="w-20 text-left">WH</th>
-                                    <th className="w-28 text-left">Type</th>
+                                    <th className="w-28 text-left">Tareekh</th>
+                                    <th className="w-20 text-left">Godown</th>
+                                    <th className="w-28 text-left">Qism</th>
                                     <th className="w-28 text-left">Voucher</th>
-                                    <th className="w-24 text-right">Qty</th>
+                                    <th className="w-24 text-right">Tadaad</th>
                                     <th className="w-24 text-right">Rate</th>
-                                    <th className="w-28 text-right">Value</th>
-                                    <th className="w-24 text-right">Bal qty</th>
+                                    <th className="w-28 text-right">Qeemat</th>
+                                    <th className="w-24 text-right">
+                                        Baaki Tadaad
+                                    </th>
                                     <th className="w-32 text-right">
-                                        Bal value
+                                        Baaki Qeemat
                                     </th>
                                 </tr>
                             </thead>
@@ -142,7 +144,7 @@ export default function StockLedger({
                                             colSpan={9}
                                             className="text-muted-foreground px-4 py-10 text-center"
                                         >
-                                            No movements.
+                                            Koi aamad-o-raft nahi.
                                         </td>
                                     </tr>
                                 )}

@@ -3,6 +3,7 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Line = { item: string; quantity: number; rate: number; amount: number };
 type Invoice = {
@@ -25,7 +26,7 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
     const grossProfit = invoice.subtotal - invoice.cogs_total;
     return (
         <>
-            <Head title={`Invoice ${invoice.number ?? ''}`} />
+            <Head title={`Bill ${invoice.number ?? ''}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -37,11 +38,8 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
                         <div>
                             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
                                 {invoice.number}
-                                <Badge
-                                    variant="secondary"
-                                    className="capitalize"
-                                >
-                                    {invoice.status}
+                                <Badge variant="secondary">
+                                    {statusLabel(invoice.status)}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
@@ -64,7 +62,7 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
                                 <Link
                                     href={`/accounting/journals/${invoice.journal_id}`}
                                 >
-                                    View journal
+                                    Voucher Dekhein
                                 </Link>
                             </Button>
                         )}
@@ -79,7 +77,7 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
                     </div>
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Due Date
+                            Paisa Dene ki Tareekh
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {invoice.due_date ?? '—'}
@@ -108,10 +106,10 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Maal (Item)</th>
-                                <th className="w-32 text-right">Qty</th>
+                                <th>Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-36 text-right">Amount</th>
+                                <th className="w-36 text-right">Raqam</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

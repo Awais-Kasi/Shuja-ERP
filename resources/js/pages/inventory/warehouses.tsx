@@ -33,6 +33,14 @@ type WarehouseRow = {
 
 const TYPES = ['warehouse', 'transit', 'production', 'consignment'];
 
+const TYPE_LABELS: Record<string, string> = {
+    warehouse: 'Godown',
+    transit: 'Raaste mein',
+    production: 'Factory',
+    consignment: 'Consignment',
+};
+const typeLabel = (t: string) => TYPE_LABELS[t] ?? t;
+
 export default function Warehouses({
     warehouses,
     costCenters,
@@ -63,28 +71,28 @@ export default function Warehouses({
 
     return (
         <>
-            <Head title="Warehouses" />
+            <Head title="Godown" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Warehouses
+                            Godown
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {warehouses.length} locations
+                            {warehouses.length} godown
                         </p>
                     </div>
                     {can('inventory.item.manage') && (
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New warehouse
+                                    <Plus className="size-4" /> Naya Godown
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
-                                        <DialogTitle>New warehouse</DialogTitle>
+                                        <DialogTitle>Naya Godown</DialogTitle>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
                                         <div className="grid grid-cols-3 gap-3">
@@ -110,7 +118,7 @@ export default function Warehouses({
                                             </div>
                                             <div className="col-span-2 grid gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -131,7 +139,7 @@ export default function Warehouses({
                                         </div>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="grid gap-1.5">
-                                                <Label>Type</Label>
+                                                <Label>Qism</Label>
                                                 <Select
                                                     value={form.data.type}
                                                     onValueChange={(v) =>
@@ -146,9 +154,8 @@ export default function Warehouses({
                                                             <SelectItem
                                                                 key={t}
                                                                 value={t}
-                                                                className="capitalize"
                                                             >
-                                                                {t}
+                                                                {typeLabel(t)}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>
@@ -193,7 +200,7 @@ export default function Warehouses({
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Create warehouse
+                                            Godown Banayein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -207,10 +214,10 @@ export default function Warehouses({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Name</th>
-                                <th className="w-32">Type</th>
+                                <th>Naam</th>
+                                <th className="w-32">Qism</th>
                                 <th className="w-40">Cost center</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -221,11 +228,8 @@ export default function Warehouses({
                                     </td>
                                     <td className="px-4 py-2.5">{w.name}</td>
                                     <td className="px-4 py-2.5">
-                                        <Badge
-                                            variant="outline"
-                                            className="capitalize"
-                                        >
-                                            {w.type}
+                                        <Badge variant="outline">
+                                            {typeLabel(w.type)}
                                         </Badge>
                                     </td>
                                     <td className="text-muted-foreground px-4 py-2.5">
@@ -234,11 +238,11 @@ export default function Warehouses({
                                     <td className="px-4 py-2.5 text-xs">
                                         {w.is_active ? (
                                             <span className="text-emerald-600 dark:text-emerald-400">
-                                                active
+                                                Chaalu
                                             </span>
                                         ) : (
                                             <span className="text-muted-foreground">
-                                                inactive
+                                                Band
                                             </span>
                                         )}
                                     </td>

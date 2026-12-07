@@ -89,7 +89,7 @@ export default function EmployeesIndex({
             to: '#0f766e',
         },
         {
-            label: 'Monthly Gross',
+            label: 'Mahana Tankhwa',
             value: money(summary.monthly_gross),
             icon: BadgeDollarSign,
             from: '#f59e0b',
@@ -99,7 +99,7 @@ export default function EmployeesIndex({
 
     return (
         <>
-            <Head title="Employees" />
+            <Head title="Mulazim" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -112,7 +112,7 @@ export default function EmployeesIndex({
                                 People
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Employees
+                                Mulazim
                             </h1>
                             <p className="mt-1 text-sm text-violet-100/80">
                                 Salary structures feed payroll accruals &
@@ -123,7 +123,7 @@ export default function EmployeesIndex({
                             <Dialog open={open} onOpenChange={setOpen}>
                                 <DialogTrigger asChild>
                                     <Button className="bg-white text-violet-700 hover:bg-white/90">
-                                        <Plus className="size-4" /> New employee
+                                        <Plus className="size-4" /> Naya Mulazim
                                     </Button>
                                 </DialogTrigger>
                                 <EmployeeDialog
@@ -161,13 +161,13 @@ export default function EmployeesIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Name</th>
-                                <th>Designation</th>
-                                <th>Department</th>
-                                <th className="w-24">Type</th>
+                                <th>Naam</th>
+                                <th>Kaam</th>
+                                <th>Shuba</th>
+                                <th className="w-24">Qism</th>
                                 <th className="w-24">Cost Center</th>
-                                <th className="w-32 text-right">Gross</th>
-                                <th className="w-20">Status</th>
+                                <th className="w-32 text-right">Tankhwa</th>
+                                <th className="w-20">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -296,7 +296,7 @@ function EmployeeDialog({
     return (
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
-                <DialogTitle>New employee</DialogTitle>
+                <DialogTitle>Naya Mulazim</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -304,8 +304,8 @@ function EmployeeDialog({
                     {field('name', 'Full name', {
                         placeholder: 'Employee name',
                     })}
-                    {field('designation', 'Designation')}
-                    {field('department', 'Department')}
+                    {field('designation', 'Kaam')}
+                    {field('department', 'Shuba')}
                     <div className="grid gap-1.5">
                         <Label>Employment type</Label>
                         <Select
