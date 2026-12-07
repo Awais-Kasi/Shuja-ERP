@@ -51,7 +51,7 @@ export default function UsersIndex({
 
     return (
         <>
-            <Head title="Users" />
+            <Head title="Users (Istemal karne wale)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -61,20 +61,20 @@ export default function UsersIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                Administration
+                                Intezamia
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 Users
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Manage who can sign in to this company and what
-                                role they hold.
+                                Kaun is company mein login kar sakta hai aur
+                                uska role kya hai.
                             </p>
                         </div>
                         <Dialog open={addOpen} onOpenChange={setAddOpen}>
                             <DialogTrigger asChild>
                                 <Button className="bg-white text-indigo-700 hover:bg-white/90">
-                                    <UserPlus className="size-4" /> Add user
+                                    <UserPlus className="size-4" /> Naya User
                                 </Button>
                             </DialogTrigger>
                             <AddDialog
@@ -89,10 +89,10 @@ export default function UsersIndex({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Name</th>
+                                <th className="text-left">Naam</th>
                                 <th className="text-left">Email</th>
                                 <th className="text-left">Role</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-left">Halat</th>
                                 <th className="w-32"></th>
                             </tr>
                         </thead>
@@ -123,11 +123,11 @@ export default function UsersIndex({
                                                 variant="secondary"
                                                 className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                                             >
-                                                Active
+                                                Chaalu
                                             </Badge>
                                         ) : (
                                             <Badge variant="secondary">
-                                                Pending
+                                                Baqi
                                             </Badge>
                                         )}
                                     </td>
@@ -136,7 +136,7 @@ export default function UsersIndex({
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                title="Edit"
+                                                title="Tabdeeli"
                                                 onClick={() => setEdit(u)}
                                             >
                                                 <Pencil className="size-4" />
@@ -144,7 +144,7 @@ export default function UsersIndex({
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                title="Reset password"
+                                                title="Password badlein"
                                                 onClick={() => setPw(u)}
                                             >
                                                 <KeyRound className="size-4" />
@@ -152,7 +152,7 @@ export default function UsersIndex({
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                title="Remove"
+                                                title="Nikaal dein"
                                                 onClick={async () => {
                                                     if (
                                                         await confirm({
@@ -218,11 +218,11 @@ function AddDialog({ roles, onDone }: { roles: Role[]; onDone: () => void }) {
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Add user</DialogTitle>
+                <DialogTitle>Naya User</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-1.5">
-                    <Label>Name</Label>
+                    <Label>Naam</Label>
                     <Input
                         value={form.data.name}
                         onChange={(e) => form.setData('name', e.target.value)}
@@ -239,7 +239,7 @@ function AddDialog({ roles, onDone }: { roles: Role[]; onDone: () => void }) {
                     {err('email')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Temporary password</Label>
+                    <Label>Aarzi Password</Label>
                     <Input
                         type="text"
                         value={form.data.password}
@@ -270,7 +270,7 @@ function AddDialog({ roles, onDone }: { roles: Role[]; onDone: () => void }) {
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Create user
+                        User Banayein
                     </Button>
                 </DialogFooter>
             </form>
@@ -303,11 +303,11 @@ function EditDialog({
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Edit {user.name}</DialogTitle>
+                    <DialogTitle>{user.name} — Tabdeeli</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={submit} className="grid gap-4">
                     <div className="grid gap-1.5">
-                        <Label>Name</Label>
+                        <Label>Naam</Label>
                         <Input
                             value={form.data.name}
                             onChange={(e) =>
@@ -383,11 +383,11 @@ function PasswordDialog({
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Reset password — {user.name}</DialogTitle>
+                    <DialogTitle>Password badlein — {user.name}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={submit} className="grid gap-4">
                     <div className="grid gap-1.5">
-                        <Label>New password</Label>
+                        <Label>Naya Password</Label>
                         <Input
                             type="text"
                             value={form.data.password}
@@ -403,7 +403,7 @@ function PasswordDialog({
                     </div>
                     <DialogFooter>
                         <Button type="submit" disabled={form.processing}>
-                            Set password
+                            Password Set Karein
                         </Button>
                     </DialogFooter>
                 </form>
