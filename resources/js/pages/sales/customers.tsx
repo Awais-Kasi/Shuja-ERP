@@ -56,23 +56,23 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Customers
+                            Gahak (Customers)
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {customers.length} customers
+                            {customers.length} gahak
                         </p>
                     </div>
                     {can('sales.customer.manage') && (
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New customer
+                                    <Plus className="size-4" /> Naya Gahak
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
-                                        <DialogTitle>New customer</DialogTitle>
+                                        <DialogTitle>Naya Gahak</DialogTitle>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
                                         <div className="grid grid-cols-3 gap-3">
@@ -177,7 +177,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Create customer
+                                            Gahak banayein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -191,10 +191,10 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Name</th>
-                                <th className="w-40">Tax reg.</th>
+                                <th>Naam</th>
+                                <th className="w-40">Tax No.</th>
                                 <th className="w-32">Phone</th>
-                                <th className="w-28 text-right">Terms</th>
+                                <th className="w-28 text-right">Udhaar (din)</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

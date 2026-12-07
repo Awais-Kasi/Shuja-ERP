@@ -56,7 +56,7 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Suppliers
+                            Suppliers (Maal wale)
                         </h1>
                         <p className="text-muted-foreground text-sm">
                             {suppliers.length} suppliers
@@ -66,13 +66,13 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New supplier
+                                    <Plus className="size-4" /> Naya Supplier
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
-                                        <DialogTitle>New supplier</DialogTitle>
+                                        <DialogTitle>Naya Supplier</DialogTitle>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
                                         <div className="grid grid-cols-3 gap-3">
@@ -177,7 +177,7 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Create supplier
+                                            Supplier banayein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -191,10 +191,10 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Name</th>
-                                <th className="w-40">Tax reg.</th>
+                                <th>Naam</th>
+                                <th className="w-40">Tax No.</th>
                                 <th className="w-32">Phone</th>
-                                <th className="w-28 text-right">Terms</th>
+                                <th className="w-28 text-right">Udhaar (din)</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Plus, Receipt } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
+import { statusLabel } from '@/lib/labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -29,16 +30,16 @@ export default function InvoicesIndex({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Sales Invoices
+                            Bikri
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {invoices.total} invoices
+                            {invoices.total} bikri
                         </p>
                     </div>
                     {can('sales.invoice.post') && (
                         <Button asChild>
                             <Link href="/sales/invoices/create">
-                                <Plus className="size-4" /> New invoice
+                                <Plus className="size-4" /> Naya Bill
                             </Link>
                         </Button>
                     )}
@@ -48,10 +49,10 @@ export default function InvoicesIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-28">Date</th>
+                                <th className="w-28">Tareekh</th>
                                 <th>Customer</th>
-                                <th className="w-36 text-right">Total</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-36 text-right">Kul</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -89,11 +90,8 @@ export default function InvoicesIndex({
                                         {money(b.total)}
                                     </td>
                                     <td className="px-4 py-2.5">
-                                        <Badge
-                                            variant="secondary"
-                                            className="capitalize"
-                                        >
-                                            {b.status}
+                                        <Badge variant="secondary">
+                                            {statusLabel(b.status)}
                                         </Badge>
                                     </td>
                                 </tr>

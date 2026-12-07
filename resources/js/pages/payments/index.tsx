@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { Banknote, HandCoins, Plus } from 'lucide-react';
+import { statusLabel } from '@/lib/labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -142,9 +143,7 @@ export default function PaymentsIndex({
                                                     : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                             }
                                         >
-                                            <span className="capitalize">
-                                                {p.status}
-                                            </span>
+                                            <span>{statusLabel(p.status)}</span>
                                         </Badge>
                                     </td>
                                 </tr>

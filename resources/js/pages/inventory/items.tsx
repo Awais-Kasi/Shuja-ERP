@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { itemTypeLabel } from '@/lib/labels';
 
 type ItemRow = {
     id: number;
@@ -117,25 +118,26 @@ export default function Items({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Items
+                            Maal
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {items.length} items
+                            {items.length} cheezein
                         </p>
                     </div>
                     {can('inventory.item.manage') && (
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New item
+                                    <Plus className="size-4" /> Naya Maal
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
-                                        <DialogTitle>New item</DialogTitle>
+                                        <DialogTitle>Naya Maal</DialogTitle>
                                         <DialogDescription>
-                                            Add a stock or service item.
+                                            Naya maal daalein — naam, unit aur
+                                            rate.
                                         </DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
@@ -196,11 +198,9 @@ export default function Items({
                                                             <SelectItem
                                                                 key={t}
                                                                 value={t}
-                                                                className="capitalize"
                                                             >
-                                                                {t.replace(
-                                                                    '_',
-                                                                    ' ',
+                                                                {itemTypeLabel(
+                                                                    t,
                                                                 )}
                                                             </SelectItem>
                                                         ))}
@@ -517,7 +517,7 @@ export default function Items({
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Create item
+                                            Maal banayein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -531,12 +531,12 @@ export default function Items({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
-                                <th>Name</th>
-                                <th className="w-28">Type</th>
-                                <th className="w-16">UOM</th>
+                                <th>Naam</th>
+                                <th className="w-28">Qism</th>
+                                <th className="w-16">Unit</th>
                                 <th className="w-28 text-right">Bikri Rate</th>
-                                <th className="w-28 text-right">On hand</th>
-                                <th className="w-36 text-right">Value</th>
+                                <th className="w-28 text-right">Stock</th>
+                                <th className="w-36 text-right">Qeemat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -557,8 +557,8 @@ export default function Items({
                                         {i.code}
                                     </td>
                                     <td className="px-4 py-2.5">{i.name}</td>
-                                    <td className="text-muted-foreground px-4 py-2.5 capitalize">
-                                        {i.type.replace('_', ' ')}
+                                    <td className="text-muted-foreground px-4 py-2.5">
+                                        {itemTypeLabel(i.type)}
                                     </td>
                                     <td className="px-4 py-2.5">
                                         {i.uom ?? '—'}

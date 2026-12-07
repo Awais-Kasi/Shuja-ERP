@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { Plus, Undo2 } from 'lucide-react';
+import { statusLabel } from '@/lib/labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -113,9 +114,7 @@ export default function PurchaseReturnsIndex({
                                                     : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                             }
                                         >
-                                            <span className="capitalize">
-                                                {r.status}
-                                            </span>
+                                            <span>{statusLabel(r.status)}</span>
                                         </Badge>
                                     </td>
                                 </tr>
