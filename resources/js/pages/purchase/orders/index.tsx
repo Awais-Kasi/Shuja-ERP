@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Row = {
     id: number;
@@ -27,21 +28,21 @@ export default function OrdersIndex({ orders }: { orders: Paginator<Row> }) {
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Purchase Orders" />
+            <Head title="Kharidari Order" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Purchase Orders
+                            Kharidari Order
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {orders.total} orders
+                            {orders.total} order
                         </p>
                     </div>
                     {can('purchase.order.manage') && (
                         <Button asChild>
                             <Link href="/purchase/orders/create">
-                                <Plus className="size-4" /> New order
+                                <Plus className="size-4" /> Naya Order
                             </Link>
                         </Button>
                     )}
@@ -51,10 +52,10 @@ export default function OrdersIndex({ orders }: { orders: Paginator<Row> }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-28">Date</th>
+                                <th className="w-28">Tareekh</th>
                                 <th>Supplier</th>
-                                <th className="w-36 text-right">Amount</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-36 text-right">Raqam</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -64,7 +65,7 @@ export default function OrdersIndex({ orders }: { orders: Paginator<Row> }) {
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No purchase orders yet.
+                                        Abhi tak koi kharidari order nahi.
                                     </td>
                                 </tr>
                             )}
@@ -91,9 +92,11 @@ export default function OrdersIndex({ orders }: { orders: Paginator<Row> }) {
                                     <td className="px-4 py-2.5">
                                         <Badge
                                             variant="secondary"
-                                            className={`capitalize ${statusStyle[o.status] ?? ''}`}
+                                            className={
+                                                statusStyle[o.status] ?? ''
+                                            }
                                         >
-                                            {o.status}
+                                            {statusLabel(o.status)}
                                         </Badge>
                                     </td>
                                 </tr>

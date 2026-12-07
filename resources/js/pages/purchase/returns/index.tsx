@@ -28,7 +28,7 @@ export default function PurchaseReturnsIndex({
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Purchase Returns" />
+            <Head title="Kharidari Wapsi" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -38,14 +38,14 @@ export default function PurchaseReturnsIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-amber-100 uppercase">
-                                Purchase
+                                Kharidari
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Purchase Returns
+                                Kharidari Wapsi
                             </h1>
                             <p className="mt-1 text-sm text-amber-50/80">
-                                Debit notes — send goods back to the supplier
-                                and reduce what you owe.
+                                Maal supplier ko wapas kiya — aur apna dena
+                                (udhaar) kam karein.
                             </p>
                         </div>
                         {can('purchase.return.create') && (
@@ -55,7 +55,7 @@ export default function PurchaseReturnsIndex({
                                     router.visit('/purchase/returns/create')
                                 }
                             >
-                                <Plus className="size-4" /> New debit note
+                                <Plus className="size-4" /> Nayi Wapsi
                             </Button>
                         )}
                     </div>
@@ -66,10 +66,10 @@ export default function PurchaseReturnsIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Number</th>
-                                <th className="text-left">Date</th>
+                                <th className="text-left">Tareekh</th>
                                 <th className="text-left">Supplier</th>
-                                <th className="text-right">Total</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-right">Kul</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -79,7 +79,7 @@ export default function PurchaseReturnsIndex({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No debit notes yet.
+                                        Abhi tak koi wapsi nahi.
                                     </td>
                                 </tr>
                             )}

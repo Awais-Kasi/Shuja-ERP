@@ -25,6 +25,8 @@ const STATUS_LABELS: Record<string, string> = {
     partially_settled: 'Thora baqi',
     in_transit: 'Raaste mein',
     received: 'Pohanch gaya',
+    confirmed: 'Pakka',
+    delivered: 'Pohancha diya',
     completed: 'Mukammal',
     complete: 'Mukammal',
     in_progress: 'Chal raha',

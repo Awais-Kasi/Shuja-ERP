@@ -28,7 +28,7 @@ export default function SalesReturnsIndex({
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Sales Returns" />
+            <Head title="Bikri Wapsi" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -38,14 +38,14 @@ export default function SalesReturnsIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-rose-100 uppercase">
-                                Sales
+                                Bikri
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Sales Returns
+                                Bikri Wapsi
                             </h1>
                             <p className="mt-1 text-sm text-rose-50/80">
-                                Credit notes — take goods back into stock and
-                                reduce the customer's balance.
+                                Maal wapas aaya — stock mein wapas daalein aur
+                                customer ka udhaar kam karein.
                             </p>
                         </div>
                         {can('sales.return.create') && (
@@ -55,7 +55,7 @@ export default function SalesReturnsIndex({
                                     router.visit('/sales/returns/create')
                                 }
                             >
-                                <Plus className="size-4" /> New credit note
+                                <Plus className="size-4" /> Nayi Wapsi
                             </Button>
                         )}
                     </div>
@@ -66,10 +66,10 @@ export default function SalesReturnsIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Number</th>
-                                <th className="text-left">Date</th>
+                                <th className="text-left">Tareekh</th>
                                 <th className="text-left">Customer</th>
-                                <th className="text-right">Total</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-right">Kul</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -79,7 +79,7 @@ export default function SalesReturnsIndex({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No credit notes yet.
+                                        Abhi tak koi wapsi nahi.
                                     </td>
                                 </tr>
                             )}

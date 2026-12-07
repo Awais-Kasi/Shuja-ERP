@@ -97,13 +97,13 @@ export default function CreateBill({
     if (!prefill) {
         return (
             <>
-                <Head title="New Purchase Bill" />
+                <Head title="Naya Kharidari Bill" />
                 <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Purchase Bill
+                        Naya Kharidari Bill
                     </h1>
                     <div className="grid max-w-md gap-1.5">
-                        <Label>Bill an unbilled goods receipt</Label>
+                        <Label>Jis rasid ka bill banana hai woh chunein</Label>
                         <Select
                             onValueChange={(v) =>
                                 router.get('/purchase/bills/create', {
@@ -112,12 +112,12 @@ export default function CreateBill({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select a goods receipt" />
+                                <SelectValue placeholder="Maal ki rasid chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {unbilledReceipts.length === 0 && (
                                     <div className="text-muted-foreground px-2 py-4 text-center text-sm">
-                                        No unbilled receipts.
+                                        Koi bina-bill rasid nahi.
                                     </div>
                                 )}
                                 {unbilledReceipts.map((r) => (
@@ -128,8 +128,8 @@ export default function CreateBill({
                             </SelectContent>
                         </Select>
                         <p className="text-muted-foreground mt-1 text-xs">
-                            A bill clears the goods-received accrual and raises
-                            Accounts Payable for the supplier.
+                            Bill banne se maal ka hisaab pakka ho jayega aur
+                            supplier ka dena (udhaar) darj ho jayega.
                         </p>
                     </div>
                 </div>
@@ -139,17 +139,17 @@ export default function CreateBill({
 
     return (
         <>
-            <Head title="New Purchase Bill" />
+            <Head title="Naya Kharidari Bill" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Purchase Bill
+                        Naya Kharidari Bill
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Post bill
+                        Bill Pakka Karein
                     </Button>
                 </div>
                 {postingError && (
@@ -168,7 +168,7 @@ export default function CreateBill({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {suppliers.map((s) => (
@@ -180,7 +180,7 @@ export default function CreateBill({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="inv">Supplier invoice no.</Label>
+                        <Label htmlFor="inv">Supplier ka Bill No.</Label>
                         <Input
                             id="inv"
                             value={form.data.supplier_invoice_no}
@@ -193,7 +193,7 @@ export default function CreateBill({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="bd">Bill date</Label>
+                        <Label htmlFor="bd">Bill ki Tareekh</Label>
                         <Input
                             id="bd"
                             type="date"
@@ -204,7 +204,7 @@ export default function CreateBill({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="dd">Due date</Label>
+                        <Label htmlFor="dd">Paisa Dene ki Tareekh</Label>
                         <Input
                             id="dd"
                             type="date"
@@ -220,10 +220,10 @@ export default function CreateBill({
                     <table className="w-full min-w-[640px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Item</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th>Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-36 text-right">Amount</th>
+                                <th className="w-36 text-right">Raqam</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -275,13 +275,15 @@ export default function CreateBill({
 
                 <div className="flex flex-col items-end gap-2">
                     <div className="flex w-72 items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Subtotal</span>
+                        <span className="text-muted-foreground">
+                            Maal ki Qeemat
+                        </span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal)}
                         </span>
                     </div>
                     <div className="flex w-72 items-center justify-between gap-3 text-sm">
-                        <span className="text-muted-foreground">Input tax</span>
+                        <span className="text-muted-foreground">Tax</span>
                         <Input
                             inputMode="decimal"
                             className="h-8 w-32 text-right font-mono tabular-nums"
@@ -293,7 +295,7 @@ export default function CreateBill({
                         />
                     </div>
                     <div className="flex w-72 items-center justify-between border-t pt-2 text-base font-semibold">
-                        <span>Total</span>
+                        <span>Kul</span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal + tax)}
                         </span>

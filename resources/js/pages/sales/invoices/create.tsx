@@ -132,17 +132,17 @@ export default function CreateInvoice({
 
     return (
         <>
-            <Head title="New Sales Invoice" />
+            <Head title="Naya Bikri Bill" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Sales Invoice
+                        Naya Bikri Bill
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Post invoice
+                        Bill Pakka Karein
                     </Button>
                 </div>
                 {postingError && (
@@ -152,7 +152,7 @@ export default function CreateInvoice({
                 )}
                 {prefill && (
                     <p className="text-muted-foreground text-sm">
-                        Invoicing sales order{' '}
+                        Is bikri order ka bill:{' '}
                         <span className="text-foreground font-mono">
                             {prefill.number}
                         </span>
@@ -161,7 +161,9 @@ export default function CreateInvoice({
                 )}
                 {!prefill && openOrders.length > 0 && (
                     <div className="grid gap-1.5 sm:max-w-md">
-                        <Label className="text-xs">Invoice a sales order</Label>
+                        <Label className="text-xs">
+                            Kisi bikri order ka bill banayein
+                        </Label>
                         <Select
                             onValueChange={(v) =>
                                 router.get('/sales/invoices/create', {
@@ -170,7 +172,7 @@ export default function CreateInvoice({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select a sales order (optional)" />
+                                <SelectValue placeholder="Bikri order chunein (optional)" />
                             </SelectTrigger>
                             <SelectContent>
                                 {openOrders.map((o) => (
@@ -193,7 +195,7 @@ export default function CreateInvoice({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {customers.map((s) => (
@@ -210,7 +212,7 @@ export default function CreateInvoice({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Ship from warehouse</Label>
+                        <Label>Kis Godown se</Label>
                         <Select
                             value={form.data.warehouse_id}
                             onValueChange={(v) =>
@@ -218,7 +220,7 @@ export default function CreateInvoice({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -235,7 +237,7 @@ export default function CreateInvoice({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Invoice date</Label>
+                        <Label htmlFor="d">Bill ki Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -246,7 +248,7 @@ export default function CreateInvoice({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="dd">Due date</Label>
+                        <Label htmlFor="dd">Paisa Dene ki Tareekh</Label>
                         <Input
                             id="dd"
                             type="date"
@@ -301,10 +303,10 @@ export default function CreateInvoice({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[40%]">Item</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th className="w-[40%]">Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-36 text-right">Amount</th>
+                                <th className="w-36 text-right">Raqam</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -326,7 +328,7 @@ export default function CreateInvoice({
                                                 }
                                             >
                                                 <SelectTrigger className="w-full">
-                                                    <SelectValue placeholder="Select item" />
+                                                    <SelectValue placeholder="Maal chunein" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {items.map((it) => (
@@ -412,7 +414,7 @@ export default function CreateInvoice({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
                             </tr>
@@ -422,15 +424,15 @@ export default function CreateInvoice({
 
                 <div className="flex flex-col items-end gap-2">
                     <div className="flex w-72 items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Subtotal</span>
+                        <span className="text-muted-foreground">
+                            Maal ki Qeemat
+                        </span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal)} {form.data.currency}
                         </span>
                     </div>
                     <div className="flex w-72 items-center justify-between gap-3 text-sm">
-                        <span className="text-muted-foreground">
-                            Output tax
-                        </span>
+                        <span className="text-muted-foreground">Tax</span>
                         <Input
                             inputMode="decimal"
                             className="h-8 w-32 text-right font-mono tabular-nums"
@@ -442,7 +444,7 @@ export default function CreateInvoice({
                         />
                     </div>
                     <div className="flex w-72 items-center justify-between border-t pt-2 text-base font-semibold">
-                        <span>Total</span>
+                        <span>Kul</span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal + tax)} {form.data.currency}
                         </span>
@@ -457,10 +459,10 @@ export default function CreateInvoice({
                     )}
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Posting ships stock at valued cost (COGS), and books
-                    revenue, output tax and receivable
+                    Pakka karne par: maal godown se nikal jayega, aur bikri, tax
+                    aur customer ka udhaar sab khud darj ho jayega
                     {isForeign
-                        ? ` in ${form.data.currency} at ${form.data.fx_rate} per unit`
+                        ? ` (${form.data.currency} mein, rate ${form.data.fx_rate})`
                         : ''}
                     .
                 </p>

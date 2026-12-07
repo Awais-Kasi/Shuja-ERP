@@ -35,29 +35,29 @@ export default function Uoms({ uoms }: { uoms: UomRow[] }) {
 
     return (
         <>
-            <Head title="Units of Measure" />
+            <Head title="Units (Napna)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Units of Measure
+                            Units (Napna)
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {uoms.length} units — the units your items are
-                            counted in.
+                            {uoms.length} units — jin mein aap ka maal gina jata
+                            hai (KG, piece, bori).
                         </p>
                     </div>
                     {can('inventory.item.manage') && (
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
                                 <Button>
-                                    <Plus className="size-4" /> New unit
+                                    <Plus className="size-4" /> Naya Unit
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <form onSubmit={submit}>
                                     <DialogHeader>
-                                        <DialogTitle>New unit</DialogTitle>
+                                        <DialogTitle>Naya Unit</DialogTitle>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
                                         <div className="grid grid-cols-3 gap-3">
@@ -84,7 +84,7 @@ export default function Uoms({ uoms }: { uoms: UomRow[] }) {
                                             </div>
                                             <div className="col-span-2 grid gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -110,7 +110,7 @@ export default function Uoms({ uoms }: { uoms: UomRow[] }) {
                                             type="submit"
                                             disabled={form.processing}
                                         >
-                                            Create unit
+                                            Unit Banayein
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -124,8 +124,8 @@ export default function Uoms({ uoms }: { uoms: UomRow[] }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Code</th>
-                                <th>Name</th>
-                                <th className="w-24">Status</th>
+                                <th>Naam</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -135,8 +135,9 @@ export default function Uoms({ uoms }: { uoms: UomRow[] }) {
                                         colSpan={3}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No units yet — click “New unit” to add
-                                        one (e.g. PCS / Pieces, KG / Kilogram).
+                                        Abhi koi unit nahi — “Naya Unit”
+                                        dabayein (jaise PCS / Pieces, KG /
+                                        Kilogram).
                                     </td>
                                 </tr>
                             )}
@@ -149,11 +150,11 @@ export default function Uoms({ uoms }: { uoms: UomRow[] }) {
                                     <td className="px-4 py-2.5 text-xs">
                                         {u.is_active ? (
                                             <span className="text-emerald-600 dark:text-emerald-400">
-                                                active
+                                                Chaalu
                                             </span>
                                         ) : (
                                             <span className="text-muted-foreground">
-                                                inactive
+                                                Band
                                             </span>
                                         )}
                                     </td>
