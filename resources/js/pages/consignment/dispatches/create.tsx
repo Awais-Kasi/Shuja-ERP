@@ -61,19 +61,19 @@ export default function CreateDispatch({
 
     return (
         <>
-            <Head title="New Consignment Dispatch" />
+            <Head title="Naya Dispatch (Maal Rawangi)" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Consignment Dispatch
+                        Naya Dispatch (Maal Rawangi)
                     </h1>
                     <Button type="submit" disabled={form.processing}>
                         {form.data.via_transit
-                            ? 'Ship to transit'
-                            : 'Post dispatch'}
+                            ? 'Transit mein bhejein'
+                            : 'Dispatch Pakka Karein'}
                     </Button>
                 </div>
                 {postingError && (
@@ -83,7 +83,7 @@ export default function CreateDispatch({
                 )}
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label>From warehouse</Label>
+                        <Label>Kahan se</Label>
                         <Select
                             value={form.data.from_warehouse_id}
                             onValueChange={(v) =>
@@ -91,7 +91,7 @@ export default function CreateDispatch({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Source" />
+                                <SelectValue placeholder="Kis godown se" />
                             </SelectTrigger>
                             <SelectContent>
                                 {sources.map((w) => (
@@ -108,7 +108,7 @@ export default function CreateDispatch({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>To consignment</Label>
+                        <Label>Consignment godown</Label>
                         <Select
                             value={form.data.to_warehouse_id}
                             onValueChange={(v) =>
@@ -116,7 +116,7 @@ export default function CreateDispatch({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Consignment WH" />
+                                <SelectValue placeholder="Kis consignment godown mein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {consignmentWarehouses.map((w) => (
@@ -133,7 +133,7 @@ export default function CreateDispatch({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Agent (customer)</Label>
+                        <Label>Agent (Gahak)</Label>
                         <Select
                             value={form.data.agent_customer_id}
                             onValueChange={(v) =>
@@ -141,7 +141,7 @@ export default function CreateDispatch({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Optional" />
+                                <SelectValue placeholder="Marzi se" />
                             </SelectTrigger>
                             <SelectContent>
                                 {agents.map((a) => (
@@ -153,7 +153,7 @@ export default function CreateDispatch({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Dispatch date</Label>
+                        <Label htmlFor="d">Dispatch ki Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -164,7 +164,7 @@ export default function CreateDispatch({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="comm">Agent commission</Label>
+                        <Label htmlFor="comm">Agent Commission</Label>
                         <div className="relative">
                             <Input
                                 id="comm"
@@ -199,9 +199,10 @@ export default function CreateDispatch({
                         }
                     />
                     <span>
-                        Ship via{' '}
-                        <span className="font-medium">Goods in Transit</span> —
-                        receive on arrival before it can be settled
+                        Via{' '}
+                        <span className="font-medium">Goods in Transit</span>{' '}
+                        bhejein — pohanchne par receive karein, tabhi settle ho
+                        sakega
                     </span>
                 </label>
 
@@ -209,9 +210,9 @@ export default function CreateDispatch({
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[45%]">Item</th>
-                                <th className="w-40 text-right">Quantity</th>
-                                <th>Description</th>
+                                <th className="w-[45%]">Maal</th>
+                                <th className="w-40 text-right">Tadaad</th>
+                                <th>Tafseel</th>
                                 <th className="w-10"></th>
                             </tr>
                         </thead>
@@ -229,7 +230,7 @@ export default function CreateDispatch({
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select item" />
+                                                <SelectValue placeholder="Maal chunein" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {items.map((it) => (
@@ -307,7 +308,7 @@ export default function CreateDispatch({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Aur Maal
                                     </Button>
                                 </td>
                             </tr>
@@ -315,9 +316,10 @@ export default function CreateDispatch({
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Posting moves stock to the consignment location at cost (Dr
-                    Inventory on Consignment / Cr source inventory). No sale is
-                    recognised until settlement.
+                    Pakka karne par maal lagat (cost) par consignment jagah par
+                    chala jata hai (Dr Inventory on Consignment / Cr source
+                    inventory). Jab tak hisaab (settlement) na ho, koi bikri
+                    darj nahi hoti.
                 </p>
             </form>
         </>

@@ -42,17 +42,17 @@ export default function CreateBom({ items }: { items: Item[] }) {
 
     return (
         <>
-            <Head title="New BOM" />
+            <Head title="Naya BOM" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Bill of Material
+                        Naya Bill of Material (Maal ka nuskha)
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Create BOM
+                        BOM Banayein
                     </Button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-4">
@@ -72,7 +72,7 @@ export default function CreateBom({ items }: { items: Item[] }) {
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="name">Name</Label>
+                        <Label htmlFor="name">Naam</Label>
                         <Input
                             id="name"
                             value={form.data.name}
@@ -82,13 +82,13 @@ export default function CreateBom({ items }: { items: Item[] }) {
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Produces (output item)</Label>
+                        <Label>Tayyar Maal (jo banega)</Label>
                         <Select
                             value={form.data.item_id}
                             onValueChange={(v) => form.setData('item_id', v)}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select" />
+                                <SelectValue placeholder="Chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {items.map((it) => (
@@ -108,7 +108,7 @@ export default function CreateBom({ items }: { items: Item[] }) {
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="oq">Batch output qty</Label>
+                        <Label htmlFor="oq">Ek Batch ki Tadaad</Label>
                         <Input
                             id="oq"
                             inputMode="decimal"
@@ -124,9 +124,9 @@ export default function CreateBom({ items }: { items: Item[] }) {
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[60%]">Component</th>
+                                <th className="w-[60%]">Maal</th>
                                 <th className="w-40 text-right">
-                                    Quantity / batch
+                                    Tadaad / Batch
                                 </th>
                                 <th className="w-10"></th>
                             </tr>
@@ -149,7 +149,7 @@ export default function CreateBom({ items }: { items: Item[] }) {
                                             }
                                         >
                                             <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Select component" />
+                                                <SelectValue placeholder="Maal chunein" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {items.map((it) => (
@@ -214,8 +214,8 @@ export default function CreateBom({ items }: { items: Item[] }) {
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add
-                                        component
+                                        <Plus className="size-4" /> Maal Shamil
+                                        Karein
                                     </Button>
                                 </td>
                             </tr>
@@ -223,9 +223,9 @@ export default function CreateBom({ items }: { items: Item[] }) {
                     </table>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Component quantities are per batch of{' '}
-                    {form.data.output_qty || 1} output unit(s); work orders
-                    scale them automatically.
+                    Maal ki tadaad ek batch ({form.data.output_qty || 1} Tayyar
+                    Maal) ke hisaab se hai; Work Order inhein khud-ba-khud barha
+                    ya ghata lete hain.
                 </p>
             </form>
         </>

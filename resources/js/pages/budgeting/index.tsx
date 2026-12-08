@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Target } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { statusLabel } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -57,21 +58,21 @@ export default function BudgetingIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-fuchsia-100 uppercase">
-                                Finance
+                                Hisaab-Kitaab
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 Budgets
                             </h1>
                             <p className="mt-1 text-sm text-fuchsia-50/80">
-                                Plan income and expense targets, then track
-                                variance against the live ledger.
+                                Aamdani aur kharch ke targets tay karein, phir
+                                asal hisaab ke muqable farq dekhein.
                             </p>
                         </div>
                         {can('budget.manage') && fiscalYears.length > 0 && (
                             <Dialog open={open} onOpenChange={setOpen}>
                                 <DialogTrigger asChild>
                                     <Button className="bg-white text-fuchsia-700 hover:bg-white/90">
-                                        <Plus className="size-4" /> New budget
+                                        <Plus className="size-4" /> Naya Budget
                                     </Button>
                                 </DialogTrigger>
                                 <CreateDialog
@@ -88,9 +89,9 @@ export default function BudgetingIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Budget</th>
-                                <th className="text-left">Fiscal year</th>
-                                <th className="text-center">Lines</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-left">Maali Saal</th>
+                                <th className="text-center">Madaat</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -100,7 +101,7 @@ export default function BudgetingIndex({
                                         colSpan={4}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No budgets yet.
+                                        Abhi koi budget nahi.
                                     </td>
                                 </tr>
                             )}
@@ -120,11 +121,8 @@ export default function BudgetingIndex({
                                         {b.lines}
                                     </td>
                                     <td>
-                                        <Badge
-                                            variant="secondary"
-                                            className="capitalize"
-                                        >
-                                            {b.status}
+                                        <Badge variant="secondary">
+                                            {statusLabel(b.status)}
                                         </Badge>
                                     </td>
                                 </tr>
@@ -167,17 +165,17 @@ function CreateDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>New budget</DialogTitle>
+                <DialogTitle>Naya Budget</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-1.5">
-                    <Label>Fiscal year</Label>
+                    <Label>Maali Saal</Label>
                     <Select
                         value={form.data.fiscal_year_id}
                         onValueChange={(v) => form.setData('fiscal_year_id', v)}
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Select" />
+                            <SelectValue placeholder="Chunein" />
                         </SelectTrigger>
                         <SelectContent>
                             {fiscalYears.map((f) => (
@@ -190,17 +188,17 @@ function CreateDialog({
                     {err('fiscal_year_id')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Name</Label>
+                    <Label>Naam</Label>
                     <Input
                         value={form.data.name}
                         onChange={(e) => form.setData('name', e.target.value)}
-                        placeholder="Operating Budget"
+                        placeholder="Salana Budget"
                     />
                     {err('name')}
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Create
+                        Banayein
                     </Button>
                 </DialogFooter>
             </form>

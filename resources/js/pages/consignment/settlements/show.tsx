@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Line = {
     item: string;
@@ -80,9 +81,11 @@ export default function ShowSettlement({
                                 {settlement.number}
                                 <Badge
                                     variant="secondary"
-                                    className={`capitalize ${statusStyle[settlement.status] ?? ''}`}
+                                    className={
+                                        statusStyle[settlement.status] ?? ''
+                                    }
                                 >
-                                    {settlement.status}
+                                    {statusLabel(settlement.status)}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
@@ -100,8 +103,8 @@ export default function ShowSettlement({
                                 <Link
                                     href={`/accounting/journals/${settlement.journal_id}`}
                                 >
-                                    <BookOpenText className="size-4" /> View
-                                    journal
+                                    <BookOpenText className="size-4" /> Voucher
+                                    dekhein
                                 </Link>
                             </Button>
                         )}
@@ -122,7 +125,7 @@ export default function ShowSettlement({
                                     variant="outline"
                                     className="text-rose-600 hover:text-rose-700"
                                 >
-                                    <Undo2 className="size-4" /> Reverse
+                                    <Undo2 className="size-4" /> Wapas Karein
                                 </Button>
                             )}
                     </div>
@@ -133,20 +136,20 @@ export default function ShowSettlement({
                     </div>
                 )}
                 <div className="grid gap-4 sm:grid-cols-4">
-                    <Stat label="Sales" value={settlement.subtotal} />
-                    <Stat label="COGS" value={settlement.cogs_total} />
-                    <Stat label="Gross profit" value={grossProfit} highlight />
-                    <Stat label="Receivable" value={settlement.total} />
+                    <Stat label="Bikri" value={settlement.subtotal} />
+                    <Stat label="Lagat (COGS)" value={settlement.cogs_total} />
+                    <Stat label="Munafa" value={grossProfit} highlight />
+                    <Stat label="Lena hai" value={settlement.total} />
                 </div>
                 <div className="overflow-x-auto rounded-xl border">
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Item</th>
-                                <th className="w-28 text-right">Sold</th>
+                                <th>Maal</th>
+                                <th className="w-28 text-right">Bika</th>
                                 <th className="w-28 text-right">Rate</th>
-                                <th className="w-32 text-right">Amount</th>
-                                <th className="w-28 text-right">Returned</th>
+                                <th className="w-32 text-right">Raqam</th>
+                                <th className="w-28 text-right">Wapas</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

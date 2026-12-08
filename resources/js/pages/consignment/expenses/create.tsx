@@ -72,7 +72,7 @@ export default function CreateExpense({
 
     return (
         <>
-            <Head title="Add Consignment Expense" />
+            <Head title="Naya Consignment Kharcha" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
@@ -80,16 +80,16 @@ export default function CreateExpense({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Add Consignment Expense
+                            Naya Consignment Kharcha
                         </h1>
                         <p className="text-muted-foreground text-sm">
                             Dispatch{' '}
                             <span className="font-mono">{dispatch.number}</span>{' '}
-                            · capitalise onto {dispatch.warehouse}
+                            · {dispatch.warehouse} ke maal mein shamil
                         </p>
                     </div>
                     <Button type="submit" disabled={form.processing}>
-                        Post expense
+                        Kharcha Pakka Karein
                     </Button>
                 </div>
                 {postingError && (
@@ -99,7 +99,7 @@ export default function CreateExpense({
                 )}
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="grid gap-1.5">
-                        <Label>Paid from / credit</Label>
+                        <Label>Kahan se / Credit</Label>
                         <Select
                             value={form.data.credit_account_id}
                             onValueChange={(v) =>
@@ -107,7 +107,7 @@ export default function CreateExpense({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Cash / Bank / Payable" />
+                                <SelectValue placeholder="Naqdi / Bank / Payable" />
                             </SelectTrigger>
                             <SelectContent>
                                 {accounts.map((a) => (
@@ -124,7 +124,7 @@ export default function CreateExpense({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Allocation basis</Label>
+                        <Label>Taqseem kis hisaab se</Label>
                         <Select
                             value={form.data.allocation_basis}
                             onValueChange={(v) =>
@@ -135,15 +135,17 @@ export default function CreateExpense({
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="value">By value</SelectItem>
+                                <SelectItem value="value">
+                                    Qeemat ke hisaab se
+                                </SelectItem>
                                 <SelectItem value="quantity">
-                                    By quantity
+                                    Tadaad ke hisaab se
                                 </SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Date</Label>
+                        <Label htmlFor="d">Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -159,10 +161,10 @@ export default function CreateExpense({
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-48">Type</th>
-                                <th className="w-40 text-right">Amount</th>
+                                <th className="w-48">Qism</th>
+                                <th className="w-40 text-right">Raqam</th>
                                 <th className="w-40 text-center">
-                                    Capitalise?
+                                    Maal mein shamil?
                                 </th>
                                 <th className="w-10"></th>
                             </tr>
@@ -256,7 +258,7 @@ export default function CreateExpense({
                                             setLines([...lines, emptyLine()])
                                         }
                                     >
-                                        <Plus className="size-4" /> Add line
+                                        <Plus className="size-4" /> Nayi Line
                                     </Button>
                                 </td>
                             </tr>
@@ -264,19 +266,19 @@ export default function CreateExpense({
                     </table>
                 </div>
                 <div className="text-muted-foreground text-sm">
-                    Capitalised onto stock:{' '}
+                    Maal mein shamil:{' '}
                     <span className="text-foreground font-mono">
                         {money(capTotal)}
                     </span>{' '}
-                    · Total:{' '}
+                    · Kul:{' '}
                     <span className="text-foreground font-mono">
                         {money(total)}
                     </span>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Capitalised lines raise the consignment stock value
-                    (allocated across items); non-capitalised lines go straight
-                    to P&L.
+                    Jo lines maal mein shamil ki jaati hain woh consignment maal
+                    ki qeemat barha deti hain (har maal par taqseem ho kar);
+                    baaqi lines seedha P&L mein jaati hain.
                 </p>
             </form>
         </>

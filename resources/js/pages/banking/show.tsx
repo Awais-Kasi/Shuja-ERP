@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { statusLabel } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -113,7 +114,7 @@ export default function BankingShow({
             to: '#4338ca',
         },
         {
-            label: 'Difference',
+            label: 'Farq',
             value: money(reconciliation.difference),
             from: balanced ? '#10b981' : '#f43f5e',
             to: balanced ? '#0f766e' : '#be185d',
@@ -137,7 +138,7 @@ export default function BankingShow({
                         className="mb-3 -ml-2"
                         onClick={() => router.visit('/banking/reconciliations')}
                     >
-                        <ArrowLeft className="size-4" /> All reconciliations
+                        <ArrowLeft className="size-4" /> Sab Reconciliations
                     </Button>
                     <div
                         className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -147,13 +148,14 @@ export default function BankingShow({
                         <div className="relative flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <div className="text-xs font-medium tracking-widest text-teal-100 uppercase">
-                                    Statement to {reconciliation.statement_date}
+                                    {reconciliation.statement_date} tak ka
+                                    Statement
                                 </div>
                                 <h1 className="mt-1 text-2xl font-bold tracking-tight">
                                     {reconciliation.account}
                                 </h1>
                                 <p className="mt-1 text-sm text-teal-50/80">
-                                    Opening cleared balance{' '}
+                                    Shuru ka cleared balance{' '}
                                     {money(reconciliation.opening_balance)}
                                 </p>
                             </div>
@@ -166,8 +168,8 @@ export default function BankingShow({
                                             : 'bg-white/20 text-white'
                                     }
                                 >
-                                    <span className="capitalize">
-                                        {reconciliation.status}
+                                    <span>
+                                        {statusLabel(reconciliation.status)}
                                     </span>
                                 </Badge>
                                 {editable && (
@@ -181,7 +183,7 @@ export default function BankingShow({
                                                 className="bg-white/15 text-white hover:bg-white/25"
                                             >
                                                 <Plus className="size-4" />{' '}
-                                                Adjustment
+                                                Durusti
                                             </Button>
                                         </DialogTrigger>
                                         <AdjustDialog
@@ -200,7 +202,7 @@ export default function BankingShow({
                                         onClick={() => act('complete')}
                                     >
                                         <CheckCircle2 className="size-4" />{' '}
-                                        Complete
+                                        Mukammal Karein
                                     </Button>
                                 )}
                                 {reconciliation.status === 'completed' &&
@@ -211,7 +213,7 @@ export default function BankingShow({
                                             onClick={() => act('reopen')}
                                         >
                                             <RotateCcw className="size-4" />{' '}
-                                            Reopen
+                                            Dobara Kholein
                                         </Button>
                                     )}
                             </div>
@@ -238,8 +240,9 @@ export default function BankingShow({
 
                 {balanced && reconciliation.status === 'draft' && (
                     <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400">
-                        <CheckCircle2 className="size-4" /> This reconciliation
-                        ties out to the statement. You can complete it.
+                        <CheckCircle2 className="size-4" /> Yeh reconciliation
+                        statement ke barabar hai — ab aap ise mukammal kar sakte
+                        hain.
                     </div>
                 )}
 
@@ -247,11 +250,11 @@ export default function BankingShow({
                     <table className="w-full min-w-[820px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="w-12 text-center">Cleared</th>
-                                <th className="text-left">Date</th>
-                                <th className="text-left">Journal</th>
-                                <th className="text-left">Description</th>
-                                <th className="text-right">Amount</th>
+                                <th className="w-12 text-center">Clear hua</th>
+                                <th className="text-left">Tareekh</th>
+                                <th className="text-left">Voucher</th>
+                                <th className="text-left">Tafseel</th>
+                                <th className="text-right">Raqam</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -261,7 +264,8 @@ export default function BankingShow({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No unreconciled bank entries.
+                                        Reconcile karne ke liye koi bank voucher
+                                        nahi.
                                     </td>
                                 </tr>
                             )}
@@ -372,27 +376,27 @@ function AdjustDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Post a statement adjustment</DialogTitle>
+                <DialogTitle>Statement ki Durusti Pakka Karein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-1.5">
-                    <Label>Type</Label>
+                    <Label>Qism</Label>
                     <Select value={form.data.kind} onValueChange={setKind}>
                         <SelectTrigger>
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="charge">
-                                Bank charge (money out)
+                                Bank charge (paisa gaya)
                             </SelectItem>
                             <SelectItem value="credit">
-                                Interest / credit (money in)
+                                Interest / credit (paisa aaya)
                             </SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Amount</Label>
+                    <Label>Raqam</Label>
                     <Input
                         inputMode="decimal"
                         value={form.data.amount}
@@ -405,8 +409,8 @@ function AdjustDialog({
                 <div className="grid gap-1.5">
                     <Label>
                         {form.data.kind === 'charge'
-                            ? 'Expense account'
-                            : 'Income account'}
+                            ? 'Kharcha Khaata'
+                            : 'Aamdani Khaata'}
                     </Label>
                     <Select
                         value={form.data.counter_account_id}
@@ -415,7 +419,7 @@ function AdjustDialog({
                         }
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Select account" />
+                            <SelectValue placeholder="Khaata chunein" />
                         </SelectTrigger>
                         <SelectContent>
                             {options.map((a) => (
@@ -428,7 +432,7 @@ function AdjustDialog({
                     {err('counter_account_id')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Date</Label>
+                    <Label>Tareekh</Label>
                     <Input
                         type="date"
                         value={form.data.date}
@@ -437,11 +441,11 @@ function AdjustDialog({
                     {err('date')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Memo</Label>
+                    <Label>Tafseel</Label>
                     <Input
                         value={form.data.memo}
                         onChange={(e) => form.setData('memo', e.target.value)}
-                        placeholder="Optional"
+                        placeholder="Marzi se"
                     />
                     {err('memo')}
                 </div>
@@ -452,7 +456,7 @@ function AdjustDialog({
                 )}
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Post adjustment
+                        Durusti Pakka Karein
                     </Button>
                 </DialogFooter>
             </form>

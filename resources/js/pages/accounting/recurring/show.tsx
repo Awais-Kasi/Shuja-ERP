@@ -47,6 +47,12 @@ const statusStyle: Record<string, string> = {
     ended: 'bg-white/20 text-white',
 };
 
+const statusText: Record<string, string> = {
+    active: 'Chaalu',
+    paused: 'Rukka hua',
+    ended: 'Khatam',
+};
+
 export default function RecurringShow({
     template,
     generated,
@@ -79,19 +85,19 @@ export default function RecurringShow({
     };
 
     const facts = [
-        ['Schedule', scheduleLabel(template.frequency, template.interval)],
+        ['Kab kab', scheduleLabel(template.frequency, template.interval)],
         [
-            'Next run',
+            'Agli dafa',
             template.status === 'ended' ? '—' : template.next_run_date,
         ],
-        ['Start', template.start_date],
-        ['End', template.end_date ?? 'No end'],
-        ['Last generated', template.last_generated_at ?? 'Never'],
+        ['Shuru', template.start_date],
+        ['Khatam', template.end_date ?? 'Koi nahi'],
+        ['Pichli dafa', template.last_generated_at ?? 'Kabhi nahi'],
     ];
 
     return (
         <>
-            <Head title={`Recurring — ${template.name}`} />
+            <Head title={`Recurring Voucher — ${template.name}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <Button
@@ -100,7 +106,7 @@ export default function RecurringShow({
                         className="mb-3 -ml-2"
                         onClick={() => router.visit('/accounting/recurring')}
                     >
-                        <ArrowLeft className="size-4" /> All templates
+                        <ArrowLeft className="size-4" /> Sab Templates
                     </Button>
                     <div
                         className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -110,7 +116,7 @@ export default function RecurringShow({
                         <div className="relative flex flex-wrap items-start justify-between gap-4">
                             <div>
                                 <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                    Recurring journal
+                                    Baar baar Voucher
                                 </div>
                                 <h1 className="mt-1 text-2xl font-bold tracking-tight">
                                     {template.name}
@@ -127,7 +133,8 @@ export default function RecurringShow({
                                     className={statusStyle[template.status]}
                                 >
                                     <span className="capitalize">
-                                        {template.status}
+                                        {statusText[template.status] ??
+                                            template.status}
                                     </span>
                                 </Badge>
                                 {manage && template.status === 'active' && (
@@ -135,7 +142,8 @@ export default function RecurringShow({
                                         className="bg-white text-indigo-700 hover:bg-white/90"
                                         onClick={() => post('run')}
                                     >
-                                        <Play className="size-4" /> Run now
+                                        <Play className="size-4" /> Abhi
+                                        chalayein
                                     </Button>
                                 )}
                                 {manage && template.status === 'active' && (
@@ -144,7 +152,7 @@ export default function RecurringShow({
                                         className="bg-white/15 text-white hover:bg-white/25"
                                         onClick={() => post('pause')}
                                     >
-                                        <Pause className="size-4" /> Pause
+                                        <Pause className="size-4" /> Rokein
                                     </Button>
                                 )}
                                 {manage && template.status === 'paused' && (
@@ -152,7 +160,8 @@ export default function RecurringShow({
                                         className="bg-white text-indigo-700 hover:bg-white/90"
                                         onClick={() => post('resume')}
                                     >
-                                        <Play className="size-4" /> Resume
+                                        <Play className="size-4" /> Chaalu
+                                        karein
                                     </Button>
                                 )}
                                 {manage && (
@@ -193,14 +202,14 @@ export default function RecurringShow({
 
                 <div>
                     <h2 className="text-muted-foreground mb-2 text-sm font-semibold">
-                        Template lines
+                        Template ki lines
                     </h2>
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full min-w-[640px] text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                    <th className="text-left">Account</th>
-                                    <th className="text-left">Description</th>
+                                    <th className="text-left">Khaata</th>
+                                    <th className="text-left">Tafseel</th>
                                     <th className="text-left">Cost center</th>
                                     <th className="text-right">Debit</th>
                                     <th className="text-right">Credit</th>
@@ -232,7 +241,7 @@ export default function RecurringShow({
                             </tbody>
                             <tfoot className="border-t-2">
                                 <tr className="font-semibold [&>td]:px-4 [&>td]:py-2.5">
-                                    <td colSpan={3}>Total</td>
+                                    <td colSpan={3}>Kul</td>
                                     <td className="text-right font-mono tabular-nums">
                                         {money(totalDebit)}
                                     </td>
@@ -247,14 +256,14 @@ export default function RecurringShow({
 
                 <div>
                     <h2 className="text-muted-foreground mb-2 text-sm font-semibold">
-                        Posted journals ({generated.length})
+                        Lag chuke Voucher ({generated.length})
                     </h2>
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full min-w-[420px] text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                    <th className="text-left">Journal</th>
-                                    <th className="text-left">Date</th>
+                                    <th className="text-left">Voucher</th>
+                                    <th className="text-left">Tareekh</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -264,7 +273,7 @@ export default function RecurringShow({
                                             colSpan={2}
                                             className="text-muted-foreground px-4 py-8 text-center"
                                         >
-                                            None posted yet.
+                                            Abhi koi Voucher nahi laga.
                                         </td>
                                     </tr>
                                 )}

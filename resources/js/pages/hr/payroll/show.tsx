@@ -32,6 +32,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money, moneyOrDash } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Payslip = {
     id: number;
@@ -121,25 +122,25 @@ export default function PayrollShow({
 
     const tiles = [
         {
-            label: 'Gross Earnings',
+            label: 'Gross Kamai',
             value: run.gross_total,
             from: '#6366f1',
             to: '#4338ca',
         },
         {
-            label: 'Deductions',
+            label: 'Katotiyan',
             value: run.deduction_total,
             from: '#f43f5e',
             to: '#be185d',
         },
         {
-            label: 'Employer Contrib.',
+            label: 'Malik ka Hissa',
             value: run.employer_contrib_total,
             from: '#f59e0b',
             to: '#c2410c',
         },
         {
-            label: 'Net Pay',
+            label: 'Net Pay (haath mein)',
             value: run.net_total,
             from: '#10b981',
             to: '#0f766e',
@@ -184,13 +185,13 @@ export default function PayrollShow({
 
     return (
         <>
-            <Head title={`Payroll ${run.number ?? ''}`} />
+            <Head title={`Tankhwa ${run.number ?? ''}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <Link
                     href="/hr/payroll"
                     className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
                 >
-                    <ArrowLeft className="size-4" /> All runs
+                    <ArrowLeft className="size-4" /> Tankhwa par wapas
                 </Link>
 
                 <div
@@ -201,20 +202,20 @@ export default function PayrollShow({
                         <div>
                             <div className="flex items-center gap-2 text-xs font-medium tracking-widest text-indigo-200 uppercase">
                                 <span className="font-mono">
-                                    {run.number ?? 'Draft'}
+                                    {run.number ?? 'Adhoora'}
                                 </span>
                                 <Badge
                                     variant="secondary"
                                     className={`capitalize ${statusStyle[run.status] ?? ''}`}
                                 >
-                                    {run.status.replace('_', ' ')}
+                                    {statusLabel(run.status)}
                                 </Badge>
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 {run.period}
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Accrual date {run.accrual_date}
+                                Tareekh {run.accrual_date}
                                 {run.memo ? ` · ${run.memo}` : ''}
                             </p>
                         </div>
@@ -252,8 +253,8 @@ export default function PayrollShow({
                                     onClick={postAccrual}
                                     className="bg-white text-indigo-700 hover:bg-white/90"
                                 >
-                                    <CheckCircle2 className="size-4" /> Post
-                                    accrual
+                                    <CheckCircle2 className="size-4" /> Tankhwa
+                                    Pakka Karein
                                 </Button>
                             )}
                             {canPay && can('hr.payroll.pay') && (
@@ -264,7 +265,7 @@ export default function PayrollShow({
                                     <DialogTrigger asChild>
                                         <Button className="bg-white text-emerald-700 hover:bg-white/90">
                                             <HandCoins className="size-4" />{' '}
-                                            Record payment
+                                            Payment Darj Karein
                                         </Button>
                                     </DialogTrigger>
                                     <PayDialog
@@ -281,7 +282,7 @@ export default function PayrollShow({
                                     onClick={reverseAccrual}
                                     className="bg-rose-600 text-white hover:bg-rose-700"
                                 >
-                                    <Undo2 className="size-4" /> Reverse accrual
+                                    <Undo2 className="size-4" /> Wapas karein
                                 </Button>
                             )}
                         </div>
@@ -323,16 +324,16 @@ export default function PayrollShow({
                     <table className="w-full min-w-[960px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Employee</th>
+                                <th className="text-left">Mulazim</th>
                                 <th className="text-right">Gross</th>
                                 <th className="text-right">LOP</th>
                                 <th className="text-right">Income Tax</th>
                                 <th className="text-right">EOBI</th>
                                 <th className="text-right">PF</th>
-                                <th className="text-right">Other</th>
+                                <th className="text-right">Deegar</th>
                                 <th className="text-right">Net Pay</th>
-                                <th className="text-right">Paid</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-right">Diya</th>
+                                <th className="text-left">Halat</th>
                                 <th className="w-16"></th>
                             </tr>
                         </thead>
@@ -386,7 +387,7 @@ export default function PayrollShow({
                                             variant="secondary"
                                             className={`capitalize ${p.status === 'paid' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : p.status === 'reversed' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'}`}
                                         >
-                                            {p.status}
+                                            {statusLabel(p.status)}
                                         </Badge>
                                     </td>
                                     <td className="text-right">
@@ -406,7 +407,7 @@ export default function PayrollShow({
                         <tfoot className="bg-muted/30 font-medium">
                             <tr className="[&>td]:px-3 [&>td]:py-2.5">
                                 <td className="text-left">
-                                    Total ({run.payslips.length})
+                                    Kul ({run.payslips.length})
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(run.gross_total)}
@@ -418,7 +419,7 @@ export default function PayrollShow({
                                     colSpan={4}
                                     className="text-muted-foreground text-right font-mono tabular-nums"
                                 >
-                                    Deductions {money(run.deduction_total)}
+                                    Katotiyan {money(run.deduction_total)}
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(run.net_total)}
@@ -432,18 +433,20 @@ export default function PayrollShow({
                 {run.payments.length > 0 && (
                     <div>
                         <h2 className="text-muted-foreground mb-3 text-sm font-semibold tracking-wide uppercase">
-                            Payments
+                            Adaigiyan
                         </h2>
                         <div className="overflow-x-auto rounded-xl border">
                             <table className="w-full min-w-[640px] text-sm">
                                 <thead className="bg-muted/50 text-muted-foreground">
                                     <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                         <th className="text-left">Number</th>
-                                        <th className="text-left">Date</th>
-                                        <th className="text-left">Paid from</th>
-                                        <th className="text-right">Amount</th>
-                                        <th className="text-left">Status</th>
-                                        <th className="text-left">Journal</th>
+                                        <th className="text-left">Tareekh</th>
+                                        <th className="text-left">
+                                            Kahan se diya
+                                        </th>
+                                        <th className="text-right">Raqam</th>
+                                        <th className="text-left">Halat</th>
+                                        <th className="text-left">Voucher</th>
                                         <th className="w-24"></th>
                                     </tr>
                                 </thead>
@@ -470,7 +473,7 @@ export default function PayrollShow({
                                                     variant="secondary"
                                                     className={`capitalize ${p.status === 'reversed' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}`}
                                                 >
-                                                    {p.status}
+                                                    {statusLabel(p.status)}
                                                 </Badge>
                                             </td>
                                             <td className="text-xs">
@@ -509,7 +512,7 @@ export default function PayrollShow({
                                                             className="text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
                                                         >
                                                             <Undo2 className="size-4" />{' '}
-                                                            Reverse
+                                                            Wapas karein
                                                         </Button>
                                                     )}
                                             </td>
@@ -522,11 +525,11 @@ export default function PayrollShow({
                 )}
 
                 <p className="text-muted-foreground text-xs">
-                    Accrual: Dr Salaries &amp; Wages + employer EOBI/PF; Cr
-                    per-employee Wages Payable, tax, EOBI, PF &amp; other
-                    deductions. Payment relieves each employee’s payable against
-                    cash/bank. Reversing posts a mirror journal — the original
-                    stays for the audit trail.
+                    Accrual: Dr Salaries &amp; Wages + employer EOBI/PF; Cr har
+                    mulazim ka Wages Payable, tax, EOBI, PF aur deegar
+                    katotiyan. Payment har mulazim ka payable cash/bank se
+                    khatam karti hai. Wapas karne par ulta (mirror) voucher
+                    lagta hai — asal record audit ke liye rehta hai.
                 </p>
             </div>
         </>
@@ -565,19 +568,19 @@ function PayDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Record payroll payment</DialogTitle>
+                <DialogTitle>Tankhwa Payment Darj Karein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
                     <span className="text-muted-foreground">
-                        Outstanding net pay
+                        Baqaya Net Pay
                     </span>
                     <span className="font-mono font-semibold tabular-nums">
                         {money(outstanding)}
                     </span>
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Pay from</Label>
+                    <Label>Kahan se denge</Label>
                     <Select
                         value={form.data.paid_from_account_id}
                         onValueChange={(v) =>
@@ -602,7 +605,7 @@ function PayDialog({
                     )}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label htmlFor="pd">Payment date</Label>
+                    <Label htmlFor="pd">Payment ki tareekh</Label>
                     <Input
                         id="pd"
                         type="date"
@@ -618,17 +621,17 @@ function PayDialog({
                     )}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label htmlFor="pm">Memo</Label>
+                    <Label htmlFor="pm">Tafseel</Label>
                     <Input
                         id="pm"
                         value={form.data.memo}
                         onChange={(e) => form.setData('memo', e.target.value)}
-                        placeholder="Optional"
+                        placeholder="Marzi se"
                     />
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Disburse {money(outstanding)}
+                        {money(outstanding)} Dein
                     </Button>
                 </DialogFooter>
             </form>

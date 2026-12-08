@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Row = {
     id: number;
@@ -30,23 +31,25 @@ export default function TripsIndex({ trips }: { trips: Paginator<Row> }) {
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Consignment Trips" />
+            <Head title="Consignment Trips (Chakkar)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
                             <Route className="size-6" /> Consignment Trips
+                            (Chakkar)
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Landed-cost journeys — every leg's cost rolls into
-                            the goods, so each batch shows a true profit or
-                            loss. {trips.total} trips.
+                            Har trip ka raaste ka saara kharcha maal ki lagat
+                            mein shaamil ho jaata hai, is liye har batch ka sahi
+                            nafa ya nuqsaan nazar aata hai. Kul {trips.total}{' '}
+                            trips.
                         </p>
                     </div>
                     {can('consignment.manage') && (
                         <Button asChild>
                             <Link href="/consignment/trips/create">
-                                <Plus className="size-4" /> New trip
+                                <Plus className="size-4" /> Naya Trip
                             </Link>
                         </Button>
                     )}
@@ -56,13 +59,15 @@ export default function TripsIndex({ trips }: { trips: Paginator<Row> }) {
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Number</th>
-                                <th className="w-28">Date</th>
-                                <th className="w-28">Truck</th>
-                                <th>Item / Route</th>
-                                <th className="w-28 text-right">Landed cost</th>
-                                <th className="w-28 text-right">Sale</th>
-                                <th className="w-28 text-right">Profit/Loss</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-28">Tareekh</th>
+                                <th className="w-28">Gaari</th>
+                                <th>Maal / Route</th>
+                                <th className="w-28 text-right">Lagat</th>
+                                <th className="w-28 text-right">Bikri</th>
+                                <th className="w-28 text-right">
+                                    Nafa/Nuqsaan
+                                </th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -72,9 +77,9 @@ export default function TripsIndex({ trips }: { trips: Paginator<Row> }) {
                                         colSpan={8}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No trips yet. Create one to track a
-                                        batch from purchase/manufacture through
-                                        to sale.
+                                        Abhi koi trip nahi. Naya banayein taake
+                                        maal ki kharidari/banaane se bikri tak
+                                        ka hisaab rahe.
                                     </td>
                                 </tr>
                             )}
@@ -128,7 +133,7 @@ export default function TripsIndex({ trips }: { trips: Paginator<Row> }) {
                                             variant="secondary"
                                             className={`capitalize ${statusStyle[t.status] ?? ''}`}
                                         >
-                                            {t.status}
+                                            {statusLabel(t.status)}
                                         </Badge>
                                     </td>
                                 </tr>

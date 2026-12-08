@@ -178,7 +178,11 @@ export default function ShowTrip({
                                     variant="secondary"
                                     className={`capitalize ${statusStyle[trip.status] ?? ''}`}
                                 >
-                                    {trip.status}
+                                    {trip.status === 'draft'
+                                        ? 'Draft'
+                                        : trip.status === 'posted'
+                                          ? 'Pakka'
+                                          : 'Bik gaya'}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
@@ -191,8 +195,8 @@ export default function ShowTrip({
                                     : ''}{' '}
                                 ·{' '}
                                 {trip.source === 'purchase'
-                                    ? 'Purchased'
-                                    : 'Manufactured'}
+                                    ? 'Kharidi'
+                                    : 'Banai'}
                             </p>
                         </div>
                     </div>
@@ -202,7 +206,7 @@ export default function ShowTrip({
                                 <Link
                                     href={`/accounting/journals/${trip.journal_id}`}
                                 >
-                                    Posting journal
+                                    Posting Voucher
                                 </Link>
                             </Button>
                         )}
@@ -211,13 +215,14 @@ export default function ShowTrip({
                                 <Link
                                     href={`/accounting/journals/${trip.settlement_journal_id}`}
                                 >
-                                    Sale journal
+                                    Bikri Voucher
                                 </Link>
                             </Button>
                         )}
                         {trip.can_post && can('consignment.manage') && (
                             <Button onClick={post}>
-                                <PlayCircle className="size-4" /> Post trip
+                                <PlayCircle className="size-4" /> Trip Pakka
+                                Karein
                             </Button>
                         )}
                         {trip.can_settle && can('consignment.settle') && (
@@ -228,21 +233,21 @@ export default function ShowTrip({
                                 <DialogTrigger asChild>
                                     <Button>
                                         <HandCoins className="size-4" /> Settle
-                                        (sell)
+                                        (bech dein)
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent className="sm:max-w-2xl">
                                     <form onSubmit={submitSettle}>
                                         <DialogHeader>
                                             <DialogTitle>
-                                                Settle trip {trip.number} — sell
-                                                to customers
+                                                Trip {trip.number} settle —
+                                                gaahkon ko bechein
                                             </DialogTitle>
                                         </DialogHeader>
                                         <div className="grid gap-4 py-4">
                                             <div className="grid w-44 gap-1.5">
                                                 <Label htmlFor="sdate">
-                                                    Sale date
+                                                    Bikri ki tareekh
                                                 </Label>
                                                 <Input
                                                     id="sdate"
@@ -260,22 +265,22 @@ export default function ShowTrip({
                                                 />
                                             </div>
                                             <p className="text-muted-foreground text-xs">
-                                                Add each customer you are
-                                                selling to — their quantity and
-                                                sale amount. Each customer's
-                                                receivable (khata) is updated
-                                                automatically.
+                                                Jis jis gaahk ko bech rahe hain
+                                                use shaamil karein — uski tadaad
+                                                aur bikri raqam. Har gaahk ke
+                                                khate mein udhaar khud chadh
+                                                jaata hai.
                                             </p>
                                             <div className="overflow-x-auto rounded-lg border">
                                                 <table className="w-full min-w-[460px] text-sm">
                                                     <thead className="bg-muted/50 text-muted-foreground">
                                                         <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                                                            <th>Customer</th>
+                                                            <th>Gahak</th>
                                                             <th className="w-24 text-right">
-                                                                Qty
+                                                                Tadaad
                                                             </th>
                                                             <th className="w-32 text-right">
-                                                                Sale amount
+                                                                Bikri raqam
                                                             </th>
                                                             <th className="w-8"></th>
                                                         </tr>
@@ -302,7 +307,7 @@ export default function ShowTrip({
                                                                         }
                                                                     >
                                                                         <SelectTrigger className="w-full">
-                                                                            <SelectValue placeholder="Select customer" />
+                                                                            <SelectValue placeholder="Gahak chunein" />
                                                                         </SelectTrigger>
                                                                         <SelectContent>
                                                                             {customers.map(
@@ -413,14 +418,14 @@ export default function ShowTrip({
                                                     ])
                                                 }
                                             >
-                                                <Plus className="size-4" /> Add
-                                                customer
+                                                <Plus className="size-4" />{' '}
+                                                Gahak barhayein
                                             </Button>
 
                                             <div className="bg-muted/40 grid gap-1 rounded-lg px-3 py-2 text-sm">
                                                 <div className="flex justify-between">
                                                     <span className="text-muted-foreground">
-                                                        Quantity sold
+                                                        Bika maal
                                                     </span>
                                                     <span
                                                         className={`font-mono tabular-nums ${overSold ? 'text-rose-600 dark:text-rose-400' : ''}`}
@@ -431,7 +436,7 @@ export default function ShowTrip({
                                                 </div>
                                                 <div className="flex justify-between">
                                                     <span className="text-muted-foreground">
-                                                        Total sale
+                                                        Kul bikri
                                                     </span>
                                                     <span className="font-mono tabular-nums">
                                                         {money(totalSale)}
@@ -439,10 +444,10 @@ export default function ShowTrip({
                                                 </div>
                                                 <div className="flex justify-between font-semibold">
                                                     <span>
-                                                        Projected{' '}
+                                                        Andaazan{' '}
                                                         {projectedProfit >= 0
-                                                            ? 'profit'
-                                                            : 'loss'}
+                                                            ? 'nafa'
+                                                            : 'nuqsaan'}
                                                     </span>
                                                     <span
                                                         className={`font-mono tabular-nums ${projectedProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
@@ -453,10 +458,10 @@ export default function ShowTrip({
                                             </div>
                                             {overSold && (
                                                 <p className="text-destructive text-xs">
-                                                    You are selling more than
-                                                    the trip holds (
-                                                    {money(trip.quantity)}).
-                                                    Reduce the quantities.
+                                                    Aap trip mein maujood maal (
+                                                    {money(trip.quantity)}) se
+                                                    zyada bech rahe hain. Tadaad
+                                                    kam karein.
                                                 </p>
                                             )}
                                         </div>
@@ -473,7 +478,7 @@ export default function ShowTrip({
                                                     overSold
                                                 }
                                             >
-                                                Record sale &amp; profit
+                                                Bikri aur Nafa Darj Karein
                                             </Button>
                                         </DialogFooter>
                                     </form>
@@ -490,9 +495,9 @@ export default function ShowTrip({
                 )}
                 {trip.status === 'draft' && (
                     <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
-                        This trip is a draft. Review the journey below, then{' '}
-                        <strong>Post trip</strong> to capitalise the costs onto
-                        the goods.
+                        Yeh trip abhi draft hai. Neeche safar dekhein, phir{' '}
+                        <strong>Trip Pakka Karein</strong> taake kharche maal ki
+                        lagat mein jama ho jayein.
                     </div>
                 )}
 
@@ -509,7 +514,8 @@ export default function ShowTrip({
                             )}
                             <div>
                                 <div className="text-muted-foreground text-xs tracking-wide uppercase">
-                                    Batch {trip.profit >= 0 ? 'Profit' : 'Loss'}
+                                    Batch{' '}
+                                    {trip.profit >= 0 ? 'Nafa' : 'Nuqsaan'}
                                 </div>
                                 <div
                                     className={`font-mono text-3xl font-bold tabular-nums ${trip.profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
@@ -521,7 +527,7 @@ export default function ShowTrip({
                         <div className="flex gap-6 text-sm">
                             <div>
                                 <div className="text-muted-foreground text-xs uppercase">
-                                    Sale
+                                    Bikri
                                 </div>
                                 <div className="font-mono tabular-nums">
                                     {money(trip.sale_amount ?? 0)}
@@ -557,24 +563,25 @@ export default function ShowTrip({
                 {trip.status === 'settled' && trip.sales.length > 0 && (
                     <div>
                         <h2 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">
-                            Sold to ({trip.sales.length}{' '}
-                            {trip.sales.length === 1 ? 'customer' : 'customers'}
-                            )
+                            Bika in ko ({trip.sales.length}{' '}
+                            {trip.sales.length === 1 ? 'gaahk' : 'gaahk'})
                         </h2>
                         <div className="overflow-x-auto rounded-xl border">
                             <table className="w-full min-w-[520px] text-sm">
                                 <thead className="bg-muted/50 text-muted-foreground">
                                     <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                        <th className="text-left">Customer</th>
-                                        <th className="w-24 text-right">Qty</th>
-                                        <th className="w-32 text-right">
-                                            Sale
+                                        <th className="text-left">Gahak</th>
+                                        <th className="w-24 text-right">
+                                            Tadaad
                                         </th>
                                         <th className="w-32 text-right">
-                                            Cost
+                                            Bikri
                                         </th>
                                         <th className="w-32 text-right">
-                                            Profit/Loss
+                                            Lagat
+                                        </th>
+                                        <th className="w-32 text-right">
+                                            Nafa/Nuqsaan
                                         </th>
                                     </tr>
                                 </thead>
@@ -605,8 +612,9 @@ export default function ShowTrip({
                             </table>
                         </div>
                         <p className="text-muted-foreground mt-2 text-xs">
-                            Each customer's sale is on their receivable — open
-                            their <strong>Customer Khata</strong> to see it.
+                            Har gaahk ki bikri uske udhaar mein chadh jaati hai
+                            — dekhne ke liye uska{' '}
+                            <strong>Customer Khata</strong> kholein.
                         </p>
                     </div>
                 )}
@@ -615,7 +623,7 @@ export default function ShowTrip({
                 <div className="grid gap-3 sm:grid-cols-4">
                     <div className="rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Goods cost
+                            Maal ki lagat
                         </div>
                         <div className="mt-1 font-mono text-lg tabular-nums">
                             {money(trip.goods_cost)}
@@ -637,7 +645,7 @@ export default function ShowTrip({
                     </div>
                     <div className="bg-muted/30 rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Total landed cost
+                            Kul landed cost
                         </div>
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
                             {money(trip.total_cost)}
@@ -645,13 +653,14 @@ export default function ShowTrip({
                     </div>
                     <div className="rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Cost / unit
+                            Lagat / unit
                         </div>
                         <div className="mt-1 font-mono text-lg tabular-nums">
                             {money(trip.cost_per_unit)}
                         </div>
                         <div className="text-muted-foreground text-xs">
-                            {money(trip.quantity)} units · {trip.packages} bags
+                            {money(trip.quantity)} unit · {trip.packages}{' '}
+                            boriyan
                         </div>
                     </div>
                 </div>
@@ -659,23 +668,23 @@ export default function ShowTrip({
                 {/* Journey */}
                 <div>
                     <h2 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">
-                        Journey — {trip.packages} bags · {money(trip.quantity)}{' '}
-                        units
+                        Safar — {trip.packages} boriyan · {money(trip.quantity)}{' '}
+                        unit
                     </h2>
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full min-w-[760px] text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                     <th className="w-10">#</th>
-                                    <th className="w-28">Type</th>
-                                    <th>Description</th>
-                                    <th className="w-28">Location</th>
+                                    <th className="w-28">Qism</th>
+                                    <th>Tafseel</th>
+                                    <th className="w-28">Jagah</th>
                                     <th className="w-28">Truck</th>
                                     <th className="w-32 text-right">
                                         Basis / rate
                                     </th>
-                                    <th className="w-28 text-right">Amount</th>
-                                    <th className="w-24">Status</th>
+                                    <th className="w-28 text-right">Raqam</th>
+                                    <th className="w-24">Halat</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -687,8 +696,8 @@ export default function ShowTrip({
                                     </td>
                                     <td>
                                         {trip.source === 'purchase'
-                                            ? 'Purchase of goods'
-                                            : 'Goods from production'}
+                                            ? 'Maal ki kharidari'
+                                            : 'Production ka maal'}
                                         {trip.supplier
                                             ? ` · ${trip.supplier}`
                                             : ''}
@@ -715,8 +724,8 @@ export default function ShowTrip({
                                             }
                                         >
                                             {trip.status === 'draft'
-                                                ? 'pending'
-                                                : 'done'}
+                                                ? 'baaki'
+                                                : 'ho gaya'}
                                         </Badge>
                                     </td>
                                 </tr>
@@ -755,8 +764,8 @@ export default function ShowTrip({
                                                 }
                                             >
                                                 {s.status === 'done'
-                                                    ? 'done'
-                                                    : 'pending'}
+                                                    ? 'ho gaya'
+                                                    : 'baaki'}
                                             </Badge>
                                         </td>
                                     </tr>
@@ -768,7 +777,7 @@ export default function ShowTrip({
                                         colSpan={6}
                                         className="text-muted-foreground text-right"
                                     >
-                                        Total landed cost
+                                        Kul landed cost
                                     </td>
                                     <td className="text-right font-mono tabular-nums">
                                         {money(trip.total_cost)}
@@ -781,7 +790,7 @@ export default function ShowTrip({
                 </div>
                 {trip.memo && (
                     <p className="text-muted-foreground text-sm">
-                        Memo: {trip.memo}
+                        Note: {trip.memo}
                     </p>
                 )}
             </div>

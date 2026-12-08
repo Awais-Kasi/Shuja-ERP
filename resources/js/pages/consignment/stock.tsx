@@ -23,14 +23,14 @@ export default function ConsignmentStock({
 }) {
     return (
         <>
-            <Head title="Consignment Stock" />
+            <Head title="Consignment Stock (Maal)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        Consignment Stock
+                        Consignment Stock (Maal)
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        Goods held at consignment / transit locations
+                        Consignment / transit jagahon par rakha hua maal
                     </p>
                 </div>
 
@@ -44,13 +44,13 @@ export default function ConsignmentStock({
                             <TriangleAlert className="size-5 text-rose-600 dark:text-rose-400" />
                         )}
                         {reconciled
-                            ? 'Stock ledger reconciles to the general ledger'
-                            : 'Stock ledger does not match the GL'}
+                            ? 'Maal ka khaata General Ledger se milta hai'
+                            : 'Maal ka khaata GL se nahi milta'}
                     </div>
                     <div className="flex gap-6 text-sm">
                         <div>
                             <span className="text-muted-foreground">
-                                Stock value{' '}
+                                Maal ki Qeemat{' '}
                             </span>
                             <span className="font-mono font-semibold tabular-nums">
                                 {money(stockValue)}
@@ -71,11 +71,11 @@ export default function ConsignmentStock({
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Location</th>
-                                <th className="text-left">Item</th>
-                                <th className="w-28 text-right">Quantity</th>
-                                <th className="w-28 text-right">Unit cost</th>
-                                <th className="w-36 text-right">Value</th>
+                                <th className="text-left">Godown</th>
+                                <th className="text-left">Maal</th>
+                                <th className="w-28 text-right">Tadaad</th>
+                                <th className="w-28 text-right">Rate</th>
+                                <th className="w-36 text-right">Qeemat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -85,7 +85,7 @@ export default function ConsignmentStock({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No stock on consignment.
+                                        Abhi consignment par koi maal nahi.
                                     </td>
                                 </tr>
                             )}
@@ -110,7 +110,7 @@ export default function ConsignmentStock({
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
                                 <td colSpan={4} className="text-right">
-                                    Total consignment value
+                                    Consignment ki kul Qeemat
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(stockValue)}

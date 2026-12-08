@@ -32,14 +32,14 @@ export default function ShowBom({ bom }: { bom: Bom }) {
                                 {bom.code} — {bom.name}
                             </h1>
                             <p className="text-muted-foreground text-sm">
-                                Produces {money(bom.output_qty)} × {bom.output}
+                                Banta hai {money(bom.output_qty)} × {bom.output}
                             </p>
                         </div>
                     </div>
                     {can('manufacturing.workorder.manage') && (
                         <Button asChild>
                             <Link href="/manufacturing/work-orders/create">
-                                <Factory className="size-4" /> New work order
+                                <Factory className="size-4" /> Naya Work Order
                             </Link>
                         </Button>
                     )}
@@ -48,9 +48,9 @@ export default function ShowBom({ bom }: { bom: Bom }) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Component</th>
+                                <th>Maal</th>
                                 <th className="w-48 text-right">
-                                    Quantity / batch
+                                    Tadaad / Batch
                                 </th>
                             </tr>
                         </thead>

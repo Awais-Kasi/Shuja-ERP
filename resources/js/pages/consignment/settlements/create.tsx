@@ -99,7 +99,7 @@ export default function CreateSettlement({
 
     return (
         <>
-            <Head title="Settle Consignment" />
+            <Head title="Settlement Banayein (Hisaab-kitaab)" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
@@ -107,7 +107,7 @@ export default function CreateSettlement({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Settle Consignment
+                            Settlement Banayein (Hisaab-kitaab)
                         </h1>
                         <p className="text-muted-foreground text-sm">
                             Dispatch{' '}
@@ -115,7 +115,7 @@ export default function CreateSettlement({
                         </p>
                     </div>
                     <Button type="submit" disabled={form.processing}>
-                        Post settlement
+                        Settlement Pakka Karein
                     </Button>
                 </div>
                 {postingError && (
@@ -126,7 +126,7 @@ export default function CreateSettlement({
 
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="grid gap-1.5">
-                        <Label>Return warehouse (for unsold)</Label>
+                        <Label>Wapsi Godown (bachay hue maal ke liye)</Label>
                         <Select
                             value={form.data.return_warehouse_id}
                             onValueChange={(v) =>
@@ -134,7 +134,7 @@ export default function CreateSettlement({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Default: dispatch source" />
+                                <SelectValue placeholder="Default: dispatch wala godown" />
                             </SelectTrigger>
                             <SelectContent>
                                 {returnWarehouses.map((w) => (
@@ -146,7 +146,7 @@ export default function CreateSettlement({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Settlement date</Label>
+                        <Label htmlFor="d">Settlement ki Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -157,7 +157,7 @@ export default function CreateSettlement({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="tax">Output tax</Label>
+                        <Label htmlFor="tax">Output Tax</Label>
                         <Input
                             id="tax"
                             inputMode="decimal"
@@ -170,7 +170,7 @@ export default function CreateSettlement({
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="freight">
-                            Return freight (optional)
+                            Wapsi ka kiraya (marzi se)
                         </Label>
                         <Input
                             id="freight"
@@ -189,7 +189,7 @@ export default function CreateSettlement({
                     </div>
                     {(parseFloat(form.data.return_freight) || 0) > 0 && (
                         <div className="grid gap-1.5">
-                            <Label>Freight paid from</Label>
+                            <Label>Kiraya kis khaate se</Label>
                             <Select
                                 value={form.data.return_freight_account_id}
                                 onValueChange={(v) =>
@@ -197,7 +197,7 @@ export default function CreateSettlement({
                                 }
                             >
                                 <SelectTrigger>
-                                    <SelectValue placeholder="Cash / bank / payable" />
+                                    <SelectValue placeholder="Cash / bank / dena" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {fundingAccounts.map((a) => (
@@ -223,14 +223,14 @@ export default function CreateSettlement({
                     <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Item</th>
-                                <th className="w-24 text-right">Remaining</th>
-                                <th className="w-28 text-right">Sold qty</th>
-                                <th className="w-28 text-right">Sell rate</th>
+                                <th>Maal</th>
+                                <th className="w-24 text-right">Baaki</th>
+                                <th className="w-28 text-right">Bika Tadaad</th>
+                                <th className="w-28 text-right">Bikri Rate</th>
                                 <th className="w-28 text-right">
-                                    Returned qty
+                                    Wapas Tadaad
                                 </th>
-                                <th className="w-28 text-right">Amount</th>
+                                <th className="w-28 text-right">Raqam</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -309,21 +309,21 @@ export default function CreateSettlement({
                     </div>
                     <div className="flex w-64 justify-between">
                         <span className="text-muted-foreground">
-                            Output tax
+                            Output Tax
                         </span>
                         <span className="font-mono tabular-nums">
                             {money(tax)}
                         </span>
                     </div>
                     <div className="flex w-64 justify-between border-t pt-1.5 text-base font-semibold">
-                        <span>Total receivable</span>
+                        <span>Kul (Lena hai)</span>
                         <span className="font-mono tabular-nums">
                             {money(subtotal + tax)}
                         </span>
                     </div>
                     {(parseFloat(form.data.return_freight) || 0) > 0 && (
                         <div className="text-muted-foreground flex w-64 justify-between text-xs">
-                            <span>+ Return freight (company cost)</span>
+                            <span>+ Wapsi ka kiraya (company ka kharcha)</span>
                             <span className="font-mono tabular-nums">
                                 {money(
                                     parseFloat(form.data.return_freight) || 0,
@@ -333,9 +333,9 @@ export default function CreateSettlement({
                     )}
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Sold quantities recognise revenue + COGS from the
-                    consignment stock; returned quantities move back to the
-                    return warehouse at cost.
+                    Bika hua maal: us ki Bikri aur Lagat (COGS) consignment
+                    stock se banti hai. Wapas aaya maal cost par wapsi godown
+                    mein chala jata hai.
                 </p>
             </form>
         </>

@@ -67,7 +67,8 @@ export default function FxShow({ revaluation }: { revaluation: Reval }) {
                             router.visit('/accounting/fx-revaluation')
                         }
                     >
-                        <ArrowLeft className="size-4" /> FX revaluation
+                        <ArrowLeft className="size-4" /> FX Revaluation par
+                        wapas
                     </Button>
                     <div
                         className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -77,7 +78,7 @@ export default function FxShow({ revaluation }: { revaluation: Reval }) {
                         <div className="relative flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <div className="text-xs font-medium tracking-widest text-sky-100 uppercase">
-                                    Foreign exchange revaluation
+                                    Hisaab-Kitaab · Period-end
                                 </div>
                                 <h1 className="mt-1 text-2xl font-bold tracking-tight">
                                     {revaluation.date}
@@ -93,7 +94,7 @@ export default function FxShow({ revaluation }: { revaluation: Reval }) {
                                         )
                                     }
                                 >
-                                    Journal {revaluation.journal}
+                                    Voucher {revaluation.journal}
                                 </Button>
                             )}
                         </div>
@@ -121,7 +122,7 @@ export default function FxShow({ revaluation }: { revaluation: Reval }) {
                     <table className="w-full min-w-[880px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Account</th>
+                                <th className="text-left">Khaata</th>
                                 <th className="text-left">Ccy</th>
                                 <th className="text-right">Foreign balance</th>
                                 <th className="text-right">Closing rate</th>

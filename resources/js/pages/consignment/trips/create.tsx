@@ -238,14 +238,14 @@ export default function CreateTrip({
 
     return (
         <>
-            <Head title="New Consignment Trip" />
+            <Head title="Naya Consignment Trip" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                        <Route className="size-6" /> New Consignment Trip
+                        <Route className="size-6" /> Naya Consignment Trip
                     </h1>
                     <div className="flex gap-2">
                         <Button
@@ -253,10 +253,10 @@ export default function CreateTrip({
                             variant="outline"
                             onClick={loadExample}
                         >
-                            <Wand2 className="size-4" /> Load example journey
+                            <Wand2 className="size-4" /> Misaal bharein
                         </Button>
                         <Button type="submit" disabled={form.processing}>
-                            Create trip
+                            Trip Banayein
                         </Button>
                     </div>
                 </div>
@@ -269,7 +269,7 @@ export default function CreateTrip({
                 {/* Trip header */}
                 <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label>Goods come from</Label>
+                        <Label>Maal kahan se aaya</Label>
                         <Select
                             value={form.data.source}
                             onValueChange={(v) =>
@@ -284,27 +284,27 @@ export default function CreateTrip({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="purchase">
-                                    Purchase (supplier)
+                                    Kharidari (supplier se)
                                 </SelectItem>
                                 <SelectItem value="manufacture">
-                                    Manufacture (own production)
+                                    Banaya (apni production)
                                 </SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="truck">Truck / vehicle no</Label>
+                        <Label htmlFor="truck">Truck / gaari no</Label>
                         <Input
                             id="truck"
                             value={form.data.vehicle_no}
                             onChange={(e) =>
                                 form.setData('vehicle_no', e.target.value)
                             }
-                            placeholder="e.g. TKL-1234"
+                            placeholder="jaise TKL-1234"
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="date">Trip date</Label>
+                        <Label htmlFor="date">Trip ki tareekh</Label>
                         <Input
                             id="date"
                             type="date"
@@ -320,13 +320,13 @@ export default function CreateTrip({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Item (goods)</Label>
+                        <Label>Maal</Label>
                         <Select
                             value={form.data.item_id}
                             onValueChange={(v) => form.setData('item_id', v)}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select item" />
+                                <SelectValue placeholder="Maal chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {items.map((it) => (
@@ -349,7 +349,7 @@ export default function CreateTrip({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Warehouse (destination)</Label>
+                        <Label>Godown (manzil)</Label>
                         <Select
                             value={form.data.warehouse_id}
                             onValueChange={(v) =>
@@ -357,7 +357,7 @@ export default function CreateTrip({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Where goods rest" />
+                                <SelectValue placeholder="Maal kahan rakha jayega" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -374,30 +374,30 @@ export default function CreateTrip({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="origin">Origin</Label>
+                        <Label htmlFor="origin">Kahan se</Label>
                         <Input
                             id="origin"
                             value={form.data.origin}
                             onChange={(e) =>
                                 form.setData('origin', e.target.value)
                             }
-                            placeholder="e.g. Turbat"
+                            placeholder="jaise Turbat"
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="dest">Destination</Label>
+                        <Label htmlFor="dest">Kahan tak</Label>
                         <Input
                             id="dest"
                             value={form.data.destination}
                             onChange={(e) =>
                                 form.setData('destination', e.target.value)
                             }
-                            placeholder="e.g. Karachi"
+                            placeholder="jaise Karachi"
                         />
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="qty">
-                            Quantity (in item unit, e.g. KG)
+                            Tadaad (unit mein, jaise KG)
                         </Label>
                         <Input
                             id="qty"
@@ -416,7 +416,7 @@ export default function CreateTrip({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="pkg">Packages (bags)</Label>
+                        <Label htmlFor="pkg">Packages (boriyan)</Label>
                         <Input
                             id="pkg"
                             inputMode="numeric"
@@ -434,15 +434,15 @@ export default function CreateTrip({
                 <div className="bg-muted/20 rounded-xl border p-4">
                     <h2 className="text-muted-foreground mb-3 text-sm font-semibold tracking-wide uppercase">
                         {form.data.source === 'purchase'
-                            ? 'Step 1 — Purchase the goods'
-                            : 'Step 1 — Manufactured goods (already in stock)'}
+                            ? 'Step 1 — Maal khareedein'
+                            : 'Step 1 — Banaya hua maal (pehle se stock mein)'}
                     </h2>
                     <div className="grid gap-4 sm:grid-cols-3">
                         <div className="grid gap-1.5">
                             <Label htmlFor="rate">
                                 {form.data.source === 'purchase'
-                                    ? 'Purchase rate / unit'
-                                    : 'Production cost / unit'}
+                                    ? 'Kharidari rate / unit'
+                                    : 'Banane ki lagat / unit'}
                             </Label>
                             <Input
                                 id="rate"
@@ -463,7 +463,7 @@ export default function CreateTrip({
                         {form.data.source === 'purchase' && (
                             <>
                                 <div className="grid gap-1.5">
-                                    <Label>Supplier</Label>
+                                    <Label>Supplier (Maal wala)</Label>
                                     <Select
                                         value={form.data.supplier_id}
                                         onValueChange={(v) =>
@@ -471,7 +471,7 @@ export default function CreateTrip({
                                         }
                                     >
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Optional" />
+                                            <SelectValue placeholder="Marzi se" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {suppliers.map((s) => (
@@ -486,7 +486,7 @@ export default function CreateTrip({
                                     </Select>
                                 </div>
                                 <div className="grid gap-1.5">
-                                    <Label>Pay from / credit</Label>
+                                    <Label>Kahan se denge / credit</Label>
                                     <Select
                                         value={
                                             form.data.goods_credit_account_id
@@ -499,7 +499,7 @@ export default function CreateTrip({
                                         }
                                     >
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Defaults to Accounts Payable" />
+                                            <SelectValue placeholder="Default: Accounts Payable" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {accounts.map((a) => (
@@ -521,28 +521,28 @@ export default function CreateTrip({
                     </div>
                     <p className="text-muted-foreground mt-3 text-xs">
                         {form.data.source === 'purchase'
-                            ? 'Posting books Dr Inventory / Cr Payable (or the account you pick) and receives the goods into stock.'
-                            : 'Manufactured goods are already in stock from their work order, so nothing is received here — the rate is used only to show the batch cost base. The journey steps below are identical to a purchased batch.'}
+                            ? 'Pakka karne par Dr Inventory / Cr Payable (ya jo account aap chunein) lagta hai, aur maal stock mein aa jaata hai.'
+                            : 'Banaya hua maal apne work order se pehle hi stock mein hota hai, is liye yahan kuch receive nahi hota — rate sirf batch ki lagat dikhane ke liye hai. Neeche ke safar ke steps kharide gaye batch jaise hi hain.'}
                     </p>
                 </div>
 
                 {/* Journey steps */}
                 <div>
                     <h2 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">
-                        Journey — each leg's cost is added onto the goods
+                        Safar — har leg ka kharcha maal par jama hota hai
                     </h2>
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full min-w-[920px] text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-2.5 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                    <th className="w-32">Type</th>
-                                    <th>Description</th>
-                                    <th className="w-28">Location</th>
+                                    <th className="w-32">Qism</th>
+                                    <th>Tafseel</th>
+                                    <th className="w-28">Jagah</th>
                                     <th className="w-28">Truck</th>
                                     <th className="w-28">Basis</th>
                                     <th className="w-24 text-right">Rate</th>
-                                    <th className="w-44">Pay from / credit</th>
-                                    <th className="w-28 text-right">Amount</th>
+                                    <th className="w-44">Kahan se / credit</th>
+                                    <th className="w-28 text-right">Raqam</th>
                                     <th className="w-8"></th>
                                 </tr>
                             </thead>
@@ -585,7 +585,7 @@ export default function CreateTrip({
                                                         e.target.value,
                                                     )
                                                 }
-                                                placeholder="e.g. Turbat → Gwadar freight"
+                                                placeholder="jaise Turbat → Gwadar bhaara"
                                             />
                                         </td>
                                         <td>
@@ -627,7 +627,7 @@ export default function CreateTrip({
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="per_bag">
-                                                        Per bag
+                                                        Per bori
                                                     </SelectItem>
                                                     <SelectItem value="per_kg">
                                                         Per kg/unit
@@ -728,7 +728,8 @@ export default function CreateTrip({
                                                 ])
                                             }
                                         >
-                                            <Plus className="size-4" /> Add leg
+                                            <Plus className="size-4" /> Leg
+                                            barhayein
                                         </Button>
                                     </td>
                                 </tr>
@@ -741,7 +742,7 @@ export default function CreateTrip({
                 <div className="grid gap-3 sm:grid-cols-4">
                     <div className="rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Goods cost
+                            Maal ki lagat
                         </div>
                         <div className="mt-1 font-mono text-lg tabular-nums">
                             {money(goodsCost)}
@@ -749,7 +750,7 @@ export default function CreateTrip({
                     </div>
                     <div className="rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Logistics (all legs)
+                            Logistics (saare legs)
                         </div>
                         <div className="mt-1 font-mono text-lg tabular-nums">
                             {money(logistics)}
@@ -757,7 +758,7 @@ export default function CreateTrip({
                     </div>
                     <div className="bg-muted/30 rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Total landed cost
+                            Kul landed cost
                         </div>
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
                             {money(total)}
@@ -773,9 +774,9 @@ export default function CreateTrip({
                     </div>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    Create the trip as a draft, then post it to capitalise these
-                    costs onto the goods. Selling (settlement) then shows the
-                    batch profit or loss.
+                    Pehle trip draft banayein, phir pakka karein taake yeh saare
+                    kharche maal ki lagat mein jama ho jayein. Bechne
+                    (settlement) par batch ka nafa ya nuqsaan nazar aata hai.
                 </p>
             </form>
         </>

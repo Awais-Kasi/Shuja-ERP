@@ -38,17 +38,17 @@ export default function CreateWorkOrder({
 
     return (
         <>
-            <Head title="New Work Order" />
+            <Head title="Naya Work Order (Banane ka Order)" />
             <form
                 onSubmit={submit}
                 className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        New Work Order
+                        Naya Work Order (Banane ka Order)
                     </h1>
                     <Button type="submit" disabled={form.processing}>
-                        Create work order
+                        Work Order Banayein
                     </Button>
                 </div>
                 <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
@@ -59,7 +59,7 @@ export default function CreateWorkOrder({
                             onValueChange={(v) => form.setData('bom_id', v)}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select BOM" />
+                                <SelectValue placeholder="BOM chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {boms.map((b) => (
@@ -76,7 +76,7 @@ export default function CreateWorkOrder({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="q">Quantity to produce</Label>
+                        <Label htmlFor="q">Banane ki Tadaad</Label>
                         <Input
                             id="q"
                             inputMode="decimal"
@@ -93,7 +93,7 @@ export default function CreateWorkOrder({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Issue materials from</Label>
+                        <Label>Maal Is Godown Se Nikaalein</Label>
                         <Select
                             value={form.data.source_warehouse_id}
                             onValueChange={(v) =>
@@ -101,7 +101,7 @@ export default function CreateWorkOrder({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Source warehouse" />
+                                <SelectValue placeholder="Maal Wala Godown" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -118,7 +118,7 @@ export default function CreateWorkOrder({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Receive finished goods into</Label>
+                        <Label>Tayyar Maal Is Godown Mein Rakhein</Label>
                         <Select
                             value={form.data.target_warehouse_id}
                             onValueChange={(v) =>
@@ -126,7 +126,7 @@ export default function CreateWorkOrder({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Target warehouse" />
+                                <SelectValue placeholder="Tayyar Maal ka Godown" />
                             </SelectTrigger>
                             <SelectContent>
                                 {warehouses.map((w) => (
@@ -143,7 +143,7 @@ export default function CreateWorkOrder({
                         )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="d">Order date</Label>
+                        <Label htmlFor="d">Order ki Tareekh</Label>
                         <Input
                             id="d"
                             type="date"
@@ -154,21 +154,21 @@ export default function CreateWorkOrder({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="memo">Memo</Label>
+                        <Label htmlFor="memo">Tafseel</Label>
                         <Input
                             id="memo"
                             value={form.data.memo}
                             onChange={(e) =>
                                 form.setData('memo', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Marzi se"
                         />
                     </div>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                    The BOM's components are scaled to the quantity you produce.
-                    Issue materials and complete production from the work order
-                    page.
+                    BOM ka maal aap ki banane wali Tadaad ke hisaab se khud barh
+                    ya ghat jaata hai. Maal istemaal karein aur production work
+                    order page se mukammal karein.
                 </p>
             </form>
         </>

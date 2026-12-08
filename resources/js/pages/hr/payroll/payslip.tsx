@@ -110,14 +110,14 @@ export default function PayslipDocument({
                     href={`/hr/payroll/${run.id}`}
                     className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
                 >
-                    <ArrowLeft className="size-4" /> Back to run
+                    <ArrowLeft className="size-4" /> Tankhwa par wapas
                 </Link>
                 <button
                     onClick={() => window.print()}
                     className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
                     style={gradient('#4f46e5', '#7c3aed')}
                 >
-                    <Printer className="size-4" /> Print / Save PDF
+                    <Printer className="size-4" /> Print / PDF
                 </button>
             </div>
 
@@ -147,7 +147,7 @@ export default function PayslipDocument({
                     </div>
                     <div className="text-right">
                         <div className="text-lg font-bold tracking-widest text-indigo-700 uppercase">
-                            Payslip
+                            Payslip · Tankhwa Parchi
                         </div>
                         <div className="mt-1 text-sm text-slate-600">
                             {run.period}

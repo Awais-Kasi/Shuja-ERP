@@ -107,7 +107,7 @@ export default function BudgetingShow({
 
     const tiles = [
         {
-            label: 'Income YTD',
+            label: 'Aamdani (Ab Tak)',
             actual: incActual,
             budget: incBudget,
             from: '#10b981',
@@ -115,7 +115,7 @@ export default function BudgetingShow({
             good: incActual >= incBudget,
         },
         {
-            label: 'Expenses YTD',
+            label: 'Kharch (Ab Tak)',
             actual: expActual,
             budget: expBudget,
             from: '#f43f5e',
@@ -123,7 +123,7 @@ export default function BudgetingShow({
             good: expActual <= expBudget,
         },
         {
-            label: 'Net Result YTD',
+            label: 'Saaf Nateeja (Ab Tak)',
             actual: netActual,
             budget: netBudget,
             from: '#6366f1',
@@ -143,7 +143,7 @@ export default function BudgetingShow({
                         className="mb-3 -ml-2"
                         onClick={() => router.visit('/budgeting/budgets')}
                     >
-                        <ArrowLeft className="size-4" /> All budgets
+                        <ArrowLeft className="size-4" /> Saare Budget
                     </Button>
                     <div
                         className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -159,13 +159,13 @@ export default function BudgetingShow({
                                     {budget.name}
                                 </h1>
                                 <p className="mt-1 text-sm text-fuchsia-50/80">
-                                    Actuals through {variance.as_of}
+                                    Asal hisaab {variance.as_of} tak
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
                                 <div className="flex items-center gap-2 rounded-lg bg-white/15 px-3 py-1.5">
                                     <span className="text-xs text-fuchsia-50">
-                                        As of month
+                                        Kis mahine tak
                                     </span>
                                     <select
                                         value={month}
@@ -191,8 +191,8 @@ export default function BudgetingShow({
                                     >
                                         <DialogTrigger asChild>
                                             <Button className="bg-white text-fuchsia-700 hover:bg-white/90">
-                                                <Plus className="size-4" />{' '}
-                                                Budget line
+                                                <Plus className="size-4" /> Nayi
+                                                Madd
                                             </Button>
                                         </DialogTrigger>
                                         <LineDialog
@@ -235,13 +235,13 @@ export default function BudgetingShow({
                 </div>
 
                 <VarianceTable
-                    title="Income"
+                    title="Aamdani"
                     rows={income}
                     editable={editable}
                     onRemove={removeLine}
                 />
                 <VarianceTable
-                    title="Expenses"
+                    title="Kharch"
                     rows={expense}
                     editable={editable}
                     onRemove={removeLine}
@@ -276,12 +276,12 @@ function VarianceTable({
                 <table className="w-full min-w-[820px] text-sm">
                     <thead className="bg-muted/50 text-muted-foreground">
                         <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                            <th className="text-left">Account</th>
+                            <th className="text-left">Khaata</th>
                             <th className="text-left">Cost center</th>
-                            <th className="text-right">Annual budget</th>
-                            <th className="text-right">Budget YTD</th>
-                            <th className="text-right">Actual YTD</th>
-                            <th className="text-right">Variance</th>
+                            <th className="text-right">Salana Budget</th>
+                            <th className="text-right">Budget (Ab Tak)</th>
+                            <th className="text-right">Asal (Ab Tak)</th>
+                            <th className="text-right">Farq</th>
                             <th className="text-right">%</th>
                             {editable && <th className="w-10"></th>}
                         </tr>
@@ -293,7 +293,7 @@ function VarianceTable({
                                     colSpan={editable ? 8 : 7}
                                     className="text-muted-foreground px-4 py-8 text-center"
                                 >
-                                    No {title.toLowerCase()} lines.
+                                    Abhi koi {title.toLowerCase()} ki madd nahi.
                                 </td>
                             </tr>
                         )}
@@ -343,7 +343,7 @@ function VarianceTable({
                     {rows.length > 0 && (
                         <tfoot className="border-t-2">
                             <tr className="font-semibold [&>td]:px-4 [&>td]:py-2.5">
-                                <td colSpan={2}>Total</td>
+                                <td colSpan={2}>Kul</td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(tAnnual)}
                                 </td>
@@ -354,7 +354,7 @@ function VarianceTable({
                                     {money(tActual)}
                                 </td>
                                 <td
-                                    className={`text-right font-mono tabular-nums ${(title === 'Income' ? tVar >= 0 : tVar <= 0) ? 'text-emerald-600' : 'text-rose-600'}`}
+                                    className={`text-right font-mono tabular-nums ${(title === 'Aamdani' ? tVar >= 0 : tVar <= 0) ? 'text-emerald-600' : 'text-rose-600'}`}
                                 >
                                     {money(tVar)}
                                 </td>
@@ -407,11 +407,11 @@ function LineDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Set budget line</DialogTitle>
+                <DialogTitle>Khaate ka Budget Tay Karein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-1.5">
-                    <Label>Type</Label>
+                    <Label>Qism</Label>
                     <Select
                         value={type}
                         onValueChange={(v) => {
@@ -423,19 +423,19 @@ function LineDialog({
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="expense">Expense</SelectItem>
-                            <SelectItem value="income">Income</SelectItem>
+                            <SelectItem value="expense">Kharch</SelectItem>
+                            <SelectItem value="income">Aamdani</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Account</Label>
+                    <Label>Khaata</Label>
                     <Select
                         value={form.data.account_id}
                         onValueChange={(v) => form.setData('account_id', v)}
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Select account" />
+                            <SelectValue placeholder="Khaata chunein" />
                         </SelectTrigger>
                         <SelectContent>
                             {options.map((a) => (
@@ -448,13 +448,13 @@ function LineDialog({
                     {err('account_id')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Cost center (optional)</Label>
+                    <Label>Cost center (marzi se)</Label>
                     <Select
                         value={form.data.cost_center_id}
                         onValueChange={(v) => form.setData('cost_center_id', v)}
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="All cost centers" />
+                            <SelectValue placeholder="Saare cost center" />
                         </SelectTrigger>
                         <SelectContent>
                             {costCenters.map((c) => (
@@ -466,7 +466,7 @@ function LineDialog({
                     </Select>
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Annual budget amount</Label>
+                    <Label>Salana Budget ki Raqam</Label>
                     <Input
                         inputMode="decimal"
                         value={form.data.annual_amount}
@@ -480,7 +480,7 @@ function LineDialog({
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Save line
+                        Madd Save Karein
                     </Button>
                 </DialogFooter>
             </form>

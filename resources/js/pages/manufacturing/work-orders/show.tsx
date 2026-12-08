@@ -64,6 +64,13 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
         completed: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
     };
 
+    const statusLabel: Record<string, string> = {
+        draft: 'Draft',
+        in_progress: 'Chal raha',
+        completed: 'Mukammal',
+        cancelled: 'Cancel',
+    };
+
     return (
         <>
             <Head title={`WO ${order.number ?? ''}`} />
@@ -82,7 +89,8 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                                     variant="secondary"
                                     className={`capitalize ${statusColor[order.status] ?? ''}`}
                                 >
-                                    {order.status.replace('_', ' ')}
+                                    {statusLabel[order.status] ??
+                                        order.status.replace('_', ' ')}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
@@ -94,8 +102,8 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                         <div className="flex gap-2">
                             {order.status === 'draft' && (
                                 <Button onClick={issue}>
-                                    <PackageMinus className="size-4" /> Issue
-                                    materials
+                                    <PackageMinus className="size-4" /> Maal
+                                    Istemaal Karein
                                 </Button>
                             )}
                             {order.status === 'in_progress' && (
@@ -106,24 +114,24 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                                     <DialogTrigger asChild>
                                         <Button>
                                             <CheckCircle2 className="size-4" />{' '}
-                                            Complete production
+                                            Production Mukammal Karein
                                         </Button>
                                     </DialogTrigger>
                                     <DialogContent>
                                         <form onSubmit={complete}>
                                             <DialogHeader>
                                                 <DialogTitle>
-                                                    Complete production
+                                                    Production Mukammal Karein
                                                 </DialogTitle>
                                                 <DialogDescription>
-                                                    Add any overhead/labour to
-                                                    apply, then receive the
-                                                    finished goods.
+                                                    Koi overhead/mazdoori lagani
+                                                    ho to yahan likhein, phir
+                                                    Tayyar Maal wasool karein.
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <div className="grid gap-4 py-4">
                                                 <div className="text-muted-foreground flex justify-between text-sm">
-                                                    <span>Material cost</span>
+                                                    <span>Maal ki Cost</span>
                                                     <span className="font-mono tabular-nums">
                                                         {money(
                                                             order.material_cost,
@@ -132,7 +140,7 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                                                 </div>
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="oh">
-                                                        Overhead / labour
+                                                        Overhead / Mazdoori
                                                     </Label>
                                                     <Input
                                                         id="oh"
@@ -151,7 +159,9 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                                                     />
                                                 </div>
                                                 <div className="flex justify-between text-sm font-medium">
-                                                    <span>Produced cost</span>
+                                                    <span>
+                                                        Tayyar Maal ki Cost
+                                                    </span>
                                                     <span className="font-mono tabular-nums">
                                                         {money(
                                                             order.material_cost +
@@ -171,7 +181,7 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                                                         completeForm.processing
                                                     }
                                                 >
-                                                    Receive finished goods
+                                                    Tayyar Maal Wasool Karein
                                                 </Button>
                                             </DialogFooter>
                                         </form>
@@ -189,16 +199,19 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Stat label="Material cost" value={order.material_cost} />
+                    <Stat label="Maal ki Cost" value={order.material_cost} />
                     <Stat label="Overhead" value={order.overhead_cost} />
-                    <Stat label="Produced cost" value={order.produced_cost} />
-                    <Stat label="Unit cost" value={order.unit_cost} />
+                    <Stat
+                        label="Tayyar Maal ki Cost"
+                        value={order.produced_cost}
+                    />
+                    <Stat label="Fi Unit Cost" value={order.unit_cost} />
                 </div>
 
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            From
+                            Se
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {order.source_warehouse}
@@ -206,7 +219,7 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                     </div>
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Into
+                            Mein
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {order.target_warehouse}
@@ -215,14 +228,14 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                     {order.issue_journal_id && (
                         <div>
                             <dt className="text-muted-foreground text-xs uppercase">
-                                Issue journal
+                                Istemaal Voucher
                             </dt>
                             <dd className="mt-0.5 text-sm">
                                 <Link
                                     className="text-primary underline"
                                     href={`/accounting/journals/${order.issue_journal_id}`}
                                 >
-                                    View
+                                    Dekhein
                                 </Link>
                             </dd>
                         </div>
@@ -230,14 +243,14 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                     {order.completion_journal_id && (
                         <div>
                             <dt className="text-muted-foreground text-xs uppercase">
-                                Completion journal
+                                Takmeel Voucher
                             </dt>
                             <dd className="mt-0.5 text-sm">
                                 <Link
                                     className="text-primary underline"
                                     href={`/accounting/journals/${order.completion_journal_id}`}
                                 >
-                                    View
+                                    Dekhein
                                 </Link>
                             </dd>
                         </div>
@@ -248,9 +261,9 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Component</th>
-                                <th className="w-32 text-right">Required</th>
-                                <th className="w-32 text-right">Issued</th>
+                                <th>Maal</th>
+                                <th className="w-32 text-right">Darkaar</th>
+                                <th className="w-32 text-right">Istemaal</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">

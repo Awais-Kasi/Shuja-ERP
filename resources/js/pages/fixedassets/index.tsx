@@ -64,6 +64,12 @@ const statusStyle: Record<string, string> = {
     disposed: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
 };
 
+const statusText: Record<string, string> = {
+    active: 'Chaalu',
+    fully_depreciated: 'Poori ho gayi',
+    disposed: 'Becha gaya',
+};
+
 export default function FixedAssetsIndex({
     assets,
     assetAccounts,
@@ -139,8 +145,8 @@ export default function FixedAssetsIndex({
                                 Fixed Assets
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Capitalise assets, run straight-line
-                                depreciation, and dispose.
+                                Jaidaad darj karein, straight-line depreciation
+                                chalayein, aur dispose karein.
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -160,8 +166,8 @@ export default function FixedAssetsIndex({
                                 <Dialog open={open} onOpenChange={setOpen}>
                                     <DialogTrigger asChild>
                                         <Button className="bg-white text-indigo-700 hover:bg-white/90">
-                                            <Plus className="size-4" /> New
-                                            asset
+                                            <Plus className="size-4" /> Nayi
+                                            Jaidaad
                                         </Button>
                                     </DialogTrigger>
                                     <AssetDialog
@@ -203,12 +209,12 @@ export default function FixedAssetsIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Code</th>
-                                <th className="text-left">Name</th>
-                                <th className="text-left">Category</th>
+                                <th className="text-left">Naam</th>
+                                <th className="text-left">Qism</th>
                                 <th className="text-right">Cost</th>
                                 <th className="text-right">Accum. Dep.</th>
                                 <th className="text-right">Book Value</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -218,7 +224,7 @@ export default function FixedAssetsIndex({
                                         colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No assets yet.
+                                        Abhi koi jaidaad nahi.
                                     </td>
                                 </tr>
                             )}
@@ -247,9 +253,12 @@ export default function FixedAssetsIndex({
                                     <td>
                                         <Badge
                                             variant="secondary"
-                                            className={`capitalize ${statusStyle[a.status] ?? ''}`}
+                                            className={
+                                                statusStyle[a.status] ?? ''
+                                            }
                                         >
-                                            {a.status.replace('_', ' ')}
+                                            {statusText[a.status] ??
+                                                a.status.replace('_', ' ')}
                                         </Badge>
                                     </td>
                                 </tr>
@@ -325,7 +334,7 @@ function AssetDialog({
                 onValueChange={(v) => form.setData(key, v)}
             >
                 <SelectTrigger>
-                    <SelectValue placeholder="Select" />
+                    <SelectValue placeholder="Chunein" />
                 </SelectTrigger>
                 <SelectContent>
                     {opts.map((a) => (
@@ -342,7 +351,7 @@ function AssetDialog({
     return (
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
-                <DialogTitle>New fixed asset</DialogTitle>
+                <DialogTitle>Nayi Jaidaad</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -358,7 +367,7 @@ function AssetDialog({
                         {err('code')}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Name</Label>
+                        <Label>Naam</Label>
                         <Input
                             value={form.data.name}
                             onChange={(e) =>
@@ -369,7 +378,7 @@ function AssetDialog({
                         {err('name')}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Category</Label>
+                        <Label>Qism</Label>
                         <Input
                             value={form.data.category}
                             onChange={(e) =>
@@ -387,7 +396,7 @@ function AssetDialog({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Optional" />
+                                <SelectValue placeholder="Marzi se" />
                             </SelectTrigger>
                             <SelectContent>
                                 {costCenters.map((c) => (
@@ -413,7 +422,7 @@ function AssetDialog({
                         {err('cost')}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Salvage value</Label>
+                        <Label>Salvage value (bachi qeemat)</Label>
                         <Input
                             inputMode="decimal"
                             value={form.data.salvage_value}
@@ -426,7 +435,7 @@ function AssetDialog({
                         {err('salvage_value')}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Useful life (months)</Label>
+                        <Label>Useful life (mahine)</Label>
                         <Input
                             inputMode="numeric"
                             value={form.data.useful_life_months}
@@ -441,7 +450,7 @@ function AssetDialog({
                         {err('useful_life_months')}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Acquisition date</Label>
+                        <Label>Khareedne ki tareekh</Label>
                         <Input
                             type="date"
                             value={form.data.acquisition_date}
@@ -476,7 +485,7 @@ function AssetDialog({
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Capitalise asset
+                        Jaidaad Darj Karein
                     </Button>
                 </DialogFooter>
             </form>

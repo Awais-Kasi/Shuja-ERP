@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Row = {
     id: number;
@@ -20,15 +21,15 @@ export default function SettlementsIndex({
 }) {
     return (
         <>
-            <Head title="Consignment Settlements" />
+            <Head title="Consignment Settlements (Hisaab-kitaab)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        Consignment Settlements
+                        Consignment Settlements (Hisaab-kitaab)
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        {settlements.total} settlements · create one from a
-                        dispatch
+                        {settlements.total} settlements · dispatch se naya
+                        banayein
                     </p>
                 </div>
                 <div className="overflow-x-auto rounded-xl border">
@@ -36,11 +37,11 @@ export default function SettlementsIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-28">Date</th>
+                                <th className="w-28">Tareekh</th>
                                 <th className="w-32">Dispatch</th>
                                 <th>Agent</th>
-                                <th className="w-36 text-right">Total</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-36 text-right">Kul</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -50,7 +51,7 @@ export default function SettlementsIndex({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No settlements yet.
+                                        Abhi koi settlement nahi.
                                     </td>
                                 </tr>
                             )}
@@ -80,11 +81,8 @@ export default function SettlementsIndex({
                                         {money(s.total)}
                                     </td>
                                     <td className="px-4 py-2.5">
-                                        <Badge
-                                            variant="secondary"
-                                            className="capitalize"
-                                        >
-                                            {s.status}
+                                        <Badge variant="secondary">
+                                            {statusLabel(s.status)}
                                         </Badge>
                                     </td>
                                 </tr>

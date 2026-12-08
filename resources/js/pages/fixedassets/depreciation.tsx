@@ -57,7 +57,7 @@ export default function Depreciation({
                     href="/assets"
                     className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
                 >
-                    <ArrowLeft className="size-4" /> Fixed assets
+                    <ArrowLeft className="size-4" /> Fixed Assets
                 </Link>
 
                 <div
@@ -73,9 +73,10 @@ export default function Depreciation({
                             Depreciation
                         </h1>
                         <p className="mt-1 text-sm text-indigo-100/80">
-                            Post one month's straight-line depreciation across{' '}
-                            {activeAssets} active{' '}
-                            {activeAssets === 1 ? 'asset' : 'assets'}.
+                            Ek mahine ki straight-line depreciation{' '}
+                            {activeAssets} chaalu{' '}
+                            {activeAssets === 1 ? 'jaidaad' : 'jaidaad'} par
+                            lagayein.
                         </p>
                     </div>
                 </div>
@@ -91,7 +92,7 @@ export default function Depreciation({
                     className="bg-card flex flex-wrap items-end gap-4 rounded-2xl border p-5 shadow-sm"
                 >
                     <div className="grid gap-1.5">
-                        <Label>Month</Label>
+                        <Label>Mahina</Label>
                         <Select
                             value={form.data.period_month}
                             onValueChange={(v) =>
@@ -114,7 +115,7 @@ export default function Depreciation({
                         </Select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="year">Year</Label>
+                        <Label htmlFor="year">Saal</Label>
                         <Input
                             id="year"
                             inputMode="numeric"
@@ -126,7 +127,7 @@ export default function Depreciation({
                         />
                     </div>
                     <Button type="submit" disabled={form.processing}>
-                        <Play className="size-4" /> Run depreciation
+                        <Play className="size-4" /> Depreciation chalayein
                     </Button>
                 </form>
 
@@ -134,11 +135,13 @@ export default function Depreciation({
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Period</th>
-                                <th className="text-left">Run date</th>
-                                <th className="text-right">Assets</th>
-                                <th className="text-right">Total charge</th>
-                                <th className="text-left">Journal</th>
+                                <th className="text-left">Muddat</th>
+                                <th className="text-left">
+                                    Chalaane ki tareekh
+                                </th>
+                                <th className="text-right">Jaidaad</th>
+                                <th className="text-right">Kul charge</th>
+                                <th className="text-left">Voucher</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -148,7 +151,7 @@ export default function Depreciation({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No depreciation runs yet.
+                                        Abhi koi depreciation nahi chali.
                                     </td>
                                 </tr>
                             )}
@@ -178,7 +181,7 @@ export default function Depreciation({
                                                 }
                                                 className="text-indigo-600 hover:underline dark:text-indigo-400"
                                             >
-                                                view
+                                                dekhein
                                             </button>
                                         )}
                                     </td>

@@ -23,6 +23,13 @@ const statusStyle: Record<string, string> = {
     cancelled: 'bg-muted text-muted-foreground',
 };
 
+const statusLabel: Record<string, string> = {
+    draft: 'Draft',
+    in_progress: 'Chal raha',
+    completed: 'Mukammal',
+    cancelled: 'Cancel',
+};
+
 export default function WorkOrdersIndex({
     orders,
 }: {
@@ -31,21 +38,21 @@ export default function WorkOrdersIndex({
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Work Orders" />
+            <Head title="Work Orders (Banane ke Order)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Work Orders
+                            Work Orders (Banane ke Order)
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {orders.total} work orders
+                            Kul {orders.total} Work Order
                         </p>
                     </div>
                     {can('manufacturing.workorder.manage') && (
                         <Button asChild>
                             <Link href="/manufacturing/work-orders/create">
-                                <Plus className="size-4" /> New work order
+                                <Plus className="size-4" /> Naya Work Order
                             </Link>
                         </Button>
                     )}
@@ -55,11 +62,11 @@ export default function WorkOrdersIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-28">Date</th>
-                                <th>Produces</th>
-                                <th className="w-24 text-right">Qty</th>
+                                <th className="w-28">Tareekh</th>
+                                <th>Tayyar Maal</th>
+                                <th className="w-24 text-right">Tadaad</th>
                                 <th className="w-36 text-right">Cost</th>
-                                <th className="w-28">Status</th>
+                                <th className="w-28">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -69,7 +76,7 @@ export default function WorkOrdersIndex({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No work orders yet.
+                                        Abhi koi Work Order nahi.
                                     </td>
                                 </tr>
                             )}
@@ -103,7 +110,8 @@ export default function WorkOrdersIndex({
                                             variant="secondary"
                                             className={`capitalize ${statusStyle[o.status] ?? ''}`}
                                         >
-                                            {o.status.replace('_', ' ')}
+                                            {statusLabel[o.status] ??
+                                                o.status.replace('_', ' ')}
                                         </Badge>
                                     </td>
                                 </tr>

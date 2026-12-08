@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
+import { statusLabel } from '@/lib/labels';
 
 type Row = {
     id: number;
@@ -30,21 +31,21 @@ export default function DispatchesIndex({
     const { can } = usePermissions();
     return (
         <>
-            <Head title="Consignment Dispatches" />
+            <Head title="Dispatch (Maal Rawangi)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Consignment Dispatches
+                            Dispatch (Maal Rawangi)
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {dispatches.total} dispatches
+                            {dispatches.total} dispatch
                         </p>
                     </div>
                     {can('consignment.manage') && (
                         <Button asChild>
                             <Link href="/consignment/dispatches/create">
-                                <Plus className="size-4" /> New dispatch
+                                <Plus className="size-4" /> Naya Dispatch
                             </Link>
                         </Button>
                     )}
@@ -54,10 +55,10 @@ export default function DispatchesIndex({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
-                                <th className="w-28">Date</th>
-                                <th className="w-24">To</th>
+                                <th className="w-28">Tareekh</th>
+                                <th className="w-24">Kahan</th>
                                 <th>Agent</th>
-                                <th className="w-24">Status</th>
+                                <th className="w-24">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -67,7 +68,7 @@ export default function DispatchesIndex({
                                         colSpan={5}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No dispatches yet.
+                                        Abhi koi dispatch nahi.
                                     </td>
                                 </tr>
                             )}
@@ -98,7 +99,7 @@ export default function DispatchesIndex({
                                             variant="secondary"
                                             className={`capitalize ${statusStyle[d.status] ?? ''}`}
                                         >
-                                            {d.status.replace('_', ' ')}
+                                            {statusLabel(d.status)}
                                         </Badge>
                                     </td>
                                 </tr>

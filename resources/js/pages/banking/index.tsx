@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Landmark, Plus, Scale } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { statusLabel } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -53,7 +54,7 @@ export default function BankingIndex({
 
     return (
         <>
-            <Head title="Bank Reconciliation" />
+            <Head title="Bank Reconciliation (Bank Milaan)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -63,22 +64,23 @@ export default function BankingIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-teal-100 uppercase">
-                                Finance
+                                Maliyat
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Bank Reconciliation
+                                Bank Reconciliation (Bank Milaan)
                             </h1>
                             <p className="mt-1 text-sm text-teal-50/80">
-                                Tie each bank statement to the ledger, clearing
-                                items and posting charges & interest.
+                                Har bank statement ko Khaate se milaayein, items
+                                clear karein aur charges aur interest pakka
+                                karein.
                             </p>
                         </div>
                         {can('banking.reconcile') && accounts.length > 0 && (
                             <Dialog open={open} onOpenChange={setOpen}>
                                 <DialogTrigger asChild>
                                     <Button className="bg-white text-teal-700 hover:bg-white/90">
-                                        <Plus className="size-4" /> New
-                                        reconciliation
+                                        <Plus className="size-4" /> Nayi
+                                        Reconciliation
                                     </Button>
                                 </DialogTrigger>
                                 <StartDialog
@@ -118,15 +120,15 @@ export default function BankingIndex({
                     <table className="w-full min-w-[760px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="text-left">Account</th>
-                                <th className="text-left">Statement date</th>
+                                <th className="text-left">Khaata</th>
+                                <th className="text-left">Statement Tareekh</th>
                                 <th className="text-right">
                                     Statement balance
                                 </th>
                                 <th className="text-right">Reconciled</th>
-                                <th className="text-right">Difference</th>
-                                <th className="text-center">Items</th>
-                                <th className="text-left">Status</th>
+                                <th className="text-right">Farq</th>
+                                <th className="text-center">Ginti</th>
+                                <th className="text-left">Halat</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -136,7 +138,7 @@ export default function BankingIndex({
                                         colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No reconciliations yet.
+                                        Abhi koi reconciliation nahi.
                                     </td>
                                 </tr>
                             )}
@@ -182,9 +184,7 @@ export default function BankingIndex({
                                             ) : (
                                                 <Scale className="mr-1 size-3" />
                                             )}
-                                            <span className="capitalize">
-                                                {r.status}
-                                            </span>
+                                            <span>{statusLabel(r.status)}</span>
                                         </Badge>
                                     </td>
                                 </tr>
@@ -230,11 +230,11 @@ function StartDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Start a reconciliation</DialogTitle>
+                <DialogTitle>Reconciliation shuru karein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="grid gap-1.5">
-                    <Label>Bank / cash account</Label>
+                    <Label>Bank / Cash Khaata</Label>
                     <Select
                         value={form.data.bank_account_id}
                         onValueChange={(v) =>
@@ -242,7 +242,7 @@ function StartDialog({
                         }
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Select account" />
+                            <SelectValue placeholder="Khaata chunein" />
                         </SelectTrigger>
                         <SelectContent>
                             {accounts.map((a) => (
@@ -255,7 +255,7 @@ function StartDialog({
                     {err('bank_account_id')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Statement date</Label>
+                    <Label>Statement ki Tareekh</Label>
                     <Input
                         type="date"
                         value={form.data.statement_date}
@@ -266,7 +266,7 @@ function StartDialog({
                     {err('statement_date')}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Statement ending balance</Label>
+                    <Label>Statement ka Aakhri Balance</Label>
                     <Input
                         inputMode="decimal"
                         value={form.data.statement_balance}
@@ -280,7 +280,7 @@ function StartDialog({
                 </div>
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
-                        Start
+                        Shuru Karein
                     </Button>
                 </DialogFooter>
             </form>

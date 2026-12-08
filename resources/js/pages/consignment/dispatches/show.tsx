@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Line = {
     item: string;
@@ -116,7 +117,7 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                     variant="secondary"
                                     className="capitalize"
                                 >
-                                    {dispatch.status.replace('_', ' ')}
+                                    {statusLabel(dispatch.status)}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
@@ -131,7 +132,7 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                 <Link
                                     href={`/accounting/journals/${dispatch.journal_id}`}
                                 >
-                                    View journal
+                                    Voucher Dekhein
                                 </Link>
                             </Button>
                         )}
@@ -147,8 +148,8 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                         )}
                         {dispatch.can_receive && can('consignment.manage') && (
                             <Button onClick={receive}>
-                                <PackageCheck className="size-4" /> Receive on
-                                consignment
+                                <PackageCheck className="size-4" /> Consignment
+                                par receive karein
                             </Button>
                         )}
                         {readyToSettle && can('consignment.expense.manage') && (
@@ -156,8 +157,8 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                 <Link
                                     href={`/consignment/expenses/create?dispatch_id=${dispatch.id}`}
                                 >
-                                    <PlusCircle className="size-4" /> Add
-                                    expense
+                                    <PlusCircle className="size-4" /> Nai
+                                    Kharcha
                                 </Link>
                             </Button>
                         )}
@@ -166,7 +167,8 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                 <Link
                                     href={`/consignment/settlements/create?dispatch_id=${dispatch.id}`}
                                 >
-                                    <HandCoins className="size-4" /> Settle
+                                    <HandCoins className="size-4" /> Hisaab
+                                    Karein
                                 </Link>
                             </Button>
                         )}
@@ -176,7 +178,7 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                 variant="outline"
                                 className="text-rose-600 hover:text-rose-700"
                             >
-                                <Undo2 className="size-4" /> Reverse
+                                <Undo2 className="size-4" /> Wapas karein
                             </Button>
                         )}
                     </div>
@@ -193,21 +195,21 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                 )}
                 {dispatch.status === 'in_transit' && (
                     <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
-                        <PackageCheck className="size-4" /> These goods are in
-                        transit (Dr Goods in Transit). Receive them onto the
-                        consignment warehouse before settling.
+                        <PackageCheck className="size-4" /> Yeh maal raaste mein
+                        hai (Dr Goods in Transit). Hisaab karne se pehle inhe
+                        consignment godown par receive karein.
                     </div>
                 )}
                 <div className="overflow-x-auto rounded-xl border">
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Item</th>
-                                <th className="w-24 text-right">Qty</th>
-                                <th className="w-28 text-right">Unit cost</th>
-                                <th className="w-24 text-right">Sold</th>
-                                <th className="w-24 text-right">Returned</th>
-                                <th className="w-24 text-right">Remaining</th>
+                                <th>Maal</th>
+                                <th className="w-24 text-right">Tadaad</th>
+                                <th className="w-28 text-right">Unit Lagat</th>
+                                <th className="w-24 text-right">Bika</th>
+                                <th className="w-24 text-right">Wapsi</th>
+                                <th className="w-24 text-right">Baqi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -240,17 +242,17 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                 {dispatch.expenses.length > 0 && (
                     <div>
                         <h2 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">
-                            Capitalised Expenses
+                            Maal par chaRhe Kharchay
                         </h2>
                         <div className="overflow-x-auto rounded-xl border">
                             <table className="w-full text-sm">
                                 <thead className="bg-muted/50 text-muted-foreground">
                                     <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                         <th>Number</th>
-                                        <th>Date</th>
-                                        <th className="text-right">Amount</th>
-                                        <th>Status</th>
-                                        <th>Journal</th>
+                                        <th>Tareekh</th>
+                                        <th className="text-right">Raqam</th>
+                                        <th>Halat</th>
+                                        <th>Voucher</th>
                                         <th className="w-24"></th>
                                     </tr>
                                 </thead>
@@ -274,7 +276,7 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                                     variant="secondary"
                                                     className={`capitalize ${e.status === 'reversed' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'}`}
                                                 >
-                                                    {e.status}
+                                                    {statusLabel(e.status)}
                                                 </Badge>
                                             </td>
                                             <td className="text-xs">
@@ -283,7 +285,7 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                                         href={`/accounting/journals/${e.journal_id}`}
                                                         className="text-indigo-600 hover:underline dark:text-indigo-400"
                                                     >
-                                                        view
+                                                        dekhein
                                                     </Link>
                                                 )}
                                                 {e.reversal_journal_id && (
@@ -315,7 +317,7 @@ export default function ShowDispatch({ dispatch }: { dispatch: Dispatch }) {
                                                             className="text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
                                                         >
                                                             <Undo2 className="size-4" />{' '}
-                                                            Reverse
+                                                            Wapas karein
                                                         </Button>
                                                     )}
                                             </td>

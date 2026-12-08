@@ -55,6 +55,12 @@ const statusStyle: Record<string, string> = {
     disposed: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
 };
 
+const statusText: Record<string, string> = {
+    active: 'Chaalu',
+    fully_depreciated: 'Poori ho gayi',
+    disposed: 'Becha gaya',
+};
+
 export default function ShowAsset({
     asset,
     history,
@@ -88,7 +94,7 @@ export default function ShowAsset({
                     href="/assets"
                     className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
                 >
-                    <ArrowLeft className="size-4" /> All assets
+                    <ArrowLeft className="size-4" /> Sari Jaidaad
                 </Link>
 
                 <div
@@ -101,16 +107,17 @@ export default function ShowAsset({
                                 <span className="font-mono">{asset.code}</span>
                                 <Badge
                                     variant="secondary"
-                                    className={`capitalize ${statusStyle[asset.status] ?? ''}`}
+                                    className={statusStyle[asset.status] ?? ''}
                                 >
-                                    {asset.status.replace('_', ' ')}
+                                    {statusText[asset.status] ??
+                                        asset.status.replace('_', ' ')}
                                 </Badge>
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
                                 {asset.name}
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                {asset.category ?? 'Uncategorised'} · acquired{' '}
+                                {asset.category ?? 'Be-qism'} · khareedi{' '}
                                 {asset.acquisition_date}
                                 {asset.cost_center
                                     ? ` · ${asset.cost_center}`
@@ -141,7 +148,7 @@ export default function ShowAsset({
                                         <DialogTrigger asChild>
                                             <Button className="bg-rose-600 text-white hover:bg-rose-700">
                                                 <PackageX className="size-4" />{' '}
-                                                Dispose
+                                                Dispose karein
                                             </Button>
                                         </DialogTrigger>
                                         <DisposeDialog
@@ -183,12 +190,12 @@ export default function ShowAsset({
                 <div className="bg-card rounded-2xl border p-5 shadow-sm">
                     <div className="mb-2 flex items-center justify-between text-sm">
                         <span className="font-semibold">
-                            Depreciation progress
+                            Depreciation kitni hui
                         </span>
                         <span className="text-muted-foreground">
                             {progress.toFixed(1)}% · salvage{' '}
                             {money(asset.salvage_value)} · life{' '}
-                            {asset.useful_life_months} mo
+                            {asset.useful_life_months} mahine
                         </span>
                     </div>
                     <div className="bg-muted h-2.5 overflow-hidden rounded-full">
@@ -204,15 +211,15 @@ export default function ShowAsset({
 
                 <div>
                     <h2 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">
-                        Depreciation History
+                        Depreciation ka Record
                     </h2>
                     <div className="overflow-x-auto rounded-xl border">
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                    <th className="text-left">Period</th>
+                                    <th className="text-left">Muddat</th>
                                     <th className="text-right">Charge</th>
-                                    <th className="text-left">Journal</th>
+                                    <th className="text-left">Voucher</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -222,7 +229,7 @@ export default function ShowAsset({
                                             colSpan={3}
                                             className="text-muted-foreground px-4 py-6 text-center"
                                         >
-                                            No depreciation posted yet.
+                                            Abhi koi depreciation nahi lagi.
                                         </td>
                                     </tr>
                                 )}
@@ -241,7 +248,7 @@ export default function ShowAsset({
                                                     href={`/accounting/journals/${h.journal_id}`}
                                                     className="text-indigo-600 hover:underline dark:text-indigo-400"
                                                 >
-                                                    view
+                                                    dekhein
                                                 </Link>
                                             )}
                                         </td>
@@ -307,7 +314,7 @@ function DisposeDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Dispose asset</DialogTitle>
+                <DialogTitle>Jaidaad Dispose Karein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
@@ -319,7 +326,7 @@ function DisposeDialog({
                     </span>
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Proceeds</Label>
+                    <Label>Milne wali raqam</Label>
                     <Input
                         inputMode="decimal"
                         value={form.data.proceeds}
@@ -336,7 +343,7 @@ function DisposeDialog({
                     )}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Proceeds to</Label>
+                    <Label>Raqam kahan aayi</Label>
                     <Select
                         value={form.data.cash_account_id}
                         onValueChange={(v) =>
@@ -361,7 +368,7 @@ function DisposeDialog({
                     )}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label>Date</Label>
+                    <Label>Tareekh</Label>
                     <Input
                         type="date"
                         value={form.data.date}
@@ -372,7 +379,7 @@ function DisposeDialog({
                     <div
                         className={`rounded-lg px-3 py-2 text-sm ${gain >= 0 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400'}`}
                     >
-                        {gain >= 0 ? 'Gain' : 'Loss'} on disposal:{' '}
+                        Dispose par {gain >= 0 ? 'Nafa' : 'Nuqsaan'}:{' '}
                         <span className="font-mono font-semibold">
                             {money(Math.abs(gain))}
                         </span>
@@ -384,7 +391,7 @@ function DisposeDialog({
                         disabled={form.processing}
                         className="bg-rose-600 text-white hover:bg-rose-700"
                     >
-                        Confirm disposal
+                        Dispose Pakka Karein
                     </Button>
                 </DialogFooter>
             </form>
