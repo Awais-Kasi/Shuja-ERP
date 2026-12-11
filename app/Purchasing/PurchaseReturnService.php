@@ -35,19 +35,19 @@ class PurchaseReturnService
     public function post(PurchaseReturn $return): PurchaseReturn
     {
         if ($return->status !== 'draft') {
-            throw new PurchasingException('This return is already posted.');
+            throw new PurchasingException('Yeh wapsi pehle hi darj ho chuki hai.');
         }
 
         $return->load('lines.item', 'lines.billLine', 'supplier', 'warehouse');
         if ($return->lines->isEmpty()) {
-            throw new PurchasingException('Add at least one line before posting.');
+            throw new PurchasingException('Kam az kam ek cheez daalein.');
         }
 
         $payable = $return->supplier->payable_account_id
             ? Account::find($return->supplier->payable_account_id)
             : Account::where('control_type', 'ap')->first();
         if (! $payable) {
-            throw new PurchasingException('No Accounts Payable control account is configured.');
+            throw new PurchasingException('Supplier ke udhaar ka khata (Accounts Payable) nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($return, $payable) {
@@ -61,10 +61,10 @@ class PurchaseReturnService
                 $item = $line->item;
                 $qty = (float) $line->quantity;
                 if ($qty <= 0) {
-                    throw new PurchasingException('Return quantities must be positive.');
+                    throw new PurchasingException('Wapsi ki tadaad zero se zyada honi chahiye.');
                 }
                 if (! $item->inventory_account_id) {
-                    throw new PurchasingException("Item {$item->code} has no inventory account mapped.");
+                    throw new PurchasingException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
                 if ($line->purchase_bill_line_id) {
@@ -72,7 +72,7 @@ class PurchaseReturnService
                     if ($bl) {
                         $remaining = round((float) $bl->quantity - (float) $bl->returned_qty, 4);
                         if ($qty - $remaining > self::EPSILON) {
-                            throw new PurchasingException("Cannot return {$qty} of {$item->code}: only {$remaining} remain on the bill.");
+                            throw new PurchasingException("{$item->name}: is bill se sirf {$remaining} wapas ho sakte hain, aap {$qty} wapas kar rahe hain.");
                         }
                         $bl->update(['returned_qty' => round((float) $bl->returned_qty + $qty, 4)]);
                     }
@@ -81,7 +81,7 @@ class PurchaseReturnService
                 // Relieve stock at carried cost.
                 $sle = $this->inventory->issue($item, $return->warehouse, $qty, [
                     'posting_date' => $date, 'entry_type' => 'issue', 'source' => $return,
-                    'voucher_no' => $number, 'remarks' => 'Purchase return',
+                    'voucher_no' => $number, 'remarks' => 'Supplier ko wapsi',
                 ]);
                 $cost = abs((float) $sle->value);
                 $line->update(['rate' => $qty > 0 ? round($cost / $qty, 4) : 0, 'amount' => $cost, 'cost' => $cost]);
@@ -93,7 +93,7 @@ class PurchaseReturnService
             $total = round($subtotal + $tax, 4);
 
             $lines = [];
-            $lines[] = new LedgerLine(accountId: $payable->id, debit: $total, description: "Debit note {$number}", partyType: $return->supplier->getMorphClass(), partyId: $return->supplier->id);
+            $lines[] = new LedgerLine(accountId: $payable->id, debit: $total, description: "Supplier ko wapsi {$number}", partyType: $return->supplier->getMorphClass(), partyId: $return->supplier->id);
             foreach ($inventoryByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
                     $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Goods returned to supplier');
@@ -102,14 +102,14 @@ class PurchaseReturnService
             if ($tax > self::EPSILON) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'asset')->first();
                 if (! $taxAccount) {
-                    throw new PurchasingException('No input-tax control account is configured.');
+                    throw new PurchasingException('Input tax ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::credit($taxAccount->id, $tax, 'Input tax reversed');
             }
 
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date, lines: $lines, type: 'purchase_return', reference: $number,
-                memo: $return->memo ?: "Purchase return {$number}", source: $return,
+                memo: $return->memo ?: "Supplier ko wapsi {$number}", source: $return,
             ));
             $this->inventory->stampJournal($return, $journal->id);
 
@@ -125,10 +125,10 @@ class PurchaseReturnService
     public function reverse(PurchaseReturn $return): PurchaseReturn
     {
         if ($return->isReversed()) {
-            throw new PurchasingException('This return is already reversed.');
+            throw new PurchasingException('Yeh wapsi pehle hi cancel ho chuki hai.');
         }
         if (! $return->isPosted()) {
-            throw new PurchasingException('Only a posted return can be reversed.');
+            throw new PurchasingException('Sirf pakki wapsi hi cancel ho sakti hai.');
         }
 
         $return->load('lines.item', 'lines.billLine', 'supplier', 'warehouse');
@@ -136,7 +136,7 @@ class PurchaseReturnService
         return DB::transaction(function () use ($return) {
             $locked = PurchaseReturn::whereKey($return->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new PurchasingException('This return can no longer be reversed.');
+                throw new PurchasingException('Yeh wapsi ab cancel nahi ho sakti.');
             }
 
             $payable = $return->supplier->payable_account_id
@@ -155,7 +155,7 @@ class PurchaseReturnService
 
                 $in = $this->inventory->receive($item, $return->warehouse, $qty, $unitCost, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $return,
-                    'voucher_no' => $return->number, 'remarks' => 'Purchase return reversal',
+                    'voucher_no' => $return->number, 'remarks' => 'Supplier ko wapsi cancel',
                 ]);
                 $sleIds[] = $in->id;
                 $cost = round((float) $line->cost, 4);
@@ -174,7 +174,7 @@ class PurchaseReturnService
             $total = round($subtotal + $tax, 4);
 
             $lines = [];
-            $lines[] = new LedgerLine(accountId: $payable->id, credit: $total, description: "Debit note {$return->number} reversed", partyType: $return->supplier->getMorphClass(), partyId: $return->supplier->id);
+            $lines[] = new LedgerLine(accountId: $payable->id, credit: $total, description: "Supplier ko wapsi {$return->number} cancel", partyType: $return->supplier->getMorphClass(), partyId: $return->supplier->id);
             foreach ($inventoryByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
                     $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Goods restored');
@@ -187,7 +187,7 @@ class PurchaseReturnService
 
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date, lines: $lines, type: 'purchase_return_reversal', reference: $return->number,
-                memo: "Reversal of purchase return {$return->number}", source: $return,
+                memo: "Supplier ko wapsi {$return->number} cancel", source: $return,
             ));
             StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journal->id]);
 

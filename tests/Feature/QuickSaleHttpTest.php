@@ -84,7 +84,7 @@ class QuickSaleHttpTest extends TestCase
             'lines' => [['item_id' => $this->item->id, 'quantity' => 5, 'rate' => 18000]],
             'amount_received' => 90000,
             'account_id' => $this->cash->id,
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('success', 'Bikri INV-00001 pakki ho gayi.');
 
         $invoice = SalesInvoice::first();
         $this->assertNotNull($invoice);
@@ -124,6 +124,44 @@ class QuickSaleHttpTest extends TestCase
             'invoice_date' => Carbon::now()->toDateString(),
             'lines' => [['item_id' => $this->item->id, 'quantity' => 1, 'rate' => 100]],
         ])->assertForbidden();
+
+        $this->assertSame(0, SalesInvoice::count());
+    }
+
+    public function test_selling_more_than_in_stock_shows_urdu_error_and_leaves_no_bill(): void
+    {
+        $this->actingAs($this->userWith(['sales.invoice.post']))
+            ->from('/sales/quick')
+            ->post('/sales/quick', [
+                'customer_id' => $this->customer->id,
+                'warehouse_id' => $this->warehouse->id,
+                'invoice_date' => Carbon::now()->toDateString(),
+                'lines' => [['item_id' => $this->item->id, 'quantity' => 60, 'rate' => 100]],
+                'amount_received' => 6000,
+                'account_id' => $this->cash->id,
+            ])
+            ->assertRedirect('/sales/quick')
+            ->assertSessionHasErrors(['posting' => 'Cabinet ka stock kam hai: FG mein sirf 50 hai, aap 60 nikal rahe hain.']);
+
+        $this->assertSame(0, SalesInvoice::count());
+        $this->assertSame(0, Payment::count());
+        $this->assertEquals('50.0000', StockBalance::where('item_id', $this->item->id)->first()->quantity);
+    }
+
+    public function test_an_item_of_another_business_is_rejected(): void
+    {
+        $other = Company::create(['name' => 'Other', 'code' => 'OT', 'base_currency' => 'PKR']);
+        $uom = Uom::create(['company_id' => $other->id, 'code' => 'PCS', 'name' => 'Pcs']);
+        $foreign = Item::create(['company_id' => $other->id, 'code' => 'X', 'name' => 'Not ours', 'uom_id' => $uom->id]);
+
+        $this->actingAs($this->userWith(['sales.invoice.post']))
+            ->post('/sales/quick', [
+                'customer_id' => $this->customer->id,
+                'warehouse_id' => $this->warehouse->id,
+                'invoice_date' => Carbon::now()->toDateString(),
+                'lines' => [['item_id' => $foreign->id, 'quantity' => 1, 'rate' => 100]],
+            ])
+            ->assertSessionHasErrors('lines.0.item_id');
 
         $this->assertSame(0, SalesInvoice::count());
     }

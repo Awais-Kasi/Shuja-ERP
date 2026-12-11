@@ -27,6 +27,7 @@ class StockAdjustmentController extends Controller
             ->orderByDesc('adjustment_date')
             ->orderByDesc('id')
             ->paginate(20)
+            ->withQueryString()
             ->through(fn (StockAdjustment $a) => [
                 'id' => $a->id,
                 'number' => $a->number,
@@ -45,61 +46,71 @@ class StockAdjustmentController extends Controller
         return Inertia::render('inventory/adjustments/create', [
             'items' => $this->itemOptions(),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            // `code` lets the form pre-pick the usual "dusra khata" per reason
+            // (5500 Inventory Variance / 3100 Owner's Capital) in Aasaan mode.
             'accounts' => Account::where('is_group', false)->orderBy('code')->get(['id', 'code', 'name'])
-                ->map(fn ($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name]),
+                ->map(fn ($a) => ['id' => $a->id, 'code' => $a->code, 'label' => $a->code.' — '.$a->name]),
             'today' => now()->toDateString(),
         ]);
     }
 
     public function store(Request $request, StockAdjustmentService $service, TenantManager $tenant): RedirectResponse
     {
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
             'adjustment_date' => ['required', 'date'],
             'reason' => ['required', Rule::in(['opening', 'adjustment', 'damage', 'count'])],
-            'offset_account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
+            'offset_account_id' => ['required', 'integer', $scoped('accounts')],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
-            'lines.*.warehouse_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', $scoped('items')],
+            'lines.*.warehouse_id' => ['required', 'integer', $scoped('warehouses')],
             'lines.*.quantity' => ['required', 'numeric', 'not_in:0'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'lines.*.quantity.not_in' => 'Tadaad zero nahi ho sakti — barhana ho to plus (+), ghatana ho to minus (−) likhein.',
+        ], [
+            // Plain names for the fields the shared validation file doesn't name.
+            'adjustment_date' => 'Tareekh',
+            'reason' => 'Wajah',
+            'offset_account_id' => 'Dusra khata',
+            'lines.*.warehouse_id' => 'Godown',
+            'lines.*.description' => 'Tafseel',
         ]);
 
-        $adjustment = DB::transaction(function () use ($validated, $tenant) {
-            $adjustment = StockAdjustment::create([
-                'company_id' => $tenant->id(),
-                'adjustment_date' => $validated['adjustment_date'],
-                'reason' => $validated['reason'],
-                'offset_account_id' => $validated['offset_account_id'],
-                'memo' => $validated['memo'] ?? null,
-                'status' => 'draft',
-            ]);
-
-            foreach ($validated['lines'] as $line) {
-                $adjustment->lines()->create([
-                    'company_id' => $tenant->id(),
-                    'item_id' => $line['item_id'],
-                    'warehouse_id' => $line['warehouse_id'],
-                    'quantity' => $line['quantity'],
-                    'rate' => $line['rate'] ?? 0,
-                    'description' => $line['description'] ?? null,
-                ]);
-            }
-
-            return $adjustment;
-        });
-
         try {
-            $service->post($adjustment);
-        } catch (InventoryException|PostingException $e) {
-            $adjustment->delete();
+            // Draft + post in ONE transaction: if posting fails (e.g. not enough
+            // stock to take out), nothing is left behind — no numberless draft.
+            $adjustment = DB::transaction(function () use ($validated, $tenant, $service) {
+                $adjustment = StockAdjustment::create([
+                    'company_id' => $tenant->id(),
+                    'adjustment_date' => $validated['adjustment_date'],
+                    'reason' => $validated['reason'],
+                    'offset_account_id' => $validated['offset_account_id'],
+                    'memo' => $validated['memo'] ?? null,
+                    'status' => 'draft',
+                ]);
 
+                foreach ($validated['lines'] as $line) {
+                    $adjustment->lines()->create([
+                        'company_id' => $tenant->id(),
+                        'item_id' => $line['item_id'],
+                        'warehouse_id' => $line['warehouse_id'],
+                        'quantity' => $line['quantity'],
+                        'rate' => $line['rate'] ?? 0,
+                        'description' => $line['description'] ?? null,
+                    ]);
+                }
+
+                return $service->post($adjustment);
+            });
+        } catch (InventoryException|PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
         return redirect()->route('inventory.adjustments.show', $adjustment)
-            ->with('success', "Adjustment {$adjustment->number} posted.");
+            ->with('success', "Stock durusti {$adjustment->number} pakki ho gayi.");
     }
 
     public function show(StockAdjustment $adjustment): Response
@@ -118,7 +129,7 @@ class StockAdjustmentController extends Controller
                 'journal_id' => $adjustment->journal_id,
                 'lines' => $adjustment->lines->map(fn ($l) => [
                     'item' => $l->item->code.' — '.$l->item->name,
-                    'warehouse' => $l->warehouse->code,
+                    'warehouse' => $l->warehouse->name ?: $l->warehouse->code,
                     'quantity' => (float) $l->quantity,
                     'rate' => (float) $l->rate,
                     'description' => $l->description,

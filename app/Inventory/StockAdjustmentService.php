@@ -26,20 +26,22 @@ class StockAdjustmentService
     public function post(StockAdjustment $adjustment): StockAdjustment
     {
         if ($adjustment->isPosted()) {
-            throw new InventoryException('This adjustment is already posted.');
+            throw new InventoryException('Yeh stock durusti pehle hi pakki ho chuki hai.');
         }
 
         $adjustment->load('lines.item', 'lines.warehouse');
 
         if ($adjustment->lines->isEmpty()) {
-            throw new InventoryException('Add at least one line before posting.');
+            throw new InventoryException('Kam az kam ek cheez daalein.');
         }
         if (! $adjustment->offset_account_id) {
-            throw new InventoryException('Choose an offset account before posting.');
+            throw new InventoryException('Dusra khata chunein.');
         }
 
         return DB::transaction(function () use ($adjustment) {
             $date = $adjustment->adjustment_date->toDateString();
+            // Number first, so every stock-ledger row carries the ADJ- voucher no.
+            $number = $this->allocateNumber();
             $inventoryNet = [];   // account_id => net debit
             $offsetNet = 0.0;     // net debit on the offset account
 
@@ -49,14 +51,14 @@ class StockAdjustmentService
                 $accountId = $item->inventory_account_id;
 
                 if (! $accountId) {
-                    throw new InventoryException("Item {$item->code} has no inventory account mapped.");
+                    throw new InventoryException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
                 $meta = [
                     'posting_date' => $date,
                     'entry_type' => $adjustment->reason === 'opening' ? 'opening' : 'adjustment',
                     'source' => $adjustment,
-                    'voucher_no' => $adjustment->number,
+                    'voucher_no' => $number,
                     'remarks' => $line->description,
                 ];
 
@@ -78,18 +80,16 @@ class StockAdjustmentService
             $lines = [];
             foreach ($inventoryNet as $accountId => $net) {
                 if ($net > 0.005) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $net, 'Stock adjustment');
+                    $lines[] = LedgerLine::debit((int) $accountId, $net, "Stock durusti {$number}");
                 } elseif ($net < -0.005) {
-                    $lines[] = LedgerLine::credit((int) $accountId, -$net, 'Stock adjustment');
+                    $lines[] = LedgerLine::credit((int) $accountId, -$net, "Stock durusti {$number}");
                 }
             }
             if ($offsetNet > 0.005) {
-                $lines[] = LedgerLine::debit($adjustment->offset_account_id, $offsetNet, 'Stock adjustment offset');
+                $lines[] = LedgerLine::debit($adjustment->offset_account_id, $offsetNet, "Stock durusti {$number}");
             } elseif ($offsetNet < -0.005) {
-                $lines[] = LedgerLine::credit($adjustment->offset_account_id, -$offsetNet, 'Stock adjustment offset');
+                $lines[] = LedgerLine::credit($adjustment->offset_account_id, -$offsetNet, "Stock durusti {$number}");
             }
-
-            $number = $this->allocateNumber();
 
             $journalId = null;
             if (count($lines) >= 2) {
@@ -98,7 +98,7 @@ class StockAdjustmentService
                     lines: $lines,
                     type: 'stock_adjustment',
                     reference: $number,
-                    memo: $adjustment->memo ?: 'Stock adjustment',
+                    memo: $adjustment->memo ?: "Stock durusti {$number}",
                     source: $adjustment,
                 ));
                 $journalId = $journal->id;

@@ -108,6 +108,9 @@ export default function CreateInvoice({
     const tax = parseFloat(form.data.tax_amount) || 0;
     const postingError = (form.errors as Record<string, string>).posting;
 
+    // A one-currency business never sees the currency picker or "PKR" noise.
+    const multiCurrency = currencies.length > 1;
+    const curSuffix = multiCurrency ? ` ${form.data.currency}` : '';
     const isForeign = form.data.currency !== baseCurrency;
     const fxRate = parseFloat(form.data.fx_rate) || 0;
     const pickCurrency = (c: string) => {
@@ -141,7 +144,11 @@ export default function CreateInvoice({
                     <h1 className="text-2xl font-semibold tracking-tight">
                         Naya Bikri Bill
                     </h1>
-                    <Button type="submit" disabled={form.processing}>
+                    <Button
+                        type="submit"
+                        disabled={form.processing}
+                        className="h-11 md:h-9"
+                    >
                         Bill Pakka Karein
                     </Button>
                 </div>
@@ -172,7 +179,7 @@ export default function CreateInvoice({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Bikri order chunein (optional)" />
+                                <SelectValue placeholder="Bikri order chunein (zaroori nahi)" />
                             </SelectTrigger>
                             <SelectContent>
                                 {openOrders.map((o) => (
@@ -187,7 +194,7 @@ export default function CreateInvoice({
 
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label>Customer</Label>
+                        <Label>Gahak</Label>
                         <Select
                             value={form.data.customer_id}
                             onValueChange={(v) =>
@@ -258,26 +265,28 @@ export default function CreateInvoice({
                             }
                         />
                     </div>
-                    <div className="grid gap-1.5">
-                        <Label>Currency</Label>
-                        <Select
-                            value={form.data.currency}
-                            onValueChange={pickCurrency}
-                        >
-                            <SelectTrigger>
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {currencies.map((c) => (
-                                    <SelectItem key={c} value={c}>
-                                        {c}
-                                        {c === baseCurrency ? ' · base' : ''}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    {isForeign && (
+                    {multiCurrency && (
+                        <div className="grid gap-1.5">
+                            <Label>Currency</Label>
+                            <Select
+                                value={form.data.currency}
+                                onValueChange={pickCurrency}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {currencies.map((c) => (
+                                        <SelectItem key={c} value={c}>
+                                            {c}
+                                            {c === baseCurrency ? ' · base' : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+                    {multiCurrency && isForeign && (
                         <div className="grid gap-1.5">
                             <Label htmlFor="fx">Rate → {baseCurrency}</Label>
                             <Input
@@ -424,11 +433,10 @@ export default function CreateInvoice({
 
                 <div className="flex flex-col items-end gap-2">
                     <div className="flex w-72 items-center justify-between text-sm">
-                        <span className="text-muted-foreground">
-                            Maal ki Qeemat
-                        </span>
+                        <span className="text-muted-foreground">Raqam</span>
                         <span className="font-mono tabular-nums">
-                            {money(subtotal)} {form.data.currency}
+                            {money(subtotal)}
+                            {curSuffix}
                         </span>
                     </div>
                     <div className="flex w-72 items-center justify-between gap-3 text-sm">
@@ -446,12 +454,13 @@ export default function CreateInvoice({
                     <div className="flex w-72 items-center justify-between border-t pt-2 text-base font-semibold">
                         <span>Kul</span>
                         <span className="font-mono tabular-nums">
-                            {money(subtotal + tax)} {form.data.currency}
+                            {money(subtotal + tax)}
+                            {curSuffix}
                         </span>
                     </div>
-                    {isForeign && fxRate > 0 && (
+                    {multiCurrency && isForeign && fxRate > 0 && (
                         <div className="text-muted-foreground flex w-72 items-center justify-between text-xs">
-                            <span>≈ in {baseCurrency}</span>
+                            <span>≈ {baseCurrency} mein</span>
                             <span className="font-mono tabular-nums">
                                 {money((subtotal + tax) * fxRate)}
                             </span>
@@ -460,8 +469,8 @@ export default function CreateInvoice({
                 </div>
                 <p className="text-muted-foreground text-xs">
                     Pakka karne par: maal godown se nikal jayega, aur bikri, tax
-                    aur customer ka udhaar sab khud darj ho jayega
-                    {isForeign
+                    aur gahak ka udhaar sab khud darj ho jayega
+                    {multiCurrency && isForeign
                         ? ` (${form.data.currency} mein, rate ${form.data.fx_rate})`
                         : ''}
                     .

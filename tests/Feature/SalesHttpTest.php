@@ -19,6 +19,7 @@ use App\Models\Warehouse;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SalesHttpTest extends TestCase
@@ -94,5 +95,44 @@ class SalesHttpTest extends TestCase
         $user = $this->userWith(['sales.order.manage']); // not invoice.post
         $this->actingAs($user)->post('/sales/invoices', $this->payload())->assertForbidden();
         $this->assertSame(0, SalesInvoice::count());
+    }
+
+    public function test_posting_shows_an_urdu_toast_and_the_bill_list_can_be_searched(): void
+    {
+        $user = $this->userWith(['sales.invoice.post']);
+        $this->actingAs($user)->post('/sales/invoices', $this->payload())
+            ->assertSessionHas('success', 'Bill INV-00001 pakka ho gaya.');
+
+        app(TenantManager::class)->set($this->company);
+        $other = Customer::create(['company_id' => $this->company->id, 'code' => 'BT', 'name' => 'Bilal Traders']);
+        app(TenantManager::class)->forget();
+        $this->actingAs($user)->post('/sales/invoices', ['customer_id' => $other->id] + $this->payload())->assertRedirect();
+
+        // ?q= matches the gahak's name (any case) …
+        $this->actingAs($user)->get('/sales/invoices?q=bilal')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('sales/invoices/index')
+                ->where('invoices.total', 1)
+                ->where('invoices.data.0.customer', 'Bilal Traders')
+                ->where('filters.q', 'bilal'));
+
+        // … or the bill number.
+        $this->actingAs($user)->get('/sales/invoices?q=inv-00001')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('invoices.total', 1)
+                ->where('invoices.data.0.number', 'INV-00001'));
+
+        // Se / Tak dates.
+        $tomorrow = Carbon::now()->addDay()->toDateString();
+        $this->actingAs($user)->get("/sales/invoices?from={$tomorrow}")
+            ->assertInertia(fn (Assert $page) => $page->where('invoices.total', 0));
+
+        // A garbled date is ignored instead of breaking the list.
+        $this->actingAs($user)->get('/sales/invoices?from=2026-02-30&to=abc')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('invoices.total', 2)
+                ->where('filters.from', null));
     }
 }

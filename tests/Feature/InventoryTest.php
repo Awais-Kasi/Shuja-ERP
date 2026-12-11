@@ -114,6 +114,8 @@ class InventoryTest extends TestCase
         $this->inv()->receive($this->wac, $this->wh1, 10, 5);
 
         $this->expectException(InventoryException::class);
+        // Item + godown NAMES, plain Urdu, no useless decimals.
+        $this->expectExceptionMessage('WAC Item ka stock kam hai: WH1 mein sirf 10 hai, aap 20 nikal rahe hain.');
         $this->inv()->issue($this->wac, $this->wh1, 20);
     }
 

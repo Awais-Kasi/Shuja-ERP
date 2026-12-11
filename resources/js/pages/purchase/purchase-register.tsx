@@ -35,39 +35,49 @@ export default function PurchaseRegister({
             { preserveState: true, preserveScroll: true, replace: true },
         );
 
+    // Only a business that buys in more than one currency needs to see it.
+    const showCurrency =
+        new Set(rows.map((r) => r.currency)).size > 1 ||
+        rows.some((r) => Math.abs(r.base_total - r.total) > 0.005);
+
     return (
         <>
-            <Head title="Purchase Register" />
+            <Head title="Khareed ka Register" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Purchase Register
+                            Khareed ka Register
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {count} posted bill{count === 1 ? '' : 's'} · {from}{' '}
-                            → {to}
+                            {count} pakke bill · {from} se {to} tak
                         </p>
                     </div>
                     <div className="flex gap-3">
                         <div className="grid gap-1.5">
-                            <Label className="text-xs">From</Label>
+                            <Label htmlFor="pr-from" className="text-xs">
+                                Se
+                            </Label>
                             <Input
+                                id="pr-from"
                                 type="date"
                                 value={from}
                                 onChange={(e) =>
                                     setRange('from', e.target.value)
                                 }
-                                className="w-40"
+                                className="h-11 w-40 md:h-9"
                             />
                         </div>
                         <div className="grid gap-1.5">
-                            <Label className="text-xs">To</Label>
+                            <Label htmlFor="pr-to" className="text-xs">
+                                Tak
+                            </Label>
                             <Input
+                                id="pr-to"
                                 type="date"
                                 value={to}
                                 onChange={(e) => setRange('to', e.target.value)}
-                                className="w-40"
+                                className="h-11 w-40 md:h-9"
                             />
                         </div>
                     </div>
@@ -78,12 +88,14 @@ export default function PurchaseRegister({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Bill</th>
-                                <th className="text-left">Supplier Inv.</th>
-                                <th className="text-left">Date</th>
+                                <th className="text-left">
+                                    Supplier ki Parchi
+                                </th>
+                                <th className="text-left">Tareekh</th>
                                 <th className="text-left">Supplier</th>
-                                <th className="text-right">Subtotal</th>
+                                <th className="text-right">Raqam</th>
                                 <th className="text-right">Tax</th>
-                                <th className="text-right">Total</th>
+                                <th className="text-right">Kul</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -93,7 +105,7 @@ export default function PurchaseRegister({
                                         colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No bills in this period.
+                                        In tareekhon mein koi khareed nahi.
                                     </td>
                                 </tr>
                             )}
@@ -119,17 +131,23 @@ export default function PurchaseRegister({
                                         {money(r.tax)}
                                     </td>
                                     <td className="text-right font-mono tabular-nums">
-                                        {money(r.total)}{' '}
-                                        <span className="text-muted-foreground text-xs">
-                                            {r.currency}
-                                        </span>
+                                        {money(r.total)}
+                                        {showCurrency && (
+                                            <span className="text-muted-foreground ml-1 text-xs">
+                                                {r.currency}
+                                            </span>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
                         </tbody>
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
-                                <td colSpan={6}>Total (base currency)</td>
+                                <td colSpan={6}>
+                                    {showCurrency
+                                        ? 'Kul (bunyadi currency mein)'
+                                        : 'Kul'}
+                                </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(total)}
                                 </td>

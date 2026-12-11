@@ -2,7 +2,9 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { money } from '@/lib/format';
+import { adjustmentReasonLabel, statusLabel } from '@/lib/labels';
 
 type Line = {
     item: string;
@@ -29,38 +31,48 @@ export default function ShowAdjustment({
 }: {
     adjustment: Adjustment;
 }) {
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
+
     return (
         <>
-            <Head title={`Adjustment ${adjustment.number ?? ''}`} />
+            <Head title={`Stock Durusti ${adjustment.number ?? ''}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <Button asChild variant="ghost" size="icon">
-                            <Link href="/inventory/adjustments">
+                        <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            className="size-11 md:size-9"
+                        >
+                            <Link
+                                href="/inventory/adjustments"
+                                aria-label="Wapas"
+                                title="Wapas"
+                            >
                                 <ArrowLeft className="size-4" />
                             </Link>
                         </Button>
                         <div>
-                            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                                {adjustment.number}
-                                <Badge
-                                    variant="secondary"
-                                    className="capitalize"
-                                >
-                                    {adjustment.status}
+                            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+                                Stock Durusti {adjustment.number}
+                                <Badge variant="secondary">
+                                    {statusLabel(adjustment.status)}
                                 </Badge>
                             </h1>
-                            <p className="text-muted-foreground text-sm capitalize">
-                                {adjustment.reason} · {adjustment.date}
+                            <p className="text-muted-foreground text-sm">
+                                {adjustmentReasonLabel(adjustment.reason)} ·{' '}
+                                {adjustment.date}
                             </p>
                         </div>
                     </div>
-                    {adjustment.journal_id && (
-                        <Button asChild variant="outline">
+                    {!simple && adjustment.journal_id && (
+                        <Button asChild variant="outline" className="h-11 md:h-9">
                             <Link
                                 href={`/accounting/journals/${adjustment.journal_id}`}
                             >
-                                View journal
+                                Voucher Dekhein
                             </Link>
                         </Button>
                     )}
@@ -69,15 +81,25 @@ export default function ShowAdjustment({
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-3">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Offset account
+                            Wajah
                         </dt>
                         <dd className="mt-0.5 text-sm">
-                            {adjustment.offset_account ?? '—'}
+                            {adjustmentReasonLabel(adjustment.reason)}
                         </dd>
                     </div>
-                    <div className="sm:col-span-2">
+                    {!simple && (
+                        <div>
+                            <dt className="text-muted-foreground text-xs uppercase">
+                                Dusra Khata
+                            </dt>
+                            <dd className="mt-0.5 text-sm">
+                                {adjustment.offset_account ?? '—'}
+                            </dd>
+                        </div>
+                    )}
+                    <div className={simple ? 'sm:col-span-2' : ''}>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Memo
+                            Note
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {adjustment.memo ?? '—'}
@@ -85,22 +107,54 @@ export default function ShowAdjustment({
                     </div>
                 </dl>
 
-                <div className="overflow-x-auto rounded-xl border">
+                {/* Phone: one card per line */}
+                <div className="space-y-2 md:hidden">
+                    {adjustment.lines.map((l, i) => (
+                        <div
+                            key={i}
+                            className="bg-card rounded-xl border p-3 text-sm shadow-sm"
+                        >
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="font-medium">{l.item}</div>
+                                    <div className="text-muted-foreground mt-0.5 text-xs">
+                                        Godown: {l.warehouse} · Rate{' '}
+                                        {money(l.rate)}
+                                    </div>
+                                    {l.description && (
+                                        <div className="text-muted-foreground mt-0.5 text-xs">
+                                            {l.description}
+                                        </div>
+                                    )}
+                                </div>
+                                <div
+                                    className={`shrink-0 font-mono font-semibold tabular-nums ${l.quantity < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}
+                                >
+                                    {l.quantity > 0 ? '+' : ''}
+                                    {money(l.quantity)}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Computer: the table */}
+                <div className="hidden overflow-x-auto rounded-xl border md:block">
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Item</th>
-                                <th className="w-24">Warehouse</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th>Maal</th>
+                                <th className="w-36">Godown</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th>Description</th>
+                                <th>Tafseel</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {adjustment.lines.map((l, i) => (
                                 <tr key={i}>
                                     <td className="px-4 py-2.5">{l.item}</td>
-                                    <td className="px-4 py-2.5 font-mono text-xs">
+                                    <td className="px-4 py-2.5">
                                         {l.warehouse}
                                     </td>
                                     <td
@@ -119,6 +173,10 @@ export default function ShowAdjustment({
                         </tbody>
                     </table>
                 </div>
+                <p className="text-muted-foreground text-xs">
+                    Plus (+) tadaad se stock barha, minus (−) tadaad se stock
+                    kam hua.
+                </p>
             </div>
         </>
     );

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Inventory\InventoryException;
 use App\Ledger\PostingException;
 use App\Models\Customer;
 use App\Models\Item;
@@ -24,7 +25,7 @@ class SalesReturnController extends Controller
     public function index(): Response
     {
         $returns = SalesReturn::with(['customer:id,code,name'])
-            ->orderByDesc('return_date')->orderByDesc('id')->paginate(20)
+            ->orderByDesc('return_date')->orderByDesc('id')->paginate(20)->withQueryString()
             ->through(fn (SalesReturn $r) => [
                 'id' => $r->id, 'number' => $r->number, 'date' => $r->return_date->toDateString(),
                 'customer' => $r->customer->name, 'total' => (float) $r->total, 'status' => $r->status,
@@ -70,44 +71,46 @@ class SalesReturnController extends Controller
             'lines.*.sales_invoice_line_id' => ['nullable', 'integer'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
+        ], [], [
+            // Plain names for the fields the shared validation file doesn't name.
+            'sales_invoice_id' => 'Bill',
+            'return_date' => 'Tareekh',
+            'tax_amount' => 'Tax',
         ]);
 
-        $return = DB::transaction(function () use ($validated, $tenant) {
-            $return = SalesReturn::create([
-                'company_id' => $tenant->id(),
-                'customer_id' => $validated['customer_id'],
-                'sales_invoice_id' => $validated['sales_invoice_id'] ?? null,
-                'warehouse_id' => $validated['warehouse_id'],
-                'return_date' => $validated['return_date'],
-                'tax_amount' => $validated['tax_amount'] ?? 0,
-                'memo' => $validated['memo'] ?? null,
-                'status' => 'draft',
-                'created_by' => optional(auth()->user())->id,
-            ]);
-            foreach ($validated['lines'] as $line) {
-                $return->lines()->create([
-                    'company_id' => $tenant->id(),
-                    'sales_invoice_line_id' => $line['sales_invoice_line_id'] ?? null,
-                    'item_id' => $line['item_id'],
-                    'quantity' => $line['quantity'],
-                    'rate' => $line['rate'],
-                    'amount' => round((float) $line['quantity'] * (float) $line['rate'], 4),
-                ]);
-            }
-
-            return $return;
-        });
-
         try {
-            $service->post($return);
-        } catch (SalesException|PostingException $e) {
-            $return->lines()->delete();
-            $return->delete();
+            // Draft + post in ONE transaction: if posting fails (e.g. a closed month),
+            // the draft rolls back too — no numberless "Adhoora" return is left behind.
+            $return = DB::transaction(function () use ($validated, $tenant, $service) {
+                $return = SalesReturn::create([
+                    'company_id' => $tenant->id(),
+                    'customer_id' => $validated['customer_id'],
+                    'sales_invoice_id' => $validated['sales_invoice_id'] ?? null,
+                    'warehouse_id' => $validated['warehouse_id'],
+                    'return_date' => $validated['return_date'],
+                    'tax_amount' => $validated['tax_amount'] ?? 0,
+                    'memo' => $validated['memo'] ?? null,
+                    'status' => 'draft',
+                    'created_by' => optional(auth()->user())->id,
+                ]);
+                foreach ($validated['lines'] as $line) {
+                    $return->lines()->create([
+                        'company_id' => $tenant->id(),
+                        'sales_invoice_line_id' => $line['sales_invoice_line_id'] ?? null,
+                        'item_id' => $line['item_id'],
+                        'quantity' => $line['quantity'],
+                        'rate' => $line['rate'],
+                        'amount' => round((float) $line['quantity'] * (float) $line['rate'], 4),
+                    ]);
+                }
 
+                return $service->post($return);
+            });
+        } catch (SalesException|InventoryException|PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('sales.returns.show', $return)->with('success', "Credit note {$return->number} posted.");
+        return redirect()->route('sales.returns.show', $return)->with('success', "Gahak se wapsi {$return->number} darj ho gayi.");
     }
 
     public function show(SalesReturn $return): Response
@@ -132,10 +135,13 @@ class SalesReturnController extends Controller
     {
         try {
             $service->reverse($return);
+        } catch (InventoryException $e) {
+            // The returned goods have been sold/used again, so they can't be taken back out.
+            return back()->withErrors(['reversal' => 'Wapsi cancel nahi ho sakti — '.$e->getMessage()]);
         } catch (SalesException|PostingException $e) {
             return back()->withErrors(['reversal' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Credit note reversed.');
+        return back()->with('success', 'Wapsi cancel ho gayi.');
     }
 }

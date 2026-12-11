@@ -29,17 +29,17 @@ class GoodsReceiptService
     public function post(GoodsReceipt $grn): GoodsReceipt
     {
         if ($grn->isPosted()) {
-            throw new PurchasingException('This goods receipt is already posted.');
+            throw new PurchasingException('Yeh maal-aamad pehle hi pakki ho chuki hai.');
         }
 
         $grn->load('lines.item');
         if ($grn->lines->isEmpty()) {
-            throw new PurchasingException('Add at least one line before posting.');
+            throw new PurchasingException('Kam az kam ek cheez daalein.');
         }
 
         $grni = Account::where('control_type', 'grni')->first();
         if (! $grni) {
-            throw new PurchasingException('No "Goods Received Not Invoiced" (grni) control account is configured.');
+            throw new PurchasingException('Maal-aamad ka khata (GRNI) nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($grn, $grni) {
@@ -52,7 +52,7 @@ class GoodsReceiptService
             foreach ($grn->lines as $line) {
                 $item = $line->item;
                 if (! $item->inventory_account_id) {
-                    throw new PurchasingException("Item {$item->code} has no inventory account mapped.");
+                    throw new PurchasingException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
                 $this->inventory->receive($item, $grn->warehouse, (float) $line->quantity, (float) $line->rate, [
@@ -85,7 +85,7 @@ class GoodsReceiptService
                 lines: $lines,
                 type: 'goods_receipt',
                 reference: $number,
-                memo: $grn->memo ?: "Goods receipt {$number}",
+                memo: $grn->memo ?: "Maal aaya {$number}",
                 source: $grn,
             ));
 

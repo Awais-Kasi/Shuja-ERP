@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { money } from '@/lib/format';
 import { statusLabel } from '@/lib/labels';
 
@@ -22,20 +23,32 @@ type Bill = {
 };
 
 export default function ShowBill({ bill }: { bill: Bill }) {
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
+
     return (
         <>
-            <Head title={`Bill ${bill.number ?? ''}`} />
+            <Head title={`Khareed Bill ${bill.number ?? ''}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <Button asChild variant="ghost" size="icon">
-                            <Link href="/purchase/bills">
+                        <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            className="size-11 md:size-9"
+                        >
+                            <Link
+                                href="/purchase/bills"
+                                aria-label="Wapas"
+                                title="Wapas"
+                            >
                                 <ArrowLeft className="size-4" />
                             </Link>
                         </Button>
                         <div>
-                            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                                {bill.number}
+                            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+                                Khareed Bill {bill.number}
                                 <Badge variant="secondary">
                                     {statusLabel(bill.status)}
                                 </Badge>
@@ -45,8 +58,8 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                             </p>
                         </div>
                     </div>
-                    {bill.journal_id && (
-                        <Button asChild variant="outline">
+                    {!simple && bill.journal_id && (
+                        <Button asChild variant="outline" className="h-11 md:h-9">
                             <Link
                                 href={`/accounting/journals/${bill.journal_id}`}
                             >
@@ -58,7 +71,7 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Supplier ka Bill No.
+                            Supplier ki Parchi No.
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {bill.supplier_invoice_no ?? '—'}
@@ -102,22 +115,22 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                     </table>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 text-sm">
-                    <div className="flex w-64 justify-between">
-                        <span className="text-muted-foreground">
-                            Maal ki keemat
-                        </span>
+                    <div className="flex w-full max-w-64 justify-between">
+                        <span className="text-muted-foreground">Raqam</span>
                         <span className="font-mono tabular-nums">
                             {money(bill.subtotal)}
                         </span>
                     </div>
-                    <div className="flex w-64 justify-between">
-                        <span className="text-muted-foreground">Tax</span>
-                        <span className="font-mono tabular-nums">
-                            {money(bill.tax_amount)}
-                        </span>
-                    </div>
-                    <div className="flex w-64 justify-between border-t pt-1.5 text-base font-semibold">
-                        <span>Kul (Dena hai)</span>
+                    {bill.tax_amount > 0 && (
+                        <div className="flex w-full max-w-64 justify-between">
+                            <span className="text-muted-foreground">Tax</span>
+                            <span className="font-mono tabular-nums">
+                                {money(bill.tax_amount)}
+                            </span>
+                        </div>
+                    )}
+                    <div className="flex w-full max-w-64 justify-between border-t pt-1.5 text-base font-semibold">
+                        <span>Kul</span>
                         <span className="font-mono tabular-nums">
                             {money(bill.total)}
                         </span>

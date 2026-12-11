@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Purchasing;
 
 use App\Http\Controllers\Controller;
+use App\Inventory\InventoryException;
 use App\Ledger\PostingException;
 use App\Models\Item;
 use App\Models\PurchaseBill;
@@ -24,7 +25,7 @@ class PurchaseReturnController extends Controller
     public function index(): Response
     {
         $returns = PurchaseReturn::with(['supplier:id,code,name'])
-            ->orderByDesc('return_date')->orderByDesc('id')->paginate(20)
+            ->orderByDesc('return_date')->orderByDesc('id')->paginate(20)->withQueryString()
             ->through(fn (PurchaseReturn $r) => [
                 'id' => $r->id, 'number' => $r->number, 'date' => $r->return_date->toDateString(),
                 'supplier' => $r->supplier->name, 'total' => (float) $r->total, 'status' => $r->status,
@@ -70,44 +71,46 @@ class PurchaseReturnController extends Controller
             'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.purchase_bill_line_id' => ['nullable', 'integer'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
+        ], [], [
+            // Plain names for the fields the shared validation file doesn't name.
+            'purchase_bill_id' => 'Bill',
+            'return_date' => 'Tareekh',
+            'tax_amount' => 'Tax',
         ]);
 
-        $return = DB::transaction(function () use ($validated, $tenant) {
-            $return = PurchaseReturn::create([
-                'company_id' => $tenant->id(),
-                'supplier_id' => $validated['supplier_id'],
-                'purchase_bill_id' => $validated['purchase_bill_id'] ?? null,
-                'warehouse_id' => $validated['warehouse_id'],
-                'return_date' => $validated['return_date'],
-                'tax_amount' => $validated['tax_amount'] ?? 0,
-                'memo' => $validated['memo'] ?? null,
-                'status' => 'draft',
-                'created_by' => optional(auth()->user())->id,
-            ]);
-            foreach ($validated['lines'] as $line) {
-                $return->lines()->create([
-                    'company_id' => $tenant->id(),
-                    'purchase_bill_line_id' => $line['purchase_bill_line_id'] ?? null,
-                    'item_id' => $line['item_id'],
-                    'quantity' => $line['quantity'],
-                    'rate' => 0,
-                    'amount' => 0,
-                ]);
-            }
-
-            return $return;
-        });
-
         try {
-            $service->post($return);
-        } catch (PurchasingException|PostingException $e) {
-            $return->lines()->delete();
-            $return->delete();
+            // Draft + post in ONE transaction: if posting fails (e.g. the goods are no
+            // longer in stock), the draft rolls back too — no numberless "Adhoora" return.
+            $return = DB::transaction(function () use ($validated, $tenant, $service) {
+                $return = PurchaseReturn::create([
+                    'company_id' => $tenant->id(),
+                    'supplier_id' => $validated['supplier_id'],
+                    'purchase_bill_id' => $validated['purchase_bill_id'] ?? null,
+                    'warehouse_id' => $validated['warehouse_id'],
+                    'return_date' => $validated['return_date'],
+                    'tax_amount' => $validated['tax_amount'] ?? 0,
+                    'memo' => $validated['memo'] ?? null,
+                    'status' => 'draft',
+                    'created_by' => optional(auth()->user())->id,
+                ]);
+                foreach ($validated['lines'] as $line) {
+                    $return->lines()->create([
+                        'company_id' => $tenant->id(),
+                        'purchase_bill_line_id' => $line['purchase_bill_line_id'] ?? null,
+                        'item_id' => $line['item_id'],
+                        'quantity' => $line['quantity'],
+                        'rate' => 0,
+                        'amount' => 0,
+                    ]);
+                }
 
+                return $service->post($return);
+            });
+        } catch (PurchasingException|InventoryException|PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('purchase.returns.show', $return)->with('success', "Debit note {$return->number} posted.");
+        return redirect()->route('purchase.returns.show', $return)->with('success', "Supplier ko wapsi {$return->number} darj ho gayi.");
     }
 
     public function show(PurchaseReturn $return): Response
@@ -132,10 +135,12 @@ class PurchaseReturnController extends Controller
     {
         try {
             $service->reverse($return);
+        } catch (InventoryException $e) {
+            return back()->withErrors(['reversal' => 'Wapsi cancel nahi ho sakti — '.$e->getMessage()]);
         } catch (PurchasingException|PostingException $e) {
             return back()->withErrors(['reversal' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Debit note reversed.');
+        return back()->with('success', 'Wapsi cancel ho gayi.');
     }
 }

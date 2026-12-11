@@ -1,16 +1,9 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 
 type Option = { id: number; code: string; name: string };
 type BillLine = {
@@ -38,6 +31,12 @@ const emptyLine = (): Line => ({
     quantity: '',
 });
 
+const selectClass =
+    'border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-9';
+
+/** Same columns for the line header and every line (from md up; a small card on phone). */
+const lineCols = 'md:grid-cols-[minmax(0,1fr)_8rem_2.25rem]';
+
 export default function CreatePurchaseReturn({
     suppliers,
     warehouses,
@@ -55,7 +54,7 @@ export default function CreatePurchaseReturn({
     const form = useForm({
         supplier_id: '',
         purchase_bill_id: '',
-        warehouse_id: '',
+        warehouse_id: warehouses.length === 1 ? String(warehouses[0].id) : '',
         return_date: today,
         tax_amount: '',
         memo: '',
@@ -68,35 +67,36 @@ export default function CreatePurchaseReturn({
             ),
         [bills, form.data.supplier_id],
     );
-    const itemLabel = (id: string) => {
-        const it = items.find((x) => String(x.id) === id);
-        return it ? `${it.code} — ${it.name}` : '';
-    };
 
     const setSupplier = (v: string) => {
-        form.setData('supplier_id', v);
-        form.setData('purchase_bill_id', '');
+        form.setData((d) => ({ ...d, supplier_id: v, purchase_bill_id: '' }));
         setLines([emptyLine()]);
     };
     const loadBill = (v: string) => {
-        form.setData('purchase_bill_id', v);
         const bill = bills.find((b) => String(b.id) === v);
-        if (bill) {
-            if (bill.warehouse_id)
-                form.setData('warehouse_id', String(bill.warehouse_id));
-            setLines(
-                bill.lines.map((l) => ({
-                    item_id: String(l.item_id),
-                    purchase_bill_line_id: l.id,
-                    quantity: String(l.remaining),
-                })),
-            );
-        }
+        form.setData((d) => ({
+            ...d,
+            purchase_bill_id: v,
+            warehouse_id: bill?.warehouse_id
+                ? String(bill.warehouse_id)
+                : d.warehouse_id,
+        }));
+        setLines(
+            bill
+                ? bill.lines.map((l) => ({
+                      item_id: String(l.item_id),
+                      purchase_bill_line_id: l.id,
+                      quantity: String(l.remaining),
+                  }))
+                : [emptyLine()],
+        );
     };
     const update = (i: number, f: keyof Line, val: string) =>
         setLines(lines.map((l, idx) => (idx === i ? { ...l, [f]: val } : l)));
+    const removeLine = (i: number) =>
+        setLines(lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines);
 
-    const postingError = (form.errors as Record<string, string>).posting;
+    const errors = Object.values(form.errors).filter(Boolean) as string[];
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -115,115 +115,123 @@ export default function CreatePurchaseReturn({
 
     return (
         <>
-            <Head title="Nayi Kharidari Wapsi" />
+            <Head title="Supplier ko Nayi Wapsi" />
             <form
                 onSubmit={submit}
-                className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
+                className="flex h-full flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6"
             >
                 <div>
                     <Button
-                        type="button"
+                        asChild
                         variant="ghost"
                         size="sm"
-                        className="mb-3 -ml-2"
-                        onClick={() => router.visit('/purchase/returns')}
+                        className="mb-2 -ml-2 h-11 md:h-8"
                     >
-                        <ArrowLeft className="size-4" /> Wapas
+                        <Link href="/purchase/returns">
+                            <ArrowLeft className="size-4" /> Wapas
+                        </Link>
                     </Button>
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h1 className="text-2xl font-semibold tracking-tight">
-                            Nayi Kharidari Wapsi
-                        </h1>
+                        <div>
+                            <h1 className="text-2xl font-semibold tracking-tight">
+                                Supplier ko Nayi Wapsi
+                            </h1>
+                            <p className="text-muted-foreground text-sm">
+                                Jo maal supplier ko wapas kiya, woh yahan
+                                likhein.
+                            </p>
+                        </div>
                         <Button
                             type="submit"
+                            className="h-11 w-full sm:w-auto md:h-9"
                             disabled={
                                 form.processing ||
                                 !form.data.supplier_id ||
                                 !form.data.warehouse_id
                             }
                         >
-                            Wapsi Pakka Karein
+                            {form.processing
+                                ? 'Save ho rahi hai…'
+                                : 'Wapsi Pakki Karein'}
                         </Button>
                     </div>
                 </div>
-                {postingError && (
+
+                {errors.length > 0 && (
                     <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {errors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
                     </div>
                 )}
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="bg-card grid gap-4 rounded-2xl border p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label>Supplier</Label>
-                        <Select
+                        <Label htmlFor="pr-supplier">Supplier</Label>
+                        <select
+                            id="pr-supplier"
+                            className={selectClass}
                             value={form.data.supplier_id}
-                            onValueChange={setSupplier}
+                            onChange={(e) => setSupplier(e.target.value)}
                         >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Supplier chunein" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {suppliers.map((s) => (
-                                    <SelectItem key={s.id} value={String(s.id)}>
-                                        {s.code} — {s.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {form.errors.supplier_id && (
-                            <p className="text-destructive text-xs">
-                                {form.errors.supplier_id}
-                            </p>
-                        )}
+                            <option value="">— Supplier chunein —</option>
+                            {suppliers.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {s.name}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Kis bill ke khilaf (optional)</Label>
-                        <Select
+                        <Label htmlFor="pr-bill">
+                            Kis bill ki wapsi?{' '}
+                            <span className="text-muted-foreground font-normal">
+                                (zaroori nahi)
+                            </span>
+                        </Label>
+                        <select
+                            id="pr-bill"
+                            className={selectClass}
                             value={form.data.purchase_bill_id}
-                            onValueChange={loadBill}
+                            onChange={(e) => loadBill(e.target.value)}
                             disabled={!form.data.supplier_id}
                         >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Bina bill ke" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {supplierBills.map((b) => (
-                                    <SelectItem key={b.id} value={String(b.id)}>
-                                        {b.number}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            <option value="">— Bina bill ke —</option>
+                            {supplierBills.map((b) => (
+                                <option key={b.id} value={b.id}>
+                                    {b.number}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Kis Godown se</Label>
-                        <Select
+                        <Label htmlFor="pr-warehouse">
+                            Kis godown se nikla
+                        </Label>
+                        <select
+                            id="pr-warehouse"
+                            className={selectClass}
                             value={form.data.warehouse_id}
-                            onValueChange={(v) =>
-                                form.setData('warehouse_id', v)
+                            onChange={(e) =>
+                                form.setData('warehouse_id', e.target.value)
                             }
                         >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Godown" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {warehouses.map((w) => (
-                                    <SelectItem key={w.id} value={String(w.id)}>
-                                        {w.code} — {w.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {form.errors.warehouse_id && (
-                            <p className="text-destructive text-xs">
-                                {form.errors.warehouse_id}
-                            </p>
-                        )}
+                            <option value="">— Godown chunein —</option>
+                            {warehouses.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                    {w.name}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label>Tareekh</Label>
+                        <Label htmlFor="pr-date">Tareekh</Label>
                         <Input
+                            id="pr-date"
                             type="date"
+                            className="h-11 md:h-9"
                             value={form.data.return_date}
                             onChange={(e) =>
                                 form.setData('return_date', e.target.value)
@@ -232,120 +240,129 @@ export default function CreatePurchaseReturn({
                     </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border">
-                    <table className="w-full min-w-[560px] text-sm">
-                        <thead className="bg-muted/50 text-muted-foreground">
-                            <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[60%]">Maal</th>
-                                <th className="w-40 text-right">Tadaad</th>
-                                <th className="w-10"></th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {lines.map((line, i) => (
-                                <tr
-                                    key={i}
-                                    className="align-top [&>td]:px-3 [&>td]:py-1.5"
-                                >
-                                    <td>
-                                        <Select
-                                            value={line.item_id}
-                                            onValueChange={(v) =>
-                                                update(i, 'item_id', v)
-                                            }
-                                        >
-                                            <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Maal chunein">
-                                                    {itemLabel(line.item_id)}
-                                                </SelectValue>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {items.map((it) => (
-                                                    <SelectItem
-                                                        key={it.id}
-                                                        value={String(it.id)}
-                                                    >
-                                                        {it.code} — {it.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </td>
-                                    <td>
-                                        <Input
-                                            inputMode="decimal"
-                                            className="text-right font-mono tabular-nums"
-                                            value={line.quantity}
-                                            onChange={(e) =>
-                                                update(
-                                                    i,
-                                                    'quantity',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="0"
-                                        />
-                                    </td>
-                                    <td className="text-center">
-                                        {lines.length > 1 && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() =>
-                                                    setLines(
-                                                        lines.filter(
-                                                            (_, idx) =>
-                                                                idx !== i,
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                <Trash2 className="text-muted-foreground size-4" />
-                                            </Button>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot className="border-t">
-                            <tr>
-                                <td colSpan={3} className="px-3 py-2.5">
+                {/* Lines: a small card per line on phone, a table-like row from md up */}
+                <div className="bg-card overflow-hidden rounded-2xl border shadow-sm">
+                    <div
+                        className={`bg-muted/50 text-muted-foreground hidden gap-3 px-3 py-2.5 text-xs font-medium tracking-wide uppercase md:grid ${lineCols}`}
+                    >
+                        <span>Maal</span>
+                        <span className="text-right">Tadaad</span>
+                        <span />
+                    </div>
+                    <div className="divide-y">
+                        {lines.map((line, i) => (
+                            <div
+                                key={i}
+                                className={`grid grid-cols-[minmax(0,1fr)_auto] gap-2 p-3 text-sm md:items-center md:gap-3 md:py-2 ${lineCols}`}
+                            >
+                                <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Maal
+                                    </span>
+                                    <select
+                                        className={selectClass}
+                                        value={line.item_id}
+                                        onChange={(e) =>
+                                            update(i, 'item_id', e.target.value)
+                                        }
+                                        aria-label="Maal"
+                                    >
+                                        <option value="">— Maal chunein —</option>
+                                        {items.map((it) => (
+                                            <option key={it.id} value={it.id}>
+                                                {it.name} ({it.code})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Tadaad
+                                    </span>
+                                    <Input
+                                        inputMode="decimal"
+                                        className="h-11 text-right font-mono tabular-nums md:h-9"
+                                        aria-label="Tadaad"
+                                        value={line.quantity}
+                                        onChange={(e) =>
+                                            update(i, 'quantity', e.target.value)
+                                        }
+                                        placeholder="0"
+                                    />
+                                </div>
+                                <div className="flex items-end justify-end md:items-center">
                                     <Button
                                         type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            setLines([...lines, emptyLine()])
-                                        }
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => removeLine(i)}
+                                        disabled={lines.length === 1}
+                                        className="text-muted-foreground size-11 hover:text-rose-600 md:size-9"
+                                        title="Yeh line hatayein"
+                                        aria-label="Yeh line hatayein"
                                     >
-                                        <Plus className="size-4" /> Aur Maal
+                                        <Trash2 className="size-4" />
                                     </Button>
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-
-                <div className="flex flex-col items-end gap-1.5 text-sm">
-                    <div className="flex w-64 items-center justify-between">
-                        <span className="text-muted-foreground">
-                            Tax jo wapas karna hai
-                        </span>
-                        <Input
-                            inputMode="decimal"
-                            value={form.data.tax_amount}
-                            onChange={(e) =>
-                                form.setData('tax_amount', e.target.value)
-                            }
-                            className="h-8 w-32 text-right font-mono"
-                            placeholder="0.00"
-                        />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="border-t p-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-11 gap-1.5 md:h-8"
+                            onClick={() => setLines([...lines, emptyLine()])}
+                        >
+                            <Plus className="size-4" /> Aur maal daalein
+                        </Button>
                     </div>
                 </div>
-                <p className="text-muted-foreground text-xs">
-                    Maal chune hue godown se nikal jayega; stock aur tax wapas
-                    ho jayega aur supplier ka dena (udhaar) kam ho jayega.
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="pr-memo">
+                            Note{' '}
+                            <span className="text-muted-foreground font-normal">
+                                (zaroori nahi)
+                            </span>
+                        </Label>
+                        <Input
+                            id="pr-memo"
+                            className="h-11 md:h-9"
+                            value={form.data.memo}
+                            onChange={(e) =>
+                                form.setData('memo', e.target.value)
+                            }
+                            placeholder="Maslan: maal ghalat aaya tha"
+                        />
+                    </div>
+                    <div className="flex flex-col items-end gap-1.5 text-sm">
+                        <div className="flex w-full max-w-72 items-center justify-between gap-3">
+                            <Label
+                                htmlFor="pr-tax"
+                                className="text-muted-foreground font-normal"
+                            >
+                                Tax jo wapas lena hai{' '}
+                                <span className="text-xs">(agar ho)</span>
+                            </Label>
+                            <Input
+                                id="pr-tax"
+                                inputMode="decimal"
+                                value={form.data.tax_amount}
+                                onChange={(e) =>
+                                    form.setData('tax_amount', e.target.value)
+                                }
+                                className="h-11 w-32 text-right font-mono md:h-8"
+                                placeholder="0.00"
+                            />
+                        </div>
+                    </div>
+                </div>
+                <p className="text-muted-foreground pb-6 text-xs">
+                    Pakka karne par: maal chune hue godown se nikal jayega, aur
+                    supplier ko dena (udhaar) itna kam ho jayega.
                 </p>
             </form>
         </>

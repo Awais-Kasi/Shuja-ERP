@@ -20,12 +20,30 @@ use Inertia\Response;
 
 class PurchaseBillController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        // Filters stay in the URL (?q=&from=&to=) so the pager keeps them.
+        $q = is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '';
+        $from = $this->dateFilter($request, 'from');
+        $to = $this->dateFilter($request, 'to');
+
         $bills = PurchaseBill::query()
             ->with('supplier:id,code,name')
+            ->when($q !== '', function ($query) use ($q) {
+                // LOWER(..) LIKE works the same on Postgres and SQLite (like global search).
+                $needle = '%'.mb_strtolower($q).'%';
+                $query->where(fn ($w) => $w
+                    ->whereRaw('LOWER(number) LIKE ?', [$needle])
+                    ->orWhereRaw('LOWER(supplier_invoice_no) LIKE ?', [$needle])
+                    ->orWhereHas('supplier', fn ($s) => $s
+                        ->whereRaw('LOWER(name) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(code) LIKE ?', [$needle])));
+            })
+            ->when($from, fn ($query) => $query->whereDate('bill_date', '>=', $from))
+            ->when($to, fn ($query) => $query->whereDate('bill_date', '<=', $to))
             ->orderByDesc('bill_date')->orderByDesc('id')
             ->paginate(20)
+            ->withQueryString()
             ->through(fn (PurchaseBill $b) => [
                 'id' => $b->id,
                 'number' => $b->number,
@@ -34,9 +52,24 @@ class PurchaseBillController extends Controller
                 'supplier' => $b->supplier->name,
                 'status' => $b->status,
                 'total' => (float) $b->total,
+                'balance' => $b->status === 'posted' ? round($b->outstanding(), 2) : 0.0,
             ]);
 
-        return Inertia::render('purchase/bills/index', ['bills' => $bills]);
+        return Inertia::render('purchase/bills/index', [
+            'bills' => $bills,
+            'filters' => ['q' => $q, 'from' => $from, 'to' => $to],
+        ]);
+    }
+
+    /** A real Y-m-d date from the query string, or null when missing/garbled. */
+    private function dateFilter(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+        if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return null;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 
     public function create(Request $request, TenantManager $tenant): Response
@@ -146,7 +179,7 @@ class PurchaseBillController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('purchase.bills.show', $bill)->with('success', "Bill {$bill->number} posted.");
+        return redirect()->route('purchase.bills.show', $bill)->with('success', "Bill {$bill->number} pakka ho gaya.");
     }
 
     public function show(PurchaseBill $bill): Response

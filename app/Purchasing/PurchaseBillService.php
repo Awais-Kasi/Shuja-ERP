@@ -31,19 +31,19 @@ class PurchaseBillService
     public function post(PurchaseBill $bill): PurchaseBill
     {
         if ($bill->isPosted()) {
-            throw new PurchasingException('This bill is already posted.');
+            throw new PurchasingException('Yeh bill pehle hi pakka ho chuka hai.');
         }
 
         $bill->load('lines', 'supplier');
         if ($bill->lines->isEmpty()) {
-            throw new PurchasingException('Add at least one line before posting.');
+            throw new PurchasingException('Kam az kam ek cheez daalein.');
         }
 
         $payable = $bill->supplier->payable_account_id
             ? Account::find($bill->supplier->payable_account_id)
             : Account::where('control_type', 'ap')->first();
         if (! $payable) {
-            throw new PurchasingException('No Accounts Payable control account is configured.');
+            throw new PurchasingException('Supplier ke udhaar ka khata (Accounts Payable) nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($bill, $payable) {
@@ -65,7 +65,7 @@ class PurchaseBillService
                 } elseif ($line->account_id) {
                     $charges[$line->account_id] = round(($charges[$line->account_id] ?? 0) + $amount, 4);
                 } else {
-                    throw new PurchasingException('Each bill line needs either an item or an account.');
+                    throw new PurchasingException('Har line mein maal ya khata chunein.');
                 }
             }
 
@@ -77,7 +77,7 @@ class PurchaseBillService
             if ($grniAmount > 0.005) {
                 $grni = Account::where('control_type', 'grni')->first();
                 if (! $grni) {
-                    throw new PurchasingException('No GRNI control account is configured.');
+                    throw new PurchasingException('Maal-aamad ka khata (GRNI) nahi mila — admin se rabta karein.');
                 }
                 // Clear the base accrual: convert the goods portion at the bill rate.
                 $lines[] = LedgerLine::debit($grni->id, round($grniAmount * $rate, 4), 'Clear goods received');
@@ -90,29 +90,32 @@ class PurchaseBillService
             if ($tax > 0.005) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'asset')->first();
                 if (! $taxAccount) {
-                    throw new PurchasingException('No input-tax control account is configured.');
+                    throw new PurchasingException('Input tax ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = new LedgerLine($taxAccount->id, debit: $tax, description: 'Input tax', currency: $currency, fxRate: $rate);
             }
 
+            $number = $this->allocateNumber();
+
+            // Shown as the "Tafseel" on the supplier's Khata, so name our bill and their parchi.
             $lines[] = new LedgerLine(
                 accountId: $payable->id,
                 credit: $total,
-                description: "Bill {$bill->supplier_invoice_no}",
+                description: $bill->supplier_invoice_no
+                    ? "Khareed bill {$number} (parchi {$bill->supplier_invoice_no})"
+                    : "Khareed bill {$number}",
                 currency: $currency,
                 fxRate: $rate,
                 partyType: $bill->supplier->getMorphClass(),
                 partyId: $bill->supplier->id,
             );
 
-            $number = $this->allocateNumber();
-
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $bill->bill_date->toDateString(),
                 lines: $lines,
                 type: 'purchase_bill',
                 reference: $number,
-                memo: $bill->memo ?: "Purchase bill {$number}",
+                memo: $bill->memo ?: "Khareed bill {$number}",
                 source: $bill,
             ));
 

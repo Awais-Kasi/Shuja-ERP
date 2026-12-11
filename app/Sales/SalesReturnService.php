@@ -37,19 +37,19 @@ class SalesReturnService
     public function post(SalesReturn $return): SalesReturn
     {
         if ($return->status !== 'draft') {
-            throw new SalesException('This return is already posted.');
+            throw new SalesException('Yeh wapsi pehle hi darj ho chuki hai.');
         }
 
         $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse');
         if ($return->lines->isEmpty()) {
-            throw new SalesException('Add at least one line before posting.');
+            throw new SalesException('Kam az kam ek cheez daalein.');
         }
 
         $receivable = $return->customer->receivable_account_id
             ? Account::find($return->customer->receivable_account_id)
             : Account::where('control_type', 'ar')->first();
         if (! $receivable) {
-            throw new SalesException('No Accounts Receivable control account is configured.');
+            throw new SalesException('Gahak ke udhaar ka khata (Accounts Receivable) nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($return, $receivable) {
@@ -66,10 +66,10 @@ class SalesReturnService
                 $item = $line->item;
                 $qty = (float) $line->quantity;
                 if ($qty <= 0) {
-                    throw new SalesException('Return quantities must be positive.');
+                    throw new SalesException('Wapsi ki tadaad zero se zyada honi chahiye.');
                 }
                 if (! $item->inventory_account_id) {
-                    throw new SalesException("Item {$item->code} has no inventory account mapped.");
+                    throw new SalesException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
                 // Cap against the invoice line and record the return.
@@ -79,7 +79,7 @@ class SalesReturnService
                     if ($il) {
                         $remaining = round((float) $il->quantity - (float) $il->returned_qty, 4);
                         if ($qty - $remaining > self::EPSILON) {
-                            throw new SalesException("Cannot return {$qty} of {$item->code}: only {$remaining} remain on the invoice.");
+                            throw new SalesException("{$item->name}: is bill se sirf {$remaining} wapas ho sakte hain, aap {$qty} wapas kar rahe hain.");
                         }
                         $il->update(['returned_qty' => round((float) $il->returned_qty + $qty, 4)]);
                     }
@@ -88,7 +88,7 @@ class SalesReturnService
                 $cost = round($qty * $unitCost, 4);
                 $this->inventory->receive($item, $return->warehouse, $qty, $unitCost, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $return,
-                    'voucher_no' => $number, 'remarks' => 'Sales return',
+                    'voucher_no' => $number, 'remarks' => 'Gahak se wapsi',
                 ]);
 
                 $amount = round($qty * (float) $line->rate, 4);
@@ -99,7 +99,7 @@ class SalesReturnService
                 $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
                 $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
                 if (! $revenueAccount || ! $cogsAccount) {
-                    throw new SalesException("Item {$item->code} needs revenue and COGS accounts.");
+                    throw new SalesException("{$item->name} ke bikri / laagat ke khate set nahi — admin se rabta karein.");
                 }
                 $revenueByAccount[$revenueAccount] = round(($revenueByAccount[$revenueAccount] ?? 0) + $amount, 4);
                 $cogsByAccount[$cogsAccount] = round(($cogsByAccount[$cogsAccount] ?? 0) + $cost, 4);
@@ -118,11 +118,11 @@ class SalesReturnService
             if ($tax > self::EPSILON) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'liability')->first();
                 if (! $taxAccount) {
-                    throw new SalesException('No output-tax control account is configured.');
+                    throw new SalesException('Sales tax ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::debit($taxAccount->id, $tax, 'Output tax reversed');
             }
-            $lines[] = new LedgerLine(accountId: $receivable->id, credit: $total, description: "Credit note {$number}", partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
+            $lines[] = new LedgerLine(accountId: $receivable->id, credit: $total, description: "Gahak se wapsi {$number}", partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
             foreach ($inventoryByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
                     $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Inventory returned');
@@ -136,7 +136,7 @@ class SalesReturnService
 
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date, lines: $lines, type: 'sales_return', reference: $number,
-                memo: $return->memo ?: "Sales return {$number}", source: $return,
+                memo: $return->memo ?: "Gahak se wapsi {$number}", source: $return,
             ));
             $this->inventory->stampJournal($return, $journal->id);
 
@@ -153,10 +153,10 @@ class SalesReturnService
     public function reverse(SalesReturn $return): SalesReturn
     {
         if ($return->isReversed()) {
-            throw new SalesException('This return is already reversed.');
+            throw new SalesException('Yeh wapsi pehle hi cancel ho chuki hai.');
         }
         if (! $return->isPosted()) {
-            throw new SalesException('Only a posted return can be reversed.');
+            throw new SalesException('Sirf pakki wapsi hi cancel ho sakti hai.');
         }
 
         $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse');
@@ -164,7 +164,7 @@ class SalesReturnService
         return DB::transaction(function () use ($return) {
             $locked = SalesReturn::whereKey($return->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new SalesException('This return can no longer be reversed.');
+                throw new SalesException('Yeh wapsi ab cancel nahi ho sakti.');
             }
 
             $receivable = $return->customer->receivable_account_id
@@ -185,7 +185,7 @@ class SalesReturnService
                 // Take the restocked goods back out at current cost.
                 $out = $this->inventory->issue($item, $return->warehouse, $qty, [
                     'posting_date' => $date, 'entry_type' => 'issue', 'source' => $return,
-                    'voucher_no' => $return->number, 'remarks' => 'Sales return reversal',
+                    'voucher_no' => $return->number, 'remarks' => 'Gahak se wapsi cancel',
                 ]);
                 $sleIds[] = $out->id;
                 $cost = abs((float) $out->value);
@@ -219,7 +219,7 @@ class SalesReturnService
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'liability')->first();
                 $lines[] = LedgerLine::credit($taxAccount->id, $tax, 'Output tax restored');
             }
-            $lines[] = new LedgerLine(accountId: $receivable->id, debit: $total, description: "Credit note {$return->number} reversed", partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
+            $lines[] = new LedgerLine(accountId: $receivable->id, debit: $total, description: "Gahak se wapsi {$return->number} cancel", partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
             foreach ($inventoryByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
                     $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Inventory relieved');
@@ -233,7 +233,7 @@ class SalesReturnService
 
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date, lines: $lines, type: 'sales_return_reversal', reference: $return->number,
-                memo: "Reversal of sales return {$return->number}", source: $return,
+                memo: "Gahak se wapsi {$return->number} cancel", source: $return,
             ));
             StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journal->id]);
 

@@ -1,20 +1,15 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { AlertTriangle, ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { useAppMode } from '@/hooks/use-app-mode';
+import { adjustmentReasonLabel } from '@/lib/labels';
 
 type Item = { id: number; code: string; name: string };
 type Warehouse = { id: number; code: string; name: string };
-type Account = { id: number; label: string };
+type Account = { id: number; code?: string; label: string };
 
 type Line = {
     item_id: string;
@@ -24,21 +19,45 @@ type Line = {
     description: string;
 };
 
-const emptyLine = (): Line => ({
+const emptyLine = (warehouseId = ''): Line => ({
     item_id: '',
-    warehouse_id: '',
+    warehouse_id: warehouseId,
     quantity: '',
     rate: '',
     description: '',
 });
 
 const REASONS = ['adjustment', 'opening', 'damage', 'count'];
-const REASON_LABELS: Record<string, string> = {
-    adjustment: 'Durusti',
-    opening: 'Shuruaati stock',
-    damage: 'Nuqsaan / Tuta',
-    count: 'Ginti',
+
+/**
+ * The usual "dusra khata" (offset account) for each reason, by chart code, so
+ * Aasaan mode never has to ask for a GL account:
+ *  - opening stock → 3100 Owner's Capital (the owner's own maal brought in)
+ *  - damage / count / durusti → 5500 Inventory Variance (stock gain / loss)
+ */
+const DEFAULT_OFFSET_CODE: Record<string, string> = {
+    adjustment: '5500',
+    opening: '3100',
+    damage: '5500',
+    count: '5500',
 };
+
+/** One plain line under "Wajah" saying how to fill the quantities. */
+const REASON_HINT: Record<string, string> = {
+    adjustment:
+        'Stock sahi karne ke liye: barhana ho to plus (+), ghatana ho to minus (−) tadaad likhein.',
+    opening:
+        'Pehle se pada maal pehli dafa system mein daalein: plus (+) tadaad aur us ka rate.',
+    damage: 'Toota / kharab maal stock se nikaalein: tadaad minus (−) mein likhein, jaise −5.',
+    count: 'Ginti mein farq: zyada nikla to plus (+), kam nikla to minus (−) likhein.',
+};
+
+const selectClass =
+    'border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:h-9';
+
+/** Same columns for the line header and every line (from md up; a small card on phone). */
+const lineCols =
+    'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_7rem_7rem_minmax(0,1fr)_2.25rem]';
 
 export default function CreateAdjustment({
     items,
@@ -51,6 +70,19 @@ export default function CreateAdjustment({
     accounts: Account[];
     today: string;
 }) {
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
+
+    /** The usual khata for a reason ('' when this company's chart doesn't have it). */
+    const defaultOffsetId = (reason: string): string => {
+        const code = DEFAULT_OFFSET_CODE[reason];
+        const account = code
+            ? accounts.find((a) => a.code === code)
+            : undefined;
+        return account ? String(account.id) : '';
+    };
+    const firstWarehouse = warehouses[0] ? String(warehouses[0].id) : '';
+
     const form = useForm<{
         adjustment_date: string;
         reason: string;
@@ -60,9 +92,9 @@ export default function CreateAdjustment({
     }>({
         adjustment_date: today,
         reason: 'adjustment',
-        offset_account_id: '',
+        offset_account_id: defaultOffsetId('adjustment'),
         memo: '',
-        lines: [emptyLine()],
+        lines: [emptyLine(firstWarehouse)],
     });
 
     const lines = form.data.lines;
@@ -71,255 +103,320 @@ export default function CreateAdjustment({
         setLines(
             lines.map((l, idx) => (idx === i ? { ...l, [field]: value } : l)),
         );
+    const addLine = () =>
+        setLines([
+            ...lines,
+            emptyLine(lines[lines.length - 1]?.warehouse_id ?? firstWarehouse),
+        ]);
+    const removeLine = (i: number) =>
+        setLines(lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines);
+
+    const pickReason = (reason: string) =>
+        form.setData((d) => ({
+            ...d,
+            reason,
+            // Follow the reason's usual khata — unless one was picked by hand.
+            offset_account_id:
+                !d.offset_account_id ||
+                d.offset_account_id === defaultOffsetId(d.reason)
+                    ? defaultOffsetId(reason) || d.offset_account_id
+                    : d.offset_account_id,
+        }));
+
+    // Aasaan mode: the khata is picked automatically from the reason. The
+    // picker only shows when this company's chart has no usual khata for it.
+    const autoOffset =
+        form.data.offset_account_id !== '' &&
+        form.data.offset_account_id === defaultOffsetId(form.data.reason);
+    const showOffsetPicker = !simple || !autoOffset;
+
+    // "Nuqsaan" with a plus quantity would ADD stock — almost always a slip.
+    const damageWithPlus =
+        form.data.reason === 'damage' &&
+        lines.some((l) => (parseFloat(l.quantity) || 0) > 0);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.post('/inventory/adjustments');
     };
 
-    const postingError = (form.errors as Record<string, string>).posting;
+    const errors = Object.values(form.errors).filter(Boolean) as string[];
 
     return (
         <>
             <Head title="Nayi Stock Durusti" />
             <form
                 onSubmit={submit}
-                className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6"
+                className="flex h-full flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6"
             >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Nayi Stock Durusti
-                    </h1>
-                    <Button type="submit" disabled={form.processing}>
-                        Durusti Pakka Karein
+                <div>
+                    <Button
+                        asChild
+                        variant="ghost"
+                        size="sm"
+                        className="mb-2 -ml-2 h-11 md:h-8"
+                    >
+                        <Link href="/inventory/adjustments">
+                            <ArrowLeft className="size-4" /> Wapas
+                        </Link>
                     </Button>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h1 className="text-2xl font-semibold tracking-tight">
+                            Nayi Stock Durusti
+                        </h1>
+                        <Button
+                            type="submit"
+                            disabled={form.processing}
+                            className="h-11 w-full sm:w-auto md:h-9"
+                        >
+                            {form.processing
+                                ? 'Save ho rahi hai…'
+                                : 'Durusti Pakki Karein'}
+                        </Button>
+                    </div>
                 </div>
 
-                {postingError && (
+                {errors.length > 0 && (
                     <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {errors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
                     </div>
                 )}
 
-                <div className="grid gap-4 sm:grid-cols-4">
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="date">Tareekh</Label>
+                <div className="bg-card grid gap-4 rounded-2xl border p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid content-start gap-1.5">
+                        <Label htmlFor="adj-date">Tareekh</Label>
                         <Input
-                            id="date"
+                            id="adj-date"
                             type="date"
+                            className="h-11 md:h-9"
                             value={form.data.adjustment_date}
                             onChange={(e) =>
                                 form.setData('adjustment_date', e.target.value)
                             }
                         />
                     </div>
-                    <div className="grid gap-1.5">
-                        <Label>Wajah</Label>
-                        <Select
+                    <div className="grid content-start gap-1.5">
+                        <Label htmlFor="adj-reason">Wajah</Label>
+                        <select
+                            id="adj-reason"
+                            className={selectClass}
                             value={form.data.reason}
-                            onValueChange={(v) => form.setData('reason', v)}
+                            onChange={(e) => pickReason(e.target.value)}
                         >
-                            <SelectTrigger>
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {REASONS.map((r) => (
-                                    <SelectItem key={r} value={r}>
-                                        {REASON_LABELS[r] ?? r}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            {REASONS.map((r) => (
+                                <option key={r} value={r}>
+                                    {adjustmentReasonLabel(r)}
+                                </option>
+                            ))}
+                        </select>
+                        <p className="text-muted-foreground text-xs">
+                            {REASON_HINT[form.data.reason]}
+                        </p>
                     </div>
-                    <div className="grid gap-1.5">
-                        <Label>Dusra Khata</Label>
-                        <Select
-                            value={form.data.offset_account_id}
-                            onValueChange={(v) =>
-                                form.setData('offset_account_id', v)
-                            }
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Khata chunein" />
-                            </SelectTrigger>
-                            <SelectContent>
+                    {showOffsetPicker && (
+                        <div className="grid content-start gap-1.5">
+                            <Label htmlFor="adj-offset">Dusra Khata</Label>
+                            <select
+                                id="adj-offset"
+                                className={selectClass}
+                                value={form.data.offset_account_id}
+                                onChange={(e) =>
+                                    form.setData(
+                                        'offset_account_id',
+                                        e.target.value,
+                                    )
+                                }
+                            >
+                                <option value="">— Khata chunein —</option>
                                 {accounts.map((a) => (
-                                    <SelectItem key={a.id} value={String(a.id)}>
+                                    <option key={a.id} value={a.id}>
                                         {a.label}
-                                    </SelectItem>
+                                    </option>
                                 ))}
-                            </SelectContent>
-                        </Select>
-                        {form.errors.offset_account_id && (
-                            <p className="text-destructive text-xs">
-                                {form.errors.offset_account_id}
-                            </p>
-                        )}
-                    </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="memo">Tafseel</Label>
+                            </select>
+                        </div>
+                    )}
+                    <div
+                        className={`grid content-start gap-1.5 ${showOffsetPicker ? '' : 'lg:col-span-2'}`}
+                    >
+                        <Label htmlFor="adj-memo">
+                            Note{' '}
+                            <span className="text-muted-foreground font-normal">
+                                (zaroori nahi)
+                            </span>
+                        </Label>
                         <Input
-                            id="memo"
+                            id="adj-memo"
+                            className="h-11 md:h-9"
                             value={form.data.memo}
                             onChange={(e) =>
                                 form.setData('memo', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Maslan: barish mein bori geeli ho gayi"
                         />
                     </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border">
-                    <table className="w-full min-w-[820px] text-sm">
-                        <thead className="bg-muted/50 text-muted-foreground">
-                            <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-[28%]">Maal</th>
-                                <th className="w-40">Godown</th>
-                                <th className="w-32 text-right">Tadaad</th>
-                                <th className="w-32 text-right">Rate</th>
-                                <th>Tafseel</th>
-                                <th className="w-10"></th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {lines.map((line, i) => (
-                                <tr
-                                    key={i}
-                                    className="align-top [&>td]:px-3 [&>td]:py-1.5"
-                                >
-                                    <td>
-                                        <Select
-                                            value={line.item_id}
-                                            onValueChange={(v) =>
-                                                update(i, 'item_id', v)
-                                            }
-                                        >
-                                            <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="Maal chunein" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {items.map((it) => (
-                                                    <SelectItem
-                                                        key={it.id}
-                                                        value={String(it.id)}
-                                                    >
-                                                        <span className="font-mono text-xs">
-                                                            {it.code}
-                                                        </span>{' '}
-                                                        {it.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </td>
-                                    <td>
-                                        <Select
-                                            value={line.warehouse_id}
-                                            onValueChange={(v) =>
-                                                update(i, 'warehouse_id', v)
-                                            }
-                                        >
-                                            <SelectTrigger className="w-full">
-                                                <SelectValue placeholder="—" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {warehouses.map((w) => (
-                                                    <SelectItem
-                                                        key={w.id}
-                                                        value={String(w.id)}
-                                                    >
-                                                        {w.code} — {w.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </td>
-                                    <td>
-                                        <Input
-                                            inputMode="decimal"
-                                            className="text-right font-mono tabular-nums"
-                                            value={line.quantity}
-                                            onChange={(e) =>
-                                                update(
-                                                    i,
-                                                    'quantity',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="±0"
-                                        />
-                                    </td>
-                                    <td>
-                                        <Input
-                                            inputMode="decimal"
-                                            className="text-right font-mono tabular-nums"
-                                            value={line.rate}
-                                            onChange={(e) =>
-                                                update(
-                                                    i,
-                                                    'rate',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="0.00"
-                                        />
-                                    </td>
-                                    <td>
-                                        <Input
-                                            value={line.description}
-                                            onChange={(e) =>
-                                                update(
-                                                    i,
-                                                    'description',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="—"
-                                        />
-                                    </td>
-                                    <td className="text-center">
-                                        {lines.length > 1 && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() =>
-                                                    setLines(
-                                                        lines.filter(
-                                                            (_, idx) =>
-                                                                idx !== i,
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                <Trash2 className="text-muted-foreground size-4" />
-                                            </Button>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot className="border-t">
-                            <tr>
-                                <td colSpan={6} className="px-3 py-2.5">
+                {damageWithPlus && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                        <p>
+                            Nuqsaan mein tadaad minus (−) mein likhein, jaise −5.
+                            Plus (+) likhne se stock <b>barh</b> jayega.
+                        </p>
+                    </div>
+                )}
+
+                {/* Lines: a small card per line on phone, a table-like row from md up */}
+                <div className="bg-card overflow-hidden rounded-2xl border shadow-sm">
+                    <div
+                        className={`bg-muted/50 text-muted-foreground hidden gap-3 px-3 py-2.5 text-xs font-medium tracking-wide uppercase md:grid ${lineCols}`}
+                    >
+                        <span>Maal</span>
+                        <span>Godown</span>
+                        <span className="text-right">Tadaad (±)</span>
+                        <span className="text-right">Rate</span>
+                        <span>Tafseel</span>
+                        <span />
+                    </div>
+                    <div className="divide-y">
+                        {lines.map((line, i) => (
+                            <div
+                                key={i}
+                                className={`grid grid-cols-2 gap-2 p-3 text-sm md:items-center md:gap-3 md:py-2 ${lineCols}`}
+                            >
+                                <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Maal
+                                    </span>
+                                    <select
+                                        className={selectClass}
+                                        value={line.item_id}
+                                        onChange={(e) =>
+                                            update(i, 'item_id', e.target.value)
+                                        }
+                                        aria-label="Maal"
+                                    >
+                                        <option value="">— Maal chunein —</option>
+                                        {items.map((it) => (
+                                            <option key={it.id} value={it.id}>
+                                                {it.name} ({it.code})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Godown
+                                    </span>
+                                    <select
+                                        className={selectClass}
+                                        value={line.warehouse_id}
+                                        onChange={(e) =>
+                                            update(
+                                                i,
+                                                'warehouse_id',
+                                                e.target.value,
+                                            )
+                                        }
+                                        aria-label="Godown"
+                                    >
+                                        <option value="">— Godown —</option>
+                                        {warehouses.map((w) => (
+                                            <option key={w.id} value={w.id}>
+                                                {w.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Tadaad (±)
+                                    </span>
+                                    <Input
+                                        inputMode="decimal"
+                                        className="h-11 text-right font-mono tabular-nums md:h-9"
+                                        aria-label="Tadaad"
+                                        value={line.quantity}
+                                        onChange={(e) =>
+                                            update(i, 'quantity', e.target.value)
+                                        }
+                                        placeholder="±0"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Rate
+                                    </span>
+                                    <Input
+                                        inputMode="decimal"
+                                        className="h-11 text-right font-mono tabular-nums md:h-9"
+                                        aria-label="Rate"
+                                        value={line.rate}
+                                        onChange={(e) =>
+                                            update(i, 'rate', e.target.value)
+                                        }
+                                        placeholder="0.00"
+                                    />
+                                </div>
+                                <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
+                                    <span className="text-muted-foreground text-xs md:hidden">
+                                        Tafseel{' '}
+                                        <span className="font-normal">
+                                            (zaroori nahi)
+                                        </span>
+                                    </span>
+                                    <Input
+                                        className="h-11 md:h-9"
+                                        aria-label="Tafseel"
+                                        value={line.description}
+                                        onChange={(e) =>
+                                            update(
+                                                i,
+                                                'description',
+                                                e.target.value,
+                                            )
+                                        }
+                                        placeholder="—"
+                                    />
+                                </div>
+                                <div className="col-span-2 flex justify-end md:col-span-1 md:items-center">
                                     <Button
                                         type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            setLines([...lines, emptyLine()])
-                                        }
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => removeLine(i)}
+                                        disabled={lines.length === 1}
+                                        className="text-muted-foreground size-11 hover:text-rose-600 md:size-9"
+                                        title="Yeh line hatayein"
+                                        aria-label="Yeh line hatayein"
                                     >
-                                        <Plus className="size-4" /> Aur Maal
+                                        <Trash2 className="size-4" />
                                     </Button>
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="border-t p-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-11 gap-1.5 md:h-8"
+                            onClick={addLine}
+                        >
+                            <Plus className="size-4" /> Aur maal daalein
+                        </Button>
+                    </div>
                 </div>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground pb-6 text-xs">
                     Plus (+) tadaad stock barhaati hai (is rate par); minus (−)
-                    tadaad stock kam karti hai.
+                    tadaad stock kam karti hai (pichli laagat par — rate ki
+                    zaroorat nahi).
                 </p>
             </form>
         </>

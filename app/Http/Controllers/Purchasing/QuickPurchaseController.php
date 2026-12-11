@@ -61,7 +61,7 @@ class QuickPurchaseController extends Controller
             'supplier_invoice_no' => ['nullable', 'string', 'max:100'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', Rule::exists('items', 'id')->where('company_id', $tenant->id())],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'amount_paid' => ['nullable', 'numeric', 'min:0'],
@@ -133,7 +133,7 @@ class QuickPurchaseController extends Controller
             $bill->delete();
 
             return redirect()->route('purchase.receipts.show', $grn)
-                ->with('error', "Maal to aa gaya (GRN {$grn->number}), lekin bill nahi bana ({$e->getMessage()}). Baraye meharbani bill alag se banayein.");
+                ->with('error', "Maal stock mein aa gaya ({$grn->number}), lekin bill nahi bana ({$e->getMessage()}). Khareed ke Bill mein ja kar bill alag se banayein.");
         }
 
         // 3) Optionally pay the supplier now, against this bill.
@@ -152,7 +152,7 @@ class QuickPurchaseController extends Controller
                         'amount' => $paid,
                         'currency' => $tenant->get()->base_currency,
                         'fx_rate' => 1,
-                        'memo' => "Quick purchase {$bill->number}",
+                        'memo' => "Khareed {$bill->number} ka paisa",
                         'status' => 'draft',
                         'created_by' => optional(auth()->user())->id,
                     ]);
@@ -170,10 +170,10 @@ class QuickPurchaseController extends Controller
                 $payments->post($payment);
             } catch (PaymentException|PostingException $e) {
                 return redirect()->route('purchase.bills.show', $bill)
-                    ->with('error', "Bill {$bill->number} ban gaya, lekin payment nahi laga ({$e->getMessage()}). Supplier Payments se alag se dein.");
+                    ->with('error', "Khareed {$bill->number} pakki ho gayi, lekin paisa darj nahi hua ({$e->getMessage()}). Paisa Diya se dobara darj karein.");
             }
         }
 
-        return redirect()->route('purchase.bills.show', $bill)->with('success', "Khareed {$bill->number} mukammal.");
+        return redirect()->route('purchase.bills.show', $bill)->with('success', "Khareed {$bill->number} pakki ho gayi.");
     }
 }

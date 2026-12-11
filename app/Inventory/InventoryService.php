@@ -81,9 +81,15 @@ class InventoryService
         $available = (float) $balance->quantity;
 
         if ($qty > $available + 1e-9 && ! $this->allowsNegativeStock()) {
-            throw new InventoryException(
-                "Insufficient stock for {$item->code} in {$warehouse->code}: have ".rtrim(rtrim(number_format($available, 4), '0'), '.').", need {$qty}."
-            );
+            // Plain Roman-Urdu with the names the owner knows (not codes), e.g.
+            // "Shopper 12x16 ka stock kam hai: Main Godown mein sirf 2 hai, aap 5 nikal rahe hain."
+            throw new InventoryException(sprintf(
+                '%s ka stock kam hai: %s mein sirf %s hai, aap %s nikal rahe hain.',
+                $item->name ?: $item->code,
+                $warehouse->name ?: $warehouse->code,
+                self::plainQty($available),
+                self::plainQty($qty),
+            ));
         }
 
         $value = $method === ValuationMethod::Fifo
@@ -317,6 +323,12 @@ class InventoryService
             ->where('source_type', $source->getMorphClass())
             ->where('source_id', $source->getKey())
             ->update(['journal_id' => $journalId]);
+    }
+
+    /** A quantity for a message without useless decimals: 2.0000 → "2", 2.5 → "2.5", 1250 → "1,250". */
+    private static function plainQty(float $qty): string
+    {
+        return rtrim(rtrim(number_format($qty, 4), '0'), '.');
     }
 
     private function allowsNegativeStock(): bool

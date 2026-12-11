@@ -35,19 +35,19 @@ class SalesInvoiceService
     public function post(SalesInvoice $invoice): SalesInvoice
     {
         if ($invoice->isPosted()) {
-            throw new SalesException('This invoice is already posted.');
+            throw new SalesException('Yeh bill pehle hi pakka ho chuka hai.');
         }
 
         $invoice->load('lines.item', 'customer', 'warehouse');
         if ($invoice->lines->isEmpty()) {
-            throw new SalesException('Add at least one line before posting.');
+            throw new SalesException('Kam az kam ek cheez daalein.');
         }
 
         $receivable = $invoice->customer->receivable_account_id
             ? Account::find($invoice->customer->receivable_account_id)
             : Account::where('control_type', 'ar')->first();
         if (! $receivable) {
-            throw new SalesException('No Accounts Receivable control account is configured.');
+            throw new SalesException('Gahak ke udhaar ka khata (Accounts Receivable) nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($invoice, $receivable) {
@@ -70,7 +70,7 @@ class SalesInvoiceService
             foreach ($invoice->lines as $line) {
                 $item = $line->item;
                 if (! $item->inventory_account_id) {
-                    throw new SalesException("Item {$item->code} has no inventory account mapped.");
+                    throw new SalesException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
                 // Relieve stock at valued cost.
@@ -90,7 +90,7 @@ class SalesInvoiceService
                 $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
                 $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
                 if (! $revenueAccount || ! $cogsAccount) {
-                    throw new SalesException("Item {$item->code} needs revenue and COGS accounts (or defaults 4100/5100).");
+                    throw new SalesException("{$item->name} ke bikri / laagat ke khate set nahi (ya 4100/5100) — admin se rabta karein.");
                 }
 
                 $amount = round((float) $line->amount, 4);
@@ -111,7 +111,7 @@ class SalesInvoiceService
             $lines[] = new LedgerLine(
                 accountId: $receivable->id,
                 debit: $total,
-                description: "Invoice {$number}",
+                description: "Bikri bill {$number}",
                 currency: $currency,
                 fxRate: $rate,
                 partyType: $invoice->customer->getMorphClass(),
@@ -125,7 +125,7 @@ class SalesInvoiceService
             if ($tax > 0.005) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'liability')->first();
                 if (! $taxAccount) {
-                    throw new SalesException('No output-tax control account is configured.');
+                    throw new SalesException('Sales tax ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = new LedgerLine($taxAccount->id, credit: $tax, description: 'Output tax', currency: $currency, fxRate: $rate);
             }
@@ -145,7 +145,7 @@ class SalesInvoiceService
                 lines: $lines,
                 type: 'sales_invoice',
                 reference: $number,
-                memo: $invoice->memo ?: "Sales invoice {$number}",
+                memo: $invoice->memo ?: "Bikri bill {$number}",
                 source: $invoice,
             ));
 

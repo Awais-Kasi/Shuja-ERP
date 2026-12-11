@@ -23,7 +23,7 @@ function readCookie(name: string): string {
 }
 
 /**
- * "+ Naya Customer / Supplier" — a tiny inline create (Naam + Phone only) that
+ * "+ Naya Gahak / Supplier" — a tiny inline create (Naam + Phone only) that
  * posts to a JSON endpoint and hands the new party back via onCreated, WITHOUT an
  * Inertia visit — so a half-filled Quick Sale/Purchase is never lost. Auto-coded
  * on the server.
@@ -41,7 +41,7 @@ export function NewPartyDialog({
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
-    const label = kind === 'customer' ? 'Customer' : 'Supplier';
+    const label = kind === 'customer' ? 'Gahak' : 'Supplier';
     const url =
         kind === 'customer'
             ? '/sales/customers/quick'
@@ -92,9 +92,10 @@ export function NewPartyDialog({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
+                    className="h-11 gap-1 px-3 text-sm md:h-9"
+                    aria-label={`Naya ${label}`}
                 >
-                    <Plus className="size-3.5" /> Naya
+                    <Plus className="size-4" /> Naya
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-sm">
@@ -122,7 +123,7 @@ export function NewPartyDialog({
                         <Label htmlFor="np-phone">
                             Phone{' '}
                             <span className="text-muted-foreground font-normal">
-                                (optional)
+                                (zaroori nahi)
                             </span>
                         </Label>
                         <Input
@@ -136,9 +137,22 @@ export function NewPartyDialog({
                         <p className="text-destructive text-xs">{error}</p>
                     )}
                 </div>
-                <DialogFooter>
-                    <Button type="button" onClick={submit} disabled={saving}>
-                        {saving ? 'Ban raha hai…' : `${label} banayein`}
+                <DialogFooter className="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 md:h-9"
+                        onClick={() => setOpen(false)}
+                    >
+                        Nahi
+                    </Button>
+                    <Button
+                        type="button"
+                        className="h-11 md:h-9"
+                        onClick={submit}
+                        disabled={saving}
+                    >
+                        {saving ? 'Save ho raha hai…' : 'Save Karein'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

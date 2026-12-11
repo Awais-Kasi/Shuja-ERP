@@ -82,7 +82,7 @@ class QuickPurchaseHttpTest extends TestCase
             'lines' => [['item_id' => $this->item->id, 'quantity' => 100, 'rate' => 450]],
             'amount_paid' => 45000,
             'account_id' => $this->cash->id,
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('success', 'Khareed BILL-00001 pakki ho gayi.');
 
         // Stock received.
         $this->assertEquals('100.0000', StockBalance::where('item_id', $this->item->id)->first()->quantity);

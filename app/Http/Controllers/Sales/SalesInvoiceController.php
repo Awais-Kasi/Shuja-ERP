@@ -27,12 +27,29 @@ use Inertia\Response;
 
 class SalesInvoiceController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        // Filters stay in the URL (?q=&from=&to=) so the pager keeps them.
+        $q = is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '';
+        $from = $this->dateFilter($request, 'from');
+        $to = $this->dateFilter($request, 'to');
+
         $invoices = SalesInvoice::query()
             ->with('customer:id,code,name')
+            ->when($q !== '', function ($query) use ($q) {
+                // LOWER(..) LIKE works the same on Postgres and SQLite (like global search).
+                $needle = '%'.mb_strtolower($q).'%';
+                $query->where(fn ($w) => $w
+                    ->whereRaw('LOWER(number) LIKE ?', [$needle])
+                    ->orWhereHas('customer', fn ($c) => $c
+                        ->whereRaw('LOWER(name) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(code) LIKE ?', [$needle])));
+            })
+            ->when($from, fn ($query) => $query->whereDate('invoice_date', '>=', $from))
+            ->when($to, fn ($query) => $query->whereDate('invoice_date', '<=', $to))
             ->orderByDesc('invoice_date')->orderByDesc('id')
             ->paginate(20)
+            ->withQueryString()
             ->through(fn (SalesInvoice $i) => [
                 'id' => $i->id,
                 'number' => $i->number,
@@ -40,9 +57,24 @@ class SalesInvoiceController extends Controller
                 'customer' => $i->customer->name,
                 'status' => $i->status,
                 'total' => (float) $i->total,
+                'balance' => $i->status === 'posted' ? round($i->outstanding(), 2) : 0.0,
             ]);
 
-        return Inertia::render('sales/invoices/index', ['invoices' => $invoices]);
+        return Inertia::render('sales/invoices/index', [
+            'invoices' => $invoices,
+            'filters' => ['q' => $q, 'from' => $from, 'to' => $to],
+        ]);
+    }
+
+    /** A real Y-m-d date from the query string, or null when missing/garbled. */
+    private function dateFilter(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+        if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return null;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 
     public function create(Request $request, TenantManager $tenant): Response
@@ -97,10 +129,12 @@ class SalesInvoiceController extends Controller
 
     public function store(Request $request, SalesInvoiceService $service, TenantManager $tenant): RedirectResponse
     {
+        // Only this business's records — a stray id is a plain validation error, not a crash.
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
-            'customer_id' => ['required', 'integer'],
-            'warehouse_id' => ['required', 'integer'],
-            'sales_order_id' => ['nullable', 'integer'],
+            'customer_id' => ['required', 'integer', $scoped('customers')],
+            'warehouse_id' => ['required', 'integer', $scoped('warehouses')],
+            'sales_order_id' => ['nullable', 'integer', $scoped('sales_orders')],
             'invoice_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date'],
             'currency' => ['nullable', 'string', 'size:3'],
@@ -108,7 +142,7 @@ class SalesInvoiceController extends Controller
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.sales_order_line_id' => ['nullable', 'integer'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
@@ -157,7 +191,7 @@ class SalesInvoiceController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('sales.invoices.show', $invoice)->with('success', "Invoice {$invoice->number} posted.");
+        return redirect()->route('sales.invoices.show', $invoice)->with('success', "Bill {$invoice->number} pakka ho gaya.");
     }
 
     /**
@@ -189,7 +223,7 @@ class SalesInvoiceController extends Controller
             'invoice_date' => ['required', 'date'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', Rule::exists('items', 'id')->where('company_id', $tenant->id())],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'amount_received' => ['nullable', 'numeric', 'min:0'],
@@ -246,7 +280,7 @@ class SalesInvoiceController extends Controller
                         'amount' => $received,
                         'currency' => $tenant->get()->base_currency,
                         'fx_rate' => 1,
-                        'memo' => "Cash sale {$invoice->number}",
+                        'memo' => "Bikri {$invoice->number} ka paisa",
                         'status' => 'draft',
                         'created_by' => optional(auth()->user())->id,
                     ]);
@@ -264,11 +298,11 @@ class SalesInvoiceController extends Controller
                 $payments->post($payment);
             } catch (PaymentException|PostingException $e) {
                 return redirect()->route('sales.invoices.show', $invoice)
-                    ->with('error', "Sale {$invoice->number} posted, but the receipt could not be recorded ({$e->getMessage()}). Please record the payment from Customer Receipts.");
+                    ->with('error', "Bikri {$invoice->number} pakki ho gayi, lekin paisa darj nahi hua ({$e->getMessage()}). Paisa Aaya se dobara darj karein.");
             }
         }
 
-        return redirect()->route('sales.invoices.show', $invoice)->with('success', "Sale {$invoice->number} posted.");
+        return redirect()->route('sales.invoices.show', $invoice)->with('success', "Bikri {$invoice->number} pakki ho gayi.");
     }
 
     /** Print-ready A4 invoice document (browser Print / Save-PDF, no PDF library). */
@@ -286,6 +320,7 @@ class SalesInvoiceController extends Controller
                 'base_currency' => $company?->base_currency ?? 'PKR',
             ],
             'invoice' => [
+                'id' => $invoice->id,
                 'number' => $invoice->number,
                 'date' => $invoice->invoice_date->toDateString(),
                 'due_date' => $invoice->due_date?->toDateString(),
@@ -317,9 +352,9 @@ class SalesInvoiceController extends Controller
         ]);
     }
 
-    public function show(SalesInvoice $invoice): Response
+    public function show(SalesInvoice $invoice, TenantManager $tenant): Response
     {
-        $invoice->load(['customer:id,code,name', 'warehouse:id,code,name', 'lines.item:id,code,name']);
+        $invoice->load(['customer:id,code,name,phone', 'warehouse:id,code,name', 'lines.item:id,code,name']);
 
         return Inertia::render('sales/invoices/show', [
             'invoice' => [
@@ -328,6 +363,10 @@ class SalesInvoiceController extends Controller
                 'date' => $invoice->invoice_date->toDateString(),
                 'due_date' => $invoice->due_date?->toDateString(),
                 'customer' => $invoice->customer->code.' — '.$invoice->customer->name,
+                // For the "WhatsApp par bhejein" button.
+                'customer_name' => $invoice->customer->name,
+                'customer_phone' => $invoice->customer->phone,
+                'company_name' => $tenant->get()?->name,
                 'warehouse' => $invoice->warehouse->code.' — '.$invoice->warehouse->name,
                 'status' => $invoice->status,
                 'currency' => $invoice->currency,
@@ -335,6 +374,8 @@ class SalesInvoiceController extends Controller
                 'subtotal' => (float) $invoice->subtotal,
                 'tax_amount' => (float) $invoice->tax_amount,
                 'total' => (float) $invoice->total,
+                'amount_paid' => (float) $invoice->amount_paid,
+                'balance' => round($invoice->outstanding(), 2),
                 'cogs_total' => (float) $invoice->cogs_total,
                 'journal_id' => $invoice->journal_id,
                 'lines' => $invoice->lines->map(fn ($l) => [
