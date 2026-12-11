@@ -70,7 +70,7 @@ class TankhwaController extends Controller
         try {
             $engine->post(new LedgerEntry(
                 entryDate: $validated['pay_date'],
-                type: 'payment',
+                type: 'tankhwa',
                 memo: $memo,
                 reference: $employee->name,
                 lines: [

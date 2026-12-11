@@ -10,6 +10,7 @@ use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\CostCenter;
 use App\Models\Journal;
+use App\Support\DocumentLinks;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,21 @@ use Inertia\Response;
 
 class JournalController extends Controller
 {
+    /**
+     * Voucher kinds that have no document of their own, so this screen is the
+     * right place to undo them. Everything else (a bill, raseed, return,
+     * dihari, payroll, closing…) must be undone from its own screen, or the
+     * ledger would disagree with the stock, the bill and the Khata.
+     */
+    private const REVERSIBLE_HERE = ['manual', 'opening', 'recurring', 'expense', 'tankhwa'];
+
+    private function reversibleHere(Journal $journal): bool
+    {
+        return $journal->source_type === null
+            && $journal->reverses_id === null
+            && in_array($journal->type, self::REVERSIBLE_HERE, true);
+    }
+
     public function index(Request $request): Response
     {
         $journals = Journal::query()
@@ -102,14 +118,19 @@ class JournalController extends Controller
 
         return redirect()
             ->route('accounting.journals.show', $journal)
-            ->with('success', "Journal {$journal->number} posted.");
+            ->with('success', "Voucher {$journal->number} pakka ho gaya.");
     }
 
-    public function show(Journal $journal): Response
+    public function show(Request $request, Journal $journal): Response
     {
         $journal->load(['lines.account', 'lines.costCenter', 'creator', 'reverses']);
+        $reversedBy = Journal::query()->where('reverses_id', $journal->id)->first(['id', 'number']);
+        $sourceUrl = DocumentLinks::forJournals(collect([$journal]), $request->user())[$journal->id] ?? null;
 
         return Inertia::render('accounting/journals/show', [
+            'can_reverse' => $journal->isPosted() && ! $reversedBy && $this->reversibleHere($journal),
+            'source_url' => $sourceUrl,
+            'reversed_by' => $reversedBy ? ['id' => $reversedBy->id, 'number' => $reversedBy->number] : null,
             'journal' => [
                 'id' => $journal->id,
                 'number' => $journal->number,
@@ -133,16 +154,24 @@ class JournalController extends Controller
         ]);
     }
 
-    public function reverse(Journal $journal, PostingEngine $engine): RedirectResponse
+    public function reverse(Request $request, Journal $journal, PostingEngine $engine): RedirectResponse
     {
+        if (! $this->reversibleHere($journal)) {
+            $fromDocument = isset(DocumentLinks::forJournals(collect([$journal]), $request->user())[$journal->id]);
+
+            return back()->with('error', $fromDocument
+                ? 'Yeh voucher kisi bill / raseed se bana hai — usi ki screen khol kar theek karein, warna stock aur khata ghalat ho jayenge.'
+                : 'Yeh voucher yahan se wapas nahi ho sakta — jis screen se bana tha, wahan se theek karein.');
+        }
+
         try {
             $reversal = $engine->reverse($journal);
         } catch (PostingException $e) {
-            return back()->withErrors(['posting' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
 
         return redirect()
             ->route('accounting.journals.show', $reversal)
-            ->with('success', "Reversed as {$reversal->number}.");
+            ->with('success', "{$journal->number} wapas ho gaya — ulta voucher {$reversal->number} ban gaya.");
     }
 }

@@ -101,7 +101,7 @@ class AccountingTest extends TestCase
 
     public function test_posting_to_a_group_account_is_rejected(): void
     {
-        $this->expectExceptionMessage('group/inactive');
+        $this->expectExceptionMessage('group ya band khata');
 
         $this->engine()->post(new LedgerEntry(
             entryDate: $this->today(),
@@ -116,7 +116,7 @@ class AccountingTest extends TestCase
     {
         AccountingPeriod::query()->update(['status' => 'locked']);
 
-        $this->expectExceptionMessage('locked');
+        $this->expectExceptionMessage('band (lock)');
 
         $this->engine()->post(new LedgerEntry(
             entryDate: $this->today(),
@@ -129,7 +129,7 @@ class AccountingTest extends TestCase
 
     public function test_posting_outside_any_period_is_rejected(): void
     {
-        $this->expectExceptionMessage('No accounting period');
+        $this->expectExceptionMessage('hisaab ka saal system mein nahi');
 
         $this->engine()->post(new LedgerEntry(
             entryDate: Carbon::now()->addYears(5)->toDateString(),
@@ -155,6 +155,44 @@ class AccountingTest extends TestCase
         $this->assertSame($original->id, $reversal->reverses_id);
         $this->assertEquals('5000.0000', $reversal->lines->firstWhere('account_id', $this->acc['expense']->id)->base_credit);
         $this->assertEquals('5000.0000', $reversal->lines->firstWhere('account_id', $this->acc['cash']->id)->base_debit);
+    }
+
+    public function test_a_journal_cannot_be_reversed_twice(): void
+    {
+        $original = $this->engine()->post(new LedgerEntry(
+            entryDate: $this->today(),
+            lines: [
+                LedgerLine::debit($this->acc['expense']->id, 700),
+                LedgerLine::credit($this->acc['cash']->id, 700),
+            ],
+        ));
+        $this->engine()->reverse($original);
+
+        try {
+            $this->engine()->reverse($original);
+            $this->fail('A second reversal must be refused.');
+        } catch (PostingException $e) {
+            $this->assertStringContainsString('pehle hi wapas ho chuka', $e->getMessage());
+        }
+
+        $this->assertSame(1, Journal::where('reverses_id', $original->id)->count());
+    }
+
+    public function test_a_reversal_cannot_itself_be_reversed(): void
+    {
+        $original = $this->engine()->post(new LedgerEntry(
+            entryDate: $this->today(),
+            lines: [
+                LedgerLine::debit($this->acc['expense']->id, 900),
+                LedgerLine::credit($this->acc['cash']->id, 900),
+            ],
+        ));
+        $mirror = $this->engine()->reverse($original);
+
+        $this->expectException(PostingException::class);
+        $this->expectExceptionMessage('dobara ulta nahi');
+
+        $this->engine()->reverse($mirror);
     }
 
     public function test_trial_balance_balances_after_posting(): void

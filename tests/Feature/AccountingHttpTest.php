@@ -86,6 +86,63 @@ class AccountingHttpTest extends TestCase
         $response->assertRedirect(route('accounting.journals.show', $journal));
     }
 
+    private function postedJournal(string $type = 'manual'): Journal
+    {
+        $user = $this->userWith(['accounting.journal.post', 'accounting.journal.view']);
+        $this->actingAs($user)->post('/accounting/journals', [
+            'entry_date' => Carbon::now()->toDateString(),
+            'lines' => [
+                ['account_id' => $this->acc['cash']->id, 'debit' => 500, 'credit' => null],
+                ['account_id' => $this->acc['capital']->id, 'debit' => null, 'credit' => 500],
+            ],
+        ]);
+        $journal = Journal::latest('id')->firstOrFail();
+        if ($type !== 'manual') {
+            $journal->update(['type' => $type]);
+        }
+
+        return $journal;
+    }
+
+    public function test_a_manual_voucher_can_be_undone_once_from_the_voucher_screen(): void
+    {
+        $journal = $this->postedJournal();
+        $user = $this->userWith(['accounting.journal.post', 'accounting.journal.view']);
+
+        $this->actingAs($user)->post("/accounting/journals/{$journal->id}/reverse")
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertSame(1, Journal::where('reverses_id', $journal->id)->count());
+
+        // A second click is refused with a plain message, not a second mirror.
+        $this->actingAs($user)->post("/accounting/journals/{$journal->id}/reverse")
+            ->assertSessionHas('error');
+        $this->assertSame(1, Journal::where('reverses_id', $journal->id)->count());
+    }
+
+    public function test_a_voucher_made_by_a_bill_cannot_be_undone_from_the_voucher_screen(): void
+    {
+        $journal = $this->postedJournal();
+        $journal->update(['type' => 'sales_invoice', 'source_type' => 'App\\Models\\SalesInvoice', 'source_id' => 999]);
+        $user = $this->userWith(['accounting.journal.post', 'accounting.journal.view']);
+
+        $this->actingAs($user)->post("/accounting/journals/{$journal->id}/reverse")
+            ->assertSessionHas('error');
+        $this->assertSame(0, Journal::where('reverses_id', $journal->id)->count());
+
+        $this->actingAs($user)->get("/accounting/journals/{$journal->id}")
+            ->assertInertia(fn ($page) => $page->where('can_reverse', false));
+    }
+
+    public function test_a_dihari_voucher_cannot_be_undone_from_the_voucher_screen(): void
+    {
+        $journal = $this->postedJournal('wage_entry');
+        $user = $this->userWith(['accounting.journal.post', 'accounting.journal.view']);
+
+        $this->actingAs($user)->post("/accounting/journals/{$journal->id}/reverse")
+            ->assertSessionHas('error');
+        $this->assertSame(0, Journal::where('reverses_id', $journal->id)->count());
+    }
+
     public function test_an_unbalanced_post_is_rejected_with_an_error(): void
     {
         $user = $this->userWith(['accounting.journal.post']);

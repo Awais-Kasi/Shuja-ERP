@@ -2,10 +2,10 @@
 
 namespace App\Companies;
 
+use App\Ledger\FiscalCalendar;
 use App\Models\Account;
 use App\Models\Company;
 use App\Models\CostCenter;
-use App\Models\FiscalYear;
 use App\Models\NumberSequence;
 use App\Models\Permission;
 use App\Models\Role;
@@ -75,19 +75,14 @@ class CompanyProvisioner
         });
     }
 
+    /**
+     * Open the fiscal year that contains TODAY (12 monthly periods). Later years
+     * are opened automatically by FiscalCalendar when the business reaches them.
+     */
     private function seedFiscalCalendar(Company $company): void
     {
-        $now = CarbonImmutable::create(2026, 1, 1); // deterministic base; periods span the fiscal year
-        $startMonth = $company->fiscal_start_month;
-        $year = $now->month >= $startMonth ? $now->year : $now->year - 1;
-        $start = CarbonImmutable::create($year, $startMonth, 1);
-        $end = $start->addYear()->subDay();
-
-        $fy = FiscalYear::create(['company_id' => $company->id, 'name' => "FY {$start->year}-{$end->year}", 'starts_on' => $start, 'ends_on' => $end, 'status' => 'open']);
-        for ($i = 0; $i < 12; $i++) {
-            $ps = $start->addMonths($i);
-            $fy->periods()->create(['company_id' => $company->id, 'name' => $ps->format('M Y'), 'starts_on' => $ps, 'ends_on' => $ps->endOfMonth(), 'status' => 'open']);
-        }
+        $calendar = app(FiscalCalendar::class);
+        $calendar->createYear($company, $calendar->yearStartFor($company, CarbonImmutable::today()));
     }
 
     private function seedSequences(Company $company): void

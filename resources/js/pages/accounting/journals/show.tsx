@@ -1,11 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Undo2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Undo2 } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { moneyOrDash } from '@/lib/format';
+import { journalTypeLabel, statusLabel } from '@/lib/labels';
 
 type Line = {
     id: number;
@@ -41,7 +42,19 @@ function Meta({ label, value }: { label: string; value: ReactNode }) {
     );
 }
 
-export default function ShowJournal({ journal }: { journal: Journal }) {
+export default function ShowJournal({
+    journal,
+    can_reverse,
+    source_url,
+    reversed_by,
+}: {
+    journal: Journal;
+    /** Only vouchers with no bill/raseed of their own can be undone here. */
+    can_reverse: boolean;
+    /** The bill / raseed / return this voucher came from, if any. */
+    source_url: string | null;
+    reversed_by: { id: number; number: string | null } | null;
+}) {
     const { can } = usePermissions();
     const confirm = useConfirm();
     const totalDebit = journal.lines.reduce((s, l) => s + l.debit, 0);
@@ -62,38 +75,71 @@ export default function ShowJournal({ journal }: { journal: Journal }) {
 
     return (
         <>
-            <Head title={`Journal ${journal.number ?? ''}`} />
+            <Head title={`Voucher ${journal.number ?? ''}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <Button asChild variant="ghost" size="icon">
-                            <Link href="/accounting/journals">
+                            <Link href="/accounting/journals" aria-label="Wapas">
                                 <ArrowLeft className="size-4" />
                             </Link>
                         </Button>
                         <div>
-                            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+                            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
                                 {journal.number}
-                                <Badge
-                                    variant="secondary"
-                                    className="capitalize"
-                                >
-                                    {journal.status}
+                                <Badge variant="secondary">
+                                    {statusLabel(journal.status)}
                                 </Badge>
+                                {reversed_by && (
+                                    <Badge
+                                        variant="outline"
+                                        className="border-amber-300 text-amber-700 dark:text-amber-300"
+                                    >
+                                        Wapas ho chuka
+                                    </Badge>
+                                )}
                             </h1>
-                            <p className="text-muted-foreground text-sm capitalize">
-                                {journal.type} voucher
+                            <p className="text-muted-foreground text-sm">
+                                {journalTypeLabel(journal.type)} — voucher
                             </p>
                         </div>
                     </div>
-                    {journal.status === 'posted' &&
-                        journal.type !== 'reversal' &&
-                        can('accounting.journal.post') && (
-                            <Button variant="outline" onClick={reverse}>
-                                <Undo2 className="size-4" /> Wapas karein
+                    <div className="flex flex-wrap items-center gap-2">
+                        {source_url && (
+                            <Button asChild variant="outline">
+                                <Link href={source_url}>
+                                    <ExternalLink className="size-4" /> Asal
+                                    bill / raseed kholein
+                                </Link>
                             </Button>
                         )}
+                        {can_reverse && can('accounting.journal.post') && (
+                            <Button variant="outline" onClick={reverse}>
+                                <Undo2 className="size-4" /> Galti? Wapas
+                                karein
+                            </Button>
+                        )}
+                    </div>
                 </div>
+
+                {source_url && !reversed_by && (
+                    <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-100">
+                        Yeh voucher ek bill / raseed se khud bana hai. Galti
+                        theek karni ho to upar &quot;Asal bill / raseed
+                        kholein&quot; dabayein aur wahan se theek karein.
+                    </p>
+                )}
+                {reversed_by && (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                        Yeh voucher wapas ho chuka hai — ulta voucher:{' '}
+                        <Link
+                            href={`/accounting/journals/${reversed_by.id}`}
+                            className="font-medium underline underline-offset-2"
+                        >
+                            {reversed_by.number}
+                        </Link>
+                    </p>
+                )}
 
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <Meta label="Tareekh" value={journal.entry_date} />
