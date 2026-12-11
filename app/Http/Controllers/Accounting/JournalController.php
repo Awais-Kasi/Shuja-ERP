@@ -10,6 +10,7 @@ use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\CostCenter;
 use App\Models\Journal;
+use App\Models\RecurringJournal;
 use App\Support\DocumentLinks;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +30,13 @@ class JournalController extends Controller
 
     private function reversibleHere(Journal $journal): bool
     {
-        return $journal->source_type === null
+        // A recurring voucher points at its template, but the template keeps no
+        // per-voucher state (it only remembers the next due date), so undoing
+        // one here is safe — and this is the only place it can be undone.
+        $ownSource = $journal->source_type === null
+            || ($journal->type === 'recurring' && $journal->source_type === (new RecurringJournal)->getMorphClass());
+
+        return $ownSource
             && $journal->reverses_id === null
             && in_array($journal->type, self::REVERSIBLE_HERE, true);
     }

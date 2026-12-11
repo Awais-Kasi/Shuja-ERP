@@ -90,6 +90,12 @@ class UserController extends Controller
         }
         $user->companies()->detach($tenant->id());
 
+        // Don't leave them pointing at a company they no longer belong to: move
+        // their default to another company they're still in (or none).
+        if ((int) $user->default_company_id === (int) $tenant->id()) {
+            $user->forceFill(['default_company_id' => $user->companies()->orderBy('companies.id')->value('companies.id')])->save();
+        }
+
         return back()->with('success', 'Login kaarobar se hata diya.');
     }
 

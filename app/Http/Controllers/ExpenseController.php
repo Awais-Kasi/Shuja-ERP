@@ -90,7 +90,9 @@ class ExpenseController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('day-book')
+        // Show it in Aaj ka Hisaab when the user may open that; otherwise stay
+        // here (a 403 page would eat the toast and invite a second entry).
+        return redirect()->route($request->user()?->can('accounting.report.view') ? 'day-book' : 'expense.create')
             ->with('success', "Kharcha likh liya — {$category['label']}, Rs ".number_format($amount, 0).'.');
     }
 }

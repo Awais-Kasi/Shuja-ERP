@@ -74,6 +74,24 @@ class HrHttpTest extends TestCase
         ];
     }
 
+    public function test_tankhwa_dein_by_an_hr_only_login_stays_on_its_own_screen(): void
+    {
+        // An HR login (no accounting reports) must not be sent to Aaj ka Hisaab,
+        // which it cannot open — the 403 would eat the toast and invite a second payment.
+        $employee = Employee::create(['company_id' => $this->company->id, 'code' => 'E-1', 'name' => 'Ali', 'employment_type' => 'salaried', 'payment_method' => 'cash', 'basic_salary' => 20000]);
+        $cash = Account::withoutGlobalScopes()->where('company_id', $this->company->id)->where('code', '1101')->value('id');
+        $payload = ['employee_id' => $employee->id, 'amount' => 20000, 'account_id' => $cash, 'pay_date' => Carbon::now()->toDateString()];
+
+        $this->actingAs($this->userWith(['dashboard.view', 'hr.payroll.pay']))
+            ->post('/hr/tankhwa', $payload)
+            ->assertRedirect('/hr/tankhwa')
+            ->assertSessionHas('success', fn ($m) => str_starts_with($m, 'Tankhwa de di'));
+
+        $this->actingAs($this->userWith(['hr.payroll.pay', 'accounting.report.view']))
+            ->post('/hr/tankhwa', $payload)
+            ->assertRedirect('/day-book');
+    }
+
     public function test_permitted_user_can_create_employee(): void
     {
         $user = $this->userWith(['hr.employee.manage']);

@@ -26,14 +26,25 @@ class SetCurrentCompany
                 ?? $user->default_company_id
                 ?? $user->companies()->value('companies.id');
 
-            if ($companyId) {
-                $company = Company::find($companyId);
+            $company = $companyId ? Company::find($companyId) : null;
 
-                // Only bind if the user actually belongs to it (or is super admin).
-                if ($company && ($user->is_super_admin || $user->belongsToCompany($company->id))) {
-                    $this->tenant->set($company);
-                    $request->session()->put('current_company_id', $company->id);
-                }
+            // Only bind if the user actually belongs to it (or is super admin).
+            // A stale choice — a session or default company the user was later
+            // removed from — falls back to their default company if that is still
+            // theirs, else to the first company they belong to, so a login that is
+            // still a member somewhere is never shut out.
+            $isMember = fn (?Company $c) => $c && ($user->is_super_admin || $user->belongsToCompany($c->id));
+            if (! $isMember($company)) {
+                $default = $user->default_company_id ? Company::find($user->default_company_id) : null;
+                $company = $isMember($default) ? $default
+                    : ($user->is_super_admin ? null : $user->companies()->orderBy('companies.id')->first());
+            }
+
+            if ($company) {
+                $this->tenant->set($company);
+                $request->session()->put('current_company_id', $company->id);
+            } else {
+                $request->session()->forget('current_company_id');
             }
         }
 

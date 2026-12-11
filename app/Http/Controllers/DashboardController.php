@@ -13,6 +13,7 @@ use App\Models\StockBalance;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\DocumentLinks;
+use App\Support\JournalAmounts;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -189,12 +190,12 @@ class DashboardController extends Controller
         }
 
         $journals = Journal::where('status', 'posted')
-            ->withSum('lines as total_debit', 'base_debit')
             ->orderByDesc('entry_date')->orderByDesc('id')
             ->limit(6)
             ->get();
 
         $urls = DocumentLinks::forJournals($journals, $user);
+        $amounts = JournalAmounts::forJournals($journals);
 
         return $journals->map(fn (Journal $j) => [
             'id' => $j->id,
@@ -202,7 +203,7 @@ class DashboardController extends Controller
             'date' => $j->entry_date->toDateString(),
             'type' => DayBookController::displayType($j),
             'memo' => $j->memo,
-            'amount' => round((float) $j->total_debit, 2),
+            'amount' => $amounts[$j->id] ?? 0.0,
             'url' => $urls[$j->id] ?? null,
         ])->all();
     }
@@ -229,7 +230,8 @@ class DashboardController extends Controller
             ->whereDate('j.entry_date', '>=', Carbon::now()->startOfMonth()->toDateString())
             ->whereDate('j.entry_date', '<=', Carbon::now()->endOfMonth()->toDateString())
             ->where(function ($q) {
-                $q->where('j.type', 'tankhwa')
+                // Tankhwa Dein, plus salary paid out of a Mahana Tankhwa (payroll) run.
+                $q->whereIn('j.type', ['tankhwa', 'payroll_payment'])
                     ->orWhere(function ($q) {
                         $q->where('j.type', 'payment')
                             ->whereNull('j.source_type')

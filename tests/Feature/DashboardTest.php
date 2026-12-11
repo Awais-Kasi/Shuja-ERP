@@ -45,16 +45,17 @@ class DashboardTest extends TestCase
         $pay('tankhwa', "Tankhwa — Bilal — {$month}", 20000);            // Tankhwa Dein's own type
         $engine->reverse($pay('payment', "Tankhwa — Zaid — {$month}", 5000)); // undone: not counted
         $pay('expense', 'Tankhwa (cash) — chai', 700);                    // a Nai Kharcha, not Tankhwa Dein
+        $pay('payroll_payment', 'Payroll payment PP-00001', 40000);      // salary paid from a payroll run
         app(TenantManager::class)->forget();
 
         $response = $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('dashboard')
-                ->where('tankhwa.count', 2)
-                ->has('recent', 5));
+                ->where('tankhwa.count', 3)
+                ->has('recent', 6));
 
-        $this->assertEqualsWithDelta(50000, $response->inertiaProps('tankhwa.total'), 0.01);
+        $this->assertEqualsWithDelta(90000, $response->inertiaProps('tankhwa.total'), 0.01);
 
         $types = collect($response->inertiaProps('recent'))->pluck('type');
         // Ali (old 'payment' form), Bilal and the later-reversed Zaid all read as Tankhwa.

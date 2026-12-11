@@ -165,6 +165,20 @@
     body {
         @apply bg-background text-foreground;
     }
+
+    /* viewport-fit=cover lets the page reach under a phone's notch. In
+       landscape the desktop menu shows, so keep the open menu (notch on the
+       left) and the header buttons (notch on the right) clear of it. Only the
+       open menu is padded — the icon-only strip is too narrow to give up space.
+       env() is 0 everywhere else, so this changes nothing on computers. */
+    @media (min-width: 768px) {
+        [data-slot='sidebar'][data-state='expanded'] [data-sidebar='sidebar'] {
+            padding-left: env(safe-area-inset-left, 0px);
+        }
+        [data-slot='sidebar-inset'] {
+            padding-right: env(safe-area-inset-right, 0px);
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ */

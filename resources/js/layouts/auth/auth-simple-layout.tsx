@@ -59,7 +59,7 @@ export default function AuthSimpleLayout({
     }, []);
 
     return (
-        <div className="auth-scope relative min-h-svh overflow-hidden bg-slate-50 text-slate-900 lg:grid lg:grid-cols-[1.05fr_1fr]">
+        <div className="auth-scope relative min-h-svh overflow-hidden bg-slate-50 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-slate-900 lg:grid lg:grid-cols-[1.05fr_1fr]">
             <style>{`
                 @keyframes authRise { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
                 @keyframes authCard { from{opacity:0;transform:translateY(22px) scale(.985)} to{opacity:1;transform:translateY(0) scale(1)} }

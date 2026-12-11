@@ -62,6 +62,43 @@ class SecurityTest extends TestCase
             ->assertJsonMissing(['label' => 'Alpha Traders']);
     }
 
+    public function test_a_login_removed_from_its_default_company_still_reaches_its_other_company(): void
+    {
+        // Owner of A creates company B; later an admin removes them from A. They
+        // must land in B, not be signed out on every request.
+        $a = Company::create(['name' => 'Alpha', 'code' => 'A', 'base_currency' => 'PKR']);
+        $b = Company::create(['name' => 'Beta', 'code' => 'B', 'base_currency' => 'PKR']);
+        $owner = $this->userIn($a, ['dashboard.view']);
+        $roleB = Role::create(['company_id' => $b->id, 'name' => 'RB', 'slug' => 'rb']);
+        $roleB->permissions()->attach(Permission::firstOrCreate(['name' => 'dashboard.view'], ['label' => 'd', 'group' => 'X'])->id);
+        $owner->companies()->attach($b->id, ['role_id' => $roleB->id, 'is_default' => false]);
+
+        $admin = $this->userIn($a, ['user.manage']);
+        $this->actingAs($admin)->delete("/admin/users/{$owner->id}")->assertSessionHas('success');
+        $this->assertSame($b->id, (int) $owner->refresh()->default_company_id, 'Default moves to a company they are still in.');
+
+        // Even with a stale default (e.g. removed some other way), they get in to B.
+        $owner->forceFill(['default_company_id' => $a->id])->save();
+        $this->actingAs($owner)->get('/dashboard')->assertOk();
+        $this->assertAuthenticatedAs($owner);
+        $this->assertSame($b->id, session('current_company_id'));
+    }
+
+    public function test_a_stale_session_company_falls_back_to_the_users_default_company(): void
+    {
+        $a = Company::create(['name' => 'Alpha', 'code' => 'A', 'base_currency' => 'PKR']);
+        $b = Company::create(['name' => 'Beta', 'code' => 'B', 'base_currency' => 'PKR']);
+        $c = Company::create(['name' => 'Gamma', 'code' => 'G', 'base_currency' => 'PKR']);
+        $user = $this->userIn($b, ['dashboard.view']);                 // default B
+        $roleA = Role::create(['company_id' => $a->id, 'name' => 'RA', 'slug' => 'ra']);
+        $roleA->permissions()->attach(Permission::firstOrCreate(['name' => 'dashboard.view'], ['label' => 'd', 'group' => 'X'])->id);
+        $user->companies()->attach($a->id, ['role_id' => $roleA->id, 'is_default' => false]);
+
+        // They had switched to C and were then removed from it.
+        $this->actingAs($user)->withSession(['current_company_id' => $c->id])->get('/dashboard')->assertOk();
+        $this->assertSame($b->id, session('current_company_id'), 'Back to their default company, not the lowest id.');
+    }
+
     public function test_search_returns_only_own_company_and_permitted_kinds_in_urdu(): void
     {
         $mine = Company::create(['name' => 'Mine', 'code' => 'MI', 'base_currency' => 'PKR']);

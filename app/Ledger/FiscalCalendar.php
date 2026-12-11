@@ -26,6 +26,9 @@ class FiscalCalendar
     /** Safety stop: never create more than this many years in one go. */
     private const MAX_YEARS_PER_CALL = 5;
 
+    /** First key of the Postgres advisory lock that guards year creation (second key = company id). */
+    private const LOCK_NAMESPACE = 7301;
+
     public function __construct(private readonly TenantManager $tenant) {}
 
     /**
@@ -49,7 +52,7 @@ class FiscalCalendar
         return DB::transaction(function () use ($company, $target, $today) {
             // Serialise year creation per company (this runs about once a year);
             // a concurrent request waits here, then sees the year already made.
-            Company::query()->whereKey($company->id)->lockForUpdate()->first();
+            $this->lockCompany($company);
 
             $covering = $this->periodFor($target);
             if ($covering) {
@@ -136,5 +139,24 @@ class FiscalCalendar
             ->whereDate('starts_on', '<=', $date->toDateString())
             ->whereDate('ends_on', '>=', $date->toDateString())
             ->first();
+    }
+
+    /**
+     * A per-company lock held until the surrounding transaction ends. On
+     * Postgres this is an advisory lock, NOT "FOR UPDATE" on the company row:
+     * the posting transactions that call this already hold a FOR KEY SHARE lock
+     * on that row (from the company_id foreign keys of the rows they inserted),
+     * and two of them both asking for FOR UPDATE would deadlock. SQLite (tests)
+     * has a single writer, so a no-op lockForUpdate is enough there.
+     */
+    private function lockCompany(Company $company): void
+    {
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::select('select pg_advisory_xact_lock(?, ?)', [self::LOCK_NAMESPACE, (int) $company->id]);
+
+            return;
+        }
+
+        Company::query()->whereKey($company->id)->lockForUpdate()->first();
     }
 }

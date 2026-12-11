@@ -10,6 +10,8 @@ use App\Models\Journal;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Recurring\RecurringJournalService;
+use App\Support\Tenancy\TenantManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -116,6 +118,28 @@ class AccountingHttpTest extends TestCase
         // A second click is refused with a plain message, not a second mirror.
         $this->actingAs($user)->post("/accounting/journals/{$journal->id}/reverse")
             ->assertSessionHas('error');
+        $this->assertSame(1, Journal::where('reverses_id', $journal->id)->count());
+    }
+
+    public function test_a_voucher_posted_by_a_recurring_template_can_be_undone_here(): void
+    {
+        // The template keeps no per-voucher state and has no undo of its own, so
+        // a mistaken or doubled recurring voucher is undone from the voucher screen.
+        app(TenantManager::class)->set($this->company);
+        $service = app(RecurringJournalService::class);
+        $template = $service->create(
+            ['name' => 'Kiraya', 'frequency' => 'monthly', 'interval' => 1, 'start_date' => Carbon::now()->toDateString()],
+            [['account_id' => $this->acc['cash']->id, 'debit' => 300], ['account_id' => $this->acc['capital']->id, 'credit' => 300]],
+        );
+        $journal = $service->generate($template, Carbon::now()->toDateString());
+        app(TenantManager::class)->forget();
+        $this->assertNotNull($journal->source_type);
+
+        $user = $this->userWith(['accounting.journal.post', 'accounting.journal.view']);
+        $this->actingAs($user)->get("/accounting/journals/{$journal->id}")
+            ->assertInertia(fn ($page) => $page->where('can_reverse', true));
+        $this->actingAs($user)->post("/accounting/journals/{$journal->id}/reverse")
+            ->assertSessionHas('success');
         $this->assertSame(1, Journal::where('reverses_id', $journal->id)->count());
     }
 

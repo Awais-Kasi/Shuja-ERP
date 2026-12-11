@@ -82,7 +82,9 @@ class TankhwaController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('day-book')
+        // Show it in Aaj ka Hisaab when the user may open that; an HR-only login
+        // stays here (a 403 page would eat the toast and invite a double payment).
+        return redirect()->route($request->user()?->can('accounting.report.view') ? 'day-book' : 'hr.tankhwa.create')
             ->with('success', "Tankhwa de di — {$employee->name}, Rs ".number_format($amount, 0).'.');
     }
 }
