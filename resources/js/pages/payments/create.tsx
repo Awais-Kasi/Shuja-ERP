@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { useAppMode } from '@/hooks/use-app-mode';
 import { money } from '@/lib/format';
 
-type Party = { id: number; code: string; name: string };
+type Party = { id: number; code: string; name: string; is_active?: boolean };
 type CashAccount = {
     id: number;
     code: string;
@@ -141,12 +141,13 @@ export default function CreatePayment({
         }
         return dup;
     }, [parties]);
+    // A switched-off party still shows when money is still due, marked "(band)".
     const partyLabel = (p: Party) =>
-        !simple
+        (!simple
             ? `${p.code} — ${p.name}`
             : duplicateNames.has(p.name.trim().toLowerCase())
               ? `${p.name} (${p.code})`
-              : p.name;
+              : p.name) + (p.is_active === false ? ' (band)' : '');
     const accountLabel = (a: CashAccount) =>
         simple
             ? `${a.name} (${a.control_type === 'cash' ? 'Cash' : 'Bank'})`

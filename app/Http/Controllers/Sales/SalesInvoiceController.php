@@ -36,6 +36,7 @@ class SalesInvoiceController extends Controller
 
         $invoices = SalesInvoice::query()
             ->with('customer:id,code,name')
+            ->withPostedReturns()
             ->when($q !== '', function ($query) use ($q) {
                 // LOWER(..) LIKE works the same on Postgres and SQLite (like global search).
                 $needle = '%'.mb_strtolower($q).'%';
@@ -57,7 +58,8 @@ class SalesInvoiceController extends Controller
                 'customer' => $i->customer->name,
                 'status' => $i->status,
                 'total' => (float) $i->total,
-                'balance' => $i->status === 'posted' ? round($i->outstanding(), 2) : 0.0,
+                // Net of goods taken back, so it matches the Khata.
+                'balance' => $i->status === 'posted' ? round($i->balanceDue(), 2) : 0.0,
             ]);
 
         return Inertia::render('sales/invoices/index', [
@@ -331,6 +333,9 @@ class SalesInvoiceController extends Controller
                 'tax_amount' => (float) $invoice->tax_amount,
                 'total' => (float) $invoice->total,
                 'amount_paid' => (float) $invoice->amount_paid,
+                // Same net-of-returns Baqi as the bill page, so the printed bill agrees.
+                'returned' => round($invoice->returnedTotal(), 2),
+                'balance' => round($invoice->balanceDue(), 2),
                 'memo' => $invoice->memo,
                 'customer' => [
                     'code' => $invoice->customer->code,
@@ -375,7 +380,9 @@ class SalesInvoiceController extends Controller
                 'tax_amount' => (float) $invoice->tax_amount,
                 'total' => (float) $invoice->total,
                 'amount_paid' => (float) $invoice->amount_paid,
-                'balance' => round($invoice->outstanding(), 2),
+                'returned' => round($invoice->returnedTotal(), 2),
+                // Net of goods taken back, so the page and WhatsApp text match the Khata.
+                'balance' => round($invoice->balanceDue(), 2),
                 'cogs_total' => (float) $invoice->cogs_total,
                 'journal_id' => $invoice->journal_id,
                 'lines' => $invoice->lines->map(fn ($l) => [

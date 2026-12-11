@@ -122,8 +122,11 @@ class PaymentService
                 if ($docCurrency !== $currency) {
                     throw new PaymentException("Bill {$doc->number} {$docCurrency} mein hai — is ka paisa bhi {$docCurrency} mein hi likhein.");
                 }
-                if ($a - $doc->outstanding() > self::EPSILON) {
-                    throw new PaymentException("Bill {$doc->number} par sirf ".number_format($doc->outstanding(), 2)
+                // Capped at what is really owed (net of goods returned) — the same
+                // "Baqi" the form shows, so a returned amount is never settled twice.
+                $due = $doc->balanceDue();
+                if ($a - $due > self::EPSILON) {
+                    throw new PaymentException("Bill {$doc->number} par sirf ".number_format($due, 2)
                         .' baqi hai, aap '.number_format($a, 2).' laga rahe hain. Is bill ki raqam kam karein.');
                 }
                 $doc->update(['amount_paid' => round((float) $doc->amount_paid + $a, 4)]);
@@ -267,7 +270,8 @@ class PaymentService
             if (($doc->currency ?: $baseCurrency) !== $currency) {
                 continue;
             }
-            $take = round(min($left, $doc->outstanding()), 4);
+            // Net of returns: goods already taken back are not owed again.
+            $take = round(min($left, $doc->balanceDue()), 4);
             if ($take <= self::EPSILON) {
                 continue;
             }

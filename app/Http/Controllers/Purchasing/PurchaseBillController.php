@@ -29,6 +29,7 @@ class PurchaseBillController extends Controller
 
         $bills = PurchaseBill::query()
             ->with('supplier:id,code,name')
+            ->withPostedReturns()
             ->when($q !== '', function ($query) use ($q) {
                 // LOWER(..) LIKE works the same on Postgres and SQLite (like global search).
                 $needle = '%'.mb_strtolower($q).'%';
@@ -52,7 +53,8 @@ class PurchaseBillController extends Controller
                 'supplier' => $b->supplier->name,
                 'status' => $b->status,
                 'total' => (float) $b->total,
-                'balance' => $b->status === 'posted' ? round($b->outstanding(), 2) : 0.0,
+                // Net of goods sent back, so it matches the Khata.
+                'balance' => $b->status === 'posted' ? round($b->balanceDue(), 2) : 0.0,
             ]);
 
         return Inertia::render('purchase/bills/index', [

@@ -37,6 +37,8 @@ type Invoice = {
     tax_amount: number;
     total: number;
     amount_paid: number;
+    returned?: number;
+    balance?: number;
     memo: string | null;
     customer: Customer;
     lines: Line[];
@@ -57,8 +59,11 @@ export default function InvoiceDocument({
     // Only a bill in another currency needs the currency / rate shown.
     const foreign = cur !== company.base_currency;
     const curLabel = cur === 'PKR' ? 'Rs' : cur;
+    const returned = invoice.returned ?? 0;
     const balance =
-        Math.round((invoice.total - invoice.amount_paid) * 100) / 100;
+        invoice.balance ??
+        Math.round((invoice.total - invoice.amount_paid - returned) * 100) /
+            100;
     const words = amountInWords(invoice.total, cur === 'PKR' ? 'Rupees' : cur);
     // A "Sales Tax Invoice" only when the business is tax-registered AND charged tax.
     const taxInvoice = Boolean(company.tax_no) && invoice.tax_amount > 0;
@@ -262,16 +267,29 @@ export default function InvoiceDocument({
                                 </span>
                             </div>
                         )}
-                        {invoice.amount_paid > 0 && (
+                        {(invoice.amount_paid > 0 || returned > 0.005) && (
                             <>
-                                <div className="flex justify-between py-1">
-                                    <span className="text-slate-500">
-                                        Wusool / Paid
-                                    </span>
-                                    <span className="font-mono tabular-nums">
-                                        {curLabel} {money(invoice.amount_paid)}
-                                    </span>
-                                </div>
+                                {invoice.amount_paid > 0 && (
+                                    <div className="flex justify-between py-1">
+                                        <span className="text-slate-500">
+                                            Wusool / Paid
+                                        </span>
+                                        <span className="font-mono tabular-nums">
+                                            {curLabel}{' '}
+                                            {money(invoice.amount_paid)}
+                                        </span>
+                                    </div>
+                                )}
+                                {returned > 0.005 && (
+                                    <div className="flex justify-between py-1">
+                                        <span className="text-slate-500">
+                                            Wapsi / Returned
+                                        </span>
+                                        <span className="font-mono tabular-nums">
+                                            {curLabel} {money(returned)}
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between py-1 font-semibold">
                                     <span>Baqi / Balance</span>
                                     <span className="font-mono tabular-nums">

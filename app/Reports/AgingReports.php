@@ -32,12 +32,16 @@ class AgingReports
             ->whereColumn('amount_paid', '<', 'total')
             ->whereDate('invoice_date', '<=', $asOf)
             ->with('customer:id,code,name')
-            ->get();
+            ->withPostedReturns($asOf)
+            ->get()
+            ->filter(fn (SalesInvoice $inv) => $inv->balanceDue() > 0.0001)
+            ->values();
 
         return $this->build($asOf, $invoices, fn ($inv) => [
             'party' => $inv->customer,
             'due' => $inv->due_date ?: $inv->invoice_date,
-            'outstanding' => round((float) $inv->total - (float) $inv->amount_paid, 4),
+            // Net of goods returned by the as-of date, so aging agrees with the Khata.
+            'outstanding' => $inv->balanceDue(),
             'currency' => $inv->currency,
             'rate' => (float) $inv->fx_rate ?: 1.0,
         ]);
@@ -50,12 +54,16 @@ class AgingReports
             ->whereColumn('amount_paid', '<', 'total')
             ->whereDate('bill_date', '<=', $asOf)
             ->with('supplier:id,code,name')
-            ->get();
+            ->withPostedReturns($asOf)
+            ->get()
+            ->filter(fn (PurchaseBill $bill) => $bill->balanceDue() > 0.0001)
+            ->values();
 
         return $this->build($asOf, $bills, fn ($bill) => [
             'party' => $bill->supplier,
             'due' => $bill->due_date ?: $bill->bill_date,
-            'outstanding' => round((float) $bill->total - (float) $bill->amount_paid, 4),
+            // Net of goods sent back by the as-of date, so aging agrees with the Khata.
+            'outstanding' => $bill->balanceDue(),
             'currency' => $bill->currency,
             'rate' => (float) $bill->fx_rate ?: 1.0,
         ]);

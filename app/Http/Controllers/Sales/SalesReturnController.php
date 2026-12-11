@@ -8,6 +8,7 @@ use App\Ledger\PostingException;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\SalesInvoice;
+use App\Models\SalesInvoiceLine;
 use App\Models\SalesReturn;
 use App\Models\Warehouse;
 use App\Sales\SalesException;
@@ -47,10 +48,18 @@ class SalesReturnController extends Controller
                 ])->values(),
             ])->values();
 
+        // A switched-off gahak or maal still appears when one of its bills can
+        // still be returned against — switching off must not block a return.
+        $billCustomers = $invoices->pluck('customer_id')->unique()->values()->all();
+        $billItems = $invoices->flatMap(fn ($inv) => collect($inv['lines'])->pluck('item_id'))->unique()->values()->all();
+
         return Inertia::render('sales/returns/create', [
-            'customers' => Customer::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            'customers' => Customer::where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $billCustomers))
+                ->orderBy('code')->get(['id', 'code', 'name']),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
-            'items' => Item::where('is_active', true)->where('tracks_inventory', true)->orderBy('code')->get(['id', 'code', 'name']),
+            'items' => Item::where('tracks_inventory', true)
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $billItems))
+                ->orderBy('code')->get(['id', 'code', 'name']),
             'invoices' => $invoices,
             'today' => now()->toDateString(),
         ]);
@@ -77,6 +86,21 @@ class SalesReturnController extends Controller
             'return_date' => 'Tareekh',
             'tax_amount' => 'Tax',
         ]);
+
+        // The bill (and every bill line) must belong to THIS gahak: a return lowers
+        // that bill's Baqi, so it must never land on someone else's bill.
+        $invoiceId = $validated['sales_invoice_id'] ?? null;
+        if ($invoiceId) {
+            $invoice = SalesInvoice::find($invoiceId);
+            if (! $invoice || (int) $invoice->customer_id !== (int) $validated['customer_id'] || $invoice->status !== 'posted') {
+                return back()->withErrors(['sales_invoice_id' => 'Yeh bill is gahak ka nahi — sahi bill chunein.'])->withInput();
+            }
+        }
+        $lineIds = collect($validated['lines'])->pluck('sales_invoice_line_id')->filter()->unique();
+        if ($lineIds->isNotEmpty()
+            && (! $invoiceId || SalesInvoiceLine::where('sales_invoice_id', $invoiceId)->whereIn('id', $lineIds)->count() !== $lineIds->count())) {
+            return back()->withErrors(['lines' => 'Wapsi ki koi cheez is bill ki nahi — screen dobara khol kar bharein.'])->withInput();
+        }
 
         try {
             // Draft + post in ONE transaction: if posting fails (e.g. a closed month),

@@ -71,33 +71,6 @@ class PaymentController extends Controller
         $receipt = $direction === 'receive';
         $base = $tenant->get()->base_currency;
 
-        $parties = ($receipt ? Customer::query() : Supplier::query())
-            ->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']);
-
-        // Deep-link support (e.g. from Udhaar/Khata "Paisa Aaya/Diya"): pre-select
-        // the party when ?party=ID is a valid active party.
-        $preselectParty = $request->integer('party') ?: null;
-        if ($preselectParty && ! $parties->contains('id', $preselectParty)) {
-            $preselectParty = null;
-        }
-
-        // Oldest first (date, then id) — the same order the server auto-allocates in.
-        $open = $receipt
-            ? SalesInvoice::where('status', 'posted')->whereColumn('amount_paid', '<', 'total')
-                ->orderBy('invoice_date')->orderBy('id')->get()
-            : PurchaseBill::where('status', 'posted')->whereColumn('amount_paid', '<', 'total')
-                ->orderBy('bill_date')->orderBy('id')->get();
-
-        $openDocuments = $open->map(fn (SalesInvoice|PurchaseBill $d) => [
-            'id' => $d->id,
-            'party_id' => $receipt ? $d->customer_id : $d->supplier_id,
-            'number' => $d->number,
-            'date' => Carbon::parse($receipt ? $d->invoice_date : $d->bill_date)->toDateString(),
-            'currency' => $d->currency ?: $base,
-            'total' => (float) $d->total,
-            'outstanding' => $d->outstanding(),
-        ])->filter(fn ($d) => $d['outstanding'] > 0.0001)->values();
-
         // Each party's Khata balance from posted ledger lines (the figure Udhaar
         // shows), in the base currency. Bills alone can disagree with it — a
         // return or an earlier advance lowers the Khata but not the bill — so the
@@ -114,6 +87,38 @@ class PaymentController extends Controller
             ->pluck('balance', 'party_id')
             ->map(fn ($v) => round((float) $v, 2))
             ->filter(fn ($v) => abs($v) >= 0.005);
+
+        // Active parties, plus any switched-off one that still has money due —
+        // switching a party off must never stop its last payment being recorded.
+        $parties = ($receipt ? Customer::query() : Supplier::query())
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $partyBalances->keys()->all()))
+            ->orderBy('name')->get(['id', 'code', 'name', 'is_active'])
+            ->map(fn ($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'is_active' => (bool) $p->is_active]);
+
+        // Deep-link support (e.g. from Udhaar/Khata "Paisa Aaya/Diya"): pre-select
+        // the party when ?party=ID is one of the parties above.
+        $preselectParty = $request->integer('party') ?: null;
+        if ($preselectParty && ! $parties->contains('id', $preselectParty)) {
+            $preselectParty = null;
+        }
+
+        // Oldest first (date, then id) — the same order the server auto-allocates in.
+        $open = $receipt
+            ? SalesInvoice::where('status', 'posted')->whereColumn('amount_paid', '<', 'total')->withPostedReturns()
+                ->orderBy('invoice_date')->orderBy('id')->get()
+            : PurchaseBill::where('status', 'posted')->whereColumn('amount_paid', '<', 'total')->withPostedReturns()
+                ->orderBy('bill_date')->orderBy('id')->get();
+
+        $openDocuments = $open->map(fn (SalesInvoice|PurchaseBill $d) => [
+            'id' => $d->id,
+            'party_id' => $receipt ? $d->customer_id : $d->supplier_id,
+            'number' => $d->number,
+            'date' => Carbon::parse($receipt ? $d->invoice_date : $d->bill_date)->toDateString(),
+            'currency' => $d->currency ?: $base,
+            'total' => (float) $d->total,
+            // Net of returns — the same cap the server auto-allocates against.
+            'outstanding' => $d->balanceDue(),
+        ])->filter(fn ($d) => $d['outstanding'] > 0.0001)->values();
 
         $rates = [$base => 1.0];
         foreach (ExchangeRate::where('base_code', $base)->orderByDesc('rate_date')->orderByDesc('id')->get(['quote_code', 'rate']) as $r) {

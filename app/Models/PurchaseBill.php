@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\NetsReturns;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PurchaseBill extends Model
 {
     use BelongsToCompany;
+    use NetsReturns;
 
     protected $fillable = [
         'company_id', 'supplier_id', 'goods_receipt_id', 'number', 'supplier_invoice_no',
@@ -35,6 +37,12 @@ class PurchaseBill extends Model
     public function outstanding(): float
     {
         return round((float) $this->total - (float) $this->amount_paid, 4);
+    }
+
+    /** @return HasMany<PurchaseReturn, $this> */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class);
     }
 
     public function settlementStatus(): string

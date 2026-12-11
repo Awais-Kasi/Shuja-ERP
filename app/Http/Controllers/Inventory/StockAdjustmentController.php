@@ -140,11 +140,13 @@ class StockAdjustmentController extends Controller
 
     private function itemOptions()
     {
+        // A switched-off maal that still has stock stays correctable, marked "(band)".
         return Item::query()
-            ->where('is_active', true)
             ->where('tracks_inventory', true)
+            ->where(fn ($q) => $q->where('is_active', true)
+                ->orWhereHas('balances', fn ($b) => $b->where('quantity', '!=', 0)))
             ->orderBy('code')
-            ->get(['id', 'code', 'name'])
-            ->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name]);
+            ->get(['id', 'code', 'name', 'is_active'])
+            ->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name.($i->is_active ? '' : ' (band)')]);
     }
 }

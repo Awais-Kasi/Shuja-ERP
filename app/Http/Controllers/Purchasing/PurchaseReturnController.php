@@ -7,6 +7,7 @@ use App\Inventory\InventoryException;
 use App\Ledger\PostingException;
 use App\Models\Item;
 use App\Models\PurchaseBill;
+use App\Models\PurchaseBillLine;
 use App\Models\PurchaseReturn;
 use App\Models\Supplier;
 use App\Models\Warehouse;
@@ -48,10 +49,18 @@ class PurchaseReturnController extends Controller
                 ])->values(),
             ])->values();
 
+        // A switched-off supplier or maal still appears when one of its bills can
+        // still be returned against — switching off must not block a return.
+        $billSuppliers = $bills->pluck('supplier_id')->unique()->values()->all();
+        $billItems = $bills->flatMap(fn ($b) => collect($b['lines'])->pluck('item_id'))->unique()->values()->all();
+
         return Inertia::render('purchase/returns/create', [
-            'suppliers' => Supplier::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            'suppliers' => Supplier::where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $billSuppliers))
+                ->orderBy('code')->get(['id', 'code', 'name']),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
-            'items' => Item::where('is_active', true)->where('tracks_inventory', true)->orderBy('code')->get(['id', 'code', 'name']),
+            'items' => Item::where('tracks_inventory', true)
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $billItems))
+                ->orderBy('code')->get(['id', 'code', 'name']),
             'bills' => $bills,
             'today' => now()->toDateString(),
         ]);
@@ -77,6 +86,21 @@ class PurchaseReturnController extends Controller
             'return_date' => 'Tareekh',
             'tax_amount' => 'Tax',
         ]);
+
+        // The bill (and every bill line) must belong to THIS supplier: a return
+        // lowers that bill's Baqi, so it must never land on someone else's bill.
+        $billId = $validated['purchase_bill_id'] ?? null;
+        if ($billId) {
+            $bill = PurchaseBill::find($billId);
+            if (! $bill || (int) $bill->supplier_id !== (int) $validated['supplier_id'] || $bill->status !== 'posted') {
+                return back()->withErrors(['purchase_bill_id' => 'Yeh bill is supplier ka nahi — sahi bill chunein.'])->withInput();
+            }
+        }
+        $lineIds = collect($validated['lines'])->pluck('purchase_bill_line_id')->filter()->unique();
+        if ($lineIds->isNotEmpty()
+            && (! $billId || PurchaseBillLine::where('purchase_bill_id', $billId)->whereIn('id', $lineIds)->count() !== $lineIds->count())) {
+            return back()->withErrors(['lines' => 'Wapsi ki koi cheez is bill ki nahi — screen dobara khol kar bharein.'])->withInput();
+        }
 
         try {
             // Draft + post in ONE transaction: if posting fails (e.g. the goods are no

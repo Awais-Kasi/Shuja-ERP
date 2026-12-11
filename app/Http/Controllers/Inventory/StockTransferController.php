@@ -41,8 +41,12 @@ class StockTransferController extends Controller
     public function create(): Response
     {
         return Inertia::render('inventory/transfers/create', [
-            'items' => Item::where('is_active', true)->where('tracks_inventory', true)->orderBy('code')
-                ->get(['id', 'code', 'name'])->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name]),
+            // A switched-off maal that still has stock can still be moved, marked "(band)".
+            'items' => Item::where('tracks_inventory', true)
+                ->where(fn ($q) => $q->where('is_active', true)
+                    ->orWhereHas('balances', fn ($b) => $b->where('quantity', '!=', 0)))
+                ->orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+                ->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name.($i->is_active ? '' : ' (band)')]),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'today' => now()->toDateString(),
         ]);

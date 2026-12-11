@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Journal;
 use App\Support\DocumentLinks;
+use App\Support\JournalAmounts;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -61,18 +62,18 @@ class DayBookController extends Controller
         if ($companyId) {
             $journals = Journal::where('status', 'posted')
                 ->whereDate('entry_date', $date)
-                ->withSum('lines as total_debit', 'base_debit')
                 ->orderByDesc('id')
                 ->get();
 
             $urls = DocumentLinks::forJournals($journals, $request->user());
+            $amounts = JournalAmounts::forJournals($journals);
 
             $vouchers = $journals->map(fn (Journal $j) => [
                 'id' => $j->id,
                 'number' => $j->number,
                 'type' => self::displayType($j),
                 'memo' => $j->memo,
-                'amount' => round((float) $j->total_debit, 2),
+                'amount' => $amounts[$j->id] ?? 0.0,
                 'url' => $urls[$j->id] ?? null,
             ])->all();
         }

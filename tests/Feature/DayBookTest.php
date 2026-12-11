@@ -118,7 +118,7 @@ class DayBookTest extends TestCase
 
         $this->assertNotNull($sale, 'The posted sale is listed with its raw type.');
         $this->assertSame("/sales/invoices/{$invoice->id}", $sale['url']);
-        $this->assertEqualsWithDelta(1000 + 200, $sale['amount'], 0.01); // revenue 1000 + COGS 200 on the debit side
+        $this->assertEqualsWithDelta(1000, $sale['amount'], 0.01); // the bill total — the COGS pair is not counted
     }
 
     public function test_a_cash_receipt_opens_its_raseed(): void
@@ -164,6 +164,26 @@ class DayBookTest extends TestCase
         $this->assertNotNull($row, 'A legacy Tankhwa payment is reported as type tankhwa.');
         $this->assertNull($row['url']);
         $this->assertEqualsWithDelta(25000, $row['amount'], 0.01);
+    }
+
+    public function test_an_opening_voucher_shows_its_full_total_not_only_the_cash_part(): void
+    {
+        app(TenantManager::class)->set($this->company);
+        $capital = Account::create(['company_id' => $this->company->id, 'code' => '3100', 'name' => 'Capital', 'type' => 'equity']);
+        $stock = Account::where('code', '1123')->firstOrFail();
+        app(PostingEngine::class)->post(new LedgerEntry(
+            entryDate: Carbon::now()->toDateString(),
+            lines: [
+                LedgerLine::debit($this->cash->id, 50000),
+                LedgerLine::debit($stock->id, 500000),
+                LedgerLine::credit($capital->id, 550000),
+            ],
+            type: 'opening',
+        ));
+        app(TenantManager::class)->forget();
+
+        $row = $this->dayBookVouchers($this->userWith(['accounting.report.view']))->firstWhere('type', 'opening');
+        $this->assertEqualsWithDelta(550000, $row['amount'], 0.01);
     }
 
     public function test_day_book_requires_report_permission(): void

@@ -24,6 +24,7 @@ type Invoice = {
     total: number;
     amount_paid?: number;
     balance?: number;
+    returned?: number;
     cogs_total: number;
     journal_id: number | null;
     lines: Line[];
@@ -35,7 +36,8 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
     const grossProfit = invoice.subtotal - invoice.cogs_total;
     const posted = invoice.status === 'posted';
     const paid = invoice.amount_paid ?? 0;
-    const balance = invoice.balance ?? Math.max(0, invoice.total - paid);
+    const returned = invoice.returned ?? 0;
+    const balance = invoice.balance ?? Math.max(0, invoice.total - paid - returned);
     const customerName = invoice.customer_name ?? invoice.customer;
 
     // 'Bill {n}: Rs {total}, baqi Rs {balance} — {company}'
@@ -220,6 +222,16 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
                                     {money(paid)}
                                 </span>
                             </div>
+                            {returned > 0.005 && (
+                                <div className="flex w-full max-w-64 justify-between">
+                                    <span className="text-muted-foreground">
+                                        Wapsi (maal wapas aaya)
+                                    </span>
+                                    <span className="font-mono tabular-nums">
+                                        {money(returned)}
+                                    </span>
+                                </div>
+                            )}
                             <div className="flex w-full max-w-64 justify-between font-semibold">
                                 <span>Baqi (Lena hai)</span>
                                 <span

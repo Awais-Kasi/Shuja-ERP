@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\FiscalYear;
 use App\Models\Item;
 use App\Models\Permission;
+use App\Models\PurchaseBill;
 use App\Models\PurchaseReturn;
 use App\Models\PurchaseReturnLine;
 use App\Models\Role;
@@ -106,6 +107,150 @@ class ReturnHttpTest extends TestCase
 
         $this->assertSame('posted', $return->refresh()->status);
         $this->assertEqualsWithDelta(1, (float) StockBalance::where('item_id', $f['item']->id)->value('quantity'), 0.001);
+    }
+
+    /** Post a return of $qty Widgets against the invoice (priced at the bill rate, 150). */
+    private function postReturn(array $f, SalesInvoice $invoice, float $qty): SalesReturn
+    {
+        $return = SalesReturn::create(['company_id' => $this->company->id, 'customer_id' => $f['customer']->id, 'sales_invoice_id' => $invoice->id, 'warehouse_id' => $f['warehouse']->id, 'return_date' => Carbon::now()->toDateString(), 'tax_amount' => 0, 'status' => 'draft']);
+        $return->lines()->create(['company_id' => $this->company->id, 'sales_invoice_line_id' => $invoice->lines->first()->id, 'item_id' => $f['item']->id, 'quantity' => $qty, 'rate' => 150, 'amount' => round($qty * 150, 4)]);
+
+        return app(SalesReturnService::class)->post($return);
+    }
+
+    public function test_a_bill_with_goods_returned_shows_and_collects_only_what_is_still_owed(): void
+    {
+        $f = $this->stockFixture(10);
+        $tenant = app(TenantManager::class);
+        $tenant->set($this->company);
+        $invoice = $this->postInvoice($f, 10);            // 1,500
+        $this->postReturn($f, $invoice, 4);               // 600 back → 900 owed
+        $cash = Account::create(['company_id' => $this->company->id, 'code' => '1101', 'name' => 'Cash', 'type' => 'asset', 'control_type' => 'cash'])->id;
+        $tenant->forget();
+
+        $user = $this->userWith(['sales.invoice.post', 'sales.receipt.manage']);
+
+        $this->actingAs($user)->get("/sales/invoices/{$invoice->id}")->assertInertia(fn ($page) => $page
+            ->where('invoice.returned', fn ($v) => abs((float) $v - 600) < 0.01)
+            ->where('invoice.balance', fn ($v) => abs((float) $v - 900) < 0.01));
+        $this->actingAs($user)->get('/sales/invoices')->assertInertia(fn ($page) => $page
+            ->where('invoices.data.0.balance', fn ($v) => abs((float) $v - 900) < 0.01));
+        $this->actingAs($user)->get('/sales/receipts/create')->assertInertia(fn ($page) => $page
+            ->where('openDocuments.0.outstanding', fn ($v) => abs((float) $v - 900) < 0.01)
+            ->where("partyBalances.{$f['customer']->id}", fn ($v) => abs((float) $v - 900) < 0.01));
+
+        // Paying 1,500 with "settle oldest bills": only 900 goes to the bill, the
+        // rest stays as advance — the returned 600 is not collected twice.
+        $this->actingAs($user)->post('/sales/receipts', [
+            'party_id' => $f['customer']->id, 'account_id' => $cash, 'payment_date' => Carbon::now()->toDateString(),
+            'amount' => 1500, 'auto_allocate' => true,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEqualsWithDelta(900, (float) $invoice->refresh()->amount_paid, 0.01);
+    }
+
+    public function test_returns_only_count_while_posted_and_only_on_rupee_bills(): void
+    {
+        $f = $this->stockFixture(10);
+        $tenant = app(TenantManager::class);
+        $tenant->set($this->company);
+        $invoice = $this->postInvoice($f, 10);                       // 1,500
+        $return = $this->postReturn($f, $invoice, 4);                // 600 back
+        $this->assertEqualsWithDelta(900, $invoice->fresh()->balanceDue(), 0.01);
+
+        app(SalesReturnService::class)->reverse($return->fresh());   // return cancelled
+        $this->assertEqualsWithDelta(1500, $invoice->fresh()->balanceDue(), 0.01);
+
+        // Returns post in rupees, so they are never netted against a dollar bill.
+        $this->postReturn($f, $invoice->fresh()->load('lines'), 2);
+        $invoice->forceFill(['currency' => 'USD', 'fx_rate' => 280])->save();
+        $this->assertSame(0.0, $invoice->fresh()->returnedTotal());
+        $this->assertEqualsWithDelta(1500, $invoice->fresh()->balanceDue(), 0.01);
+        $tenant->forget();
+    }
+
+    public function test_a_return_cannot_be_put_on_another_customers_bill(): void
+    {
+        $f = $this->stockFixture(10);
+        $tenant = app(TenantManager::class);
+        $tenant->set($this->company);
+        $invoice = $this->postInvoice($f, 10);
+        $other = Customer::create(['company_id' => $this->company->id, 'code' => 'C2', 'name' => 'Doosra']);
+        $tenant->forget();
+
+        $this->actingAs($this->userWith(['sales.return.create']))
+            ->from('/sales/returns/create')
+            ->post('/sales/returns', [
+                'customer_id' => $other->id, 'sales_invoice_id' => $invoice->id, 'warehouse_id' => $f['warehouse']->id,
+                'return_date' => Carbon::now()->toDateString(),
+                'lines' => [['item_id' => $f['item']->id, 'sales_invoice_line_id' => $invoice->lines->first()->id, 'quantity' => 4, 'rate' => 150]],
+            ])
+            ->assertSessionHasErrors('sales_invoice_id');
+
+        $this->assertSame(0, SalesReturn::count());
+        $this->assertEqualsWithDelta(1500, $invoice->fresh()->balanceDue(), 0.01);
+    }
+
+    public function test_money_typed_against_a_returned_bill_is_capped_at_what_is_still_owed(): void
+    {
+        $f = $this->stockFixture(10);
+        $tenant = app(TenantManager::class);
+        $tenant->set($this->company);
+        $invoice = $this->postInvoice($f, 10);                       // 1,500
+        $this->postReturn($f, $invoice, 4);                          // 900 owed
+        $cash = Account::create(['company_id' => $this->company->id, 'code' => '1101', 'name' => 'Cash', 'type' => 'asset', 'control_type' => 'cash'])->id;
+        $tenant->forget();
+
+        $this->actingAs($this->userWith(['sales.receipt.manage']))
+            ->from('/sales/receipts/create')
+            ->post('/sales/receipts', [
+                'party_id' => $f['customer']->id, 'account_id' => $cash, 'payment_date' => Carbon::now()->toDateString(),
+                'amount' => 1500, 'allocations' => [['id' => $invoice->id, 'amount' => 1500]],
+            ])
+            ->assertSessionHasErrors();
+
+        $this->assertEqualsWithDelta(0, (float) $invoice->fresh()->amount_paid, 0.01);
+    }
+
+    public function test_the_supplier_bill_list_counts_goods_sent_back(): void
+    {
+        $f = $this->stockFixture(10);
+        $bill = PurchaseBill::create(['company_id' => $this->company->id, 'supplier_id' => $f['supplier']->id, 'number' => 'BILL-1', 'bill_date' => Carbon::now()->toDateString(),
+            'status' => 'posted', 'subtotal' => 1000, 'tax_amount' => 0, 'total' => 1000, 'amount_paid' => 200]);
+        PurchaseReturn::create(['company_id' => $this->company->id, 'supplier_id' => $f['supplier']->id, 'purchase_bill_id' => $bill->id, 'warehouse_id' => $f['warehouse']->id,
+            'number' => 'PRT-1', 'return_date' => Carbon::now()->toDateString(), 'status' => 'posted', 'subtotal' => 300, 'tax_amount' => 0, 'total' => 300]);
+        PurchaseReturn::create(['company_id' => $this->company->id, 'supplier_id' => $f['supplier']->id, 'purchase_bill_id' => $bill->id, 'warehouse_id' => $f['warehouse']->id,
+            'number' => 'PRT-2', 'return_date' => Carbon::now()->toDateString(), 'status' => 'reversed', 'subtotal' => 100, 'tax_amount' => 0, 'total' => 100]);
+
+        $this->actingAs($this->userWith(['purchase.bill.post']))->get('/purchase/bills')->assertInertia(fn ($page) => $page
+            ->where('bills.data.0.balance', fn ($v) => abs((float) $v - 500) < 0.01));
+    }
+
+    public function test_switched_off_customer_and_item_still_show_for_returns_and_stock_fixes(): void
+    {
+        $f = $this->stockFixture(10);
+        $tenant = app(TenantManager::class);
+        $tenant->set($this->company);
+        $invoice = $this->postInvoice($f, 6);             // 6 sold, 4 left in the godown
+        $tenant->forget();
+        $f['customer']->update(['is_active' => false]);
+        $f['item']->update(['is_active' => false]);
+
+        $user = $this->userWith(['sales.return.create', 'sales.receipt.manage', 'inventory.adjustment.create']);
+
+        $this->actingAs($user)->get('/sales/returns/create')->assertInertia(fn ($page) => $page
+            ->where('customers', fn ($c) => collect($c)->contains('id', $f['customer']->id))
+            ->where('items', fn ($i) => collect($i)->contains('id', $f['item']->id)));
+
+        // The Udhaar "Paisa Aaya" deep link still picks the switched-off gahak.
+        $this->actingAs($user)->get("/sales/receipts/create?party={$f['customer']->id}")->assertInertia(fn ($page) => $page
+            ->where('preselectParty', $f['customer']->id)
+            ->where('parties', fn ($p) => collect($p)->contains(fn ($x) => $x['id'] === $f['customer']->id && $x['is_active'] === false)));
+
+        // The 4 bags left can still be corrected in Stock Durusti.
+        $this->actingAs($user)->get('/inventory/adjustments/create')->assertInertia(fn ($page) => $page
+            ->where('items', fn ($i) => collect($i)->contains(fn ($x) => $x['id'] === $f['item']->id && $x['name'] === 'Widget (band)')));
+        $this->assertNotNull($invoice);
     }
 
     /**
