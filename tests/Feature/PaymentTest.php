@@ -179,6 +179,39 @@ class PaymentTest extends TestCase
         $this->pay('receive', $s, 1000, $this->acct('1102')); // supplier on a receipt
     }
 
+    public function test_auto_allocate_never_overrides_the_payments_own_allocations(): void
+    {
+        $c = $this->customer();
+        $old = $this->invoice($c, 3000);
+        $new = $this->invoice($c, 2000);
+
+        $payment = Payment::create([
+            'company_id' => $this->company->id, 'direction' => 'receive',
+            'party_type' => $c->getMorphClass(), 'party_id' => $c->id,
+            'payment_date' => now()->toDateString(), 'account_id' => $this->acct('1102'), 'amount' => 2500, 'status' => 'draft',
+        ]);
+        $payment->allocations()->create(['company_id' => $this->company->id, 'allocatable_type' => $new->getMorphClass(), 'allocatable_id' => $new->id, 'amount' => 2000]);
+
+        app(PaymentService::class)->post($payment, autoAllocate: true);
+
+        $this->assertSame('paid', $new->refresh()->settlementStatus());
+        $this->assertSame('unpaid', $old->refresh()->settlementStatus());
+        $this->assertEqualsWithDelta(500.0, $payment->refresh()->load('allocations')->unappliedAmount(), 0.01);
+    }
+
+    public function test_payment_khata_detail_and_errors_are_plain_urdu(): void
+    {
+        $c = $this->customer();
+        $payment = $this->pay('receive', $c, 1000, $this->acct('1102'));
+
+        $detail = DB::table('journal_lines')->where('journal_id', $payment->journal_id)->whereNotNull('party_id')->value('description');
+        $this->assertSame('Paisa aaya '.$payment->number, $detail);
+
+        $this->expectException(PaymentException::class);
+        $this->expectExceptionMessage('Yeh entry pehle hi pakki ho chuki hai.');
+        app(PaymentService::class)->post($payment);
+    }
+
     public function test_reversing_a_receipt_reopens_the_invoice(): void
     {
         $c = $this->customer();

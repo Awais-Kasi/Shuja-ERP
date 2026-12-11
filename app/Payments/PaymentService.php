@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
  * posts Dr Accounts Payable / Cr Cash/Bank (party = supplier). Allocations mark which
  * documents the money settles; any unallocated remainder sits on the party's control
  * account as an advance. Fully reversible.
+ *
+ * Messages are plain Roman-Urdu: they reach the owner as-is in the red error box.
  */
 class PaymentService
 {
@@ -35,10 +37,15 @@ class PaymentService
         private readonly TenantManager $tenant,
     ) {}
 
-    public function post(Payment $payment): Payment
+    /**
+     * Post a draft payment. With $autoAllocate and no allocations of its own, the
+     * amount is spread over the party's open documents oldest first (date, then id),
+     * only those in the payment's currency; whatever is left stays as an advance.
+     */
+    public function post(Payment $payment, bool $autoAllocate = false): Payment
     {
         if ($payment->status !== 'draft') {
-            throw new PaymentException('This payment has already been posted.');
+            throw new PaymentException('Yeh entry pehle hi pakki ho chuki hai.');
         }
 
         $payment->load('allocations.allocatable', 'party', 'account');
@@ -46,7 +53,7 @@ class PaymentService
         $receipt = $payment->isReceipt();
         $amount = round((float) $payment->amount, 4);
         if ($amount <= self::EPSILON) {
-            throw new PaymentException('The amount must be positive.');
+            throw new PaymentException('Raqam zero se zyada honi chahiye.');
         }
 
         // The payment may be tendered in a foreign currency at payment-day fx_rate.
@@ -56,13 +63,13 @@ class PaymentService
 
         $cash = $payment->account;
         if (! $cash || ! $cash->isPostable() || ! in_array($cash->control_type, ['cash', 'bank'], true)) {
-            throw new PaymentException('Choose a valid cash or bank account.');
+            throw new PaymentException('Cash ya Bank chunein — paisa kahan aaya ya kahan se gaya.');
         }
 
         $party = $payment->party;
         $expectedParty = $receipt ? Customer::class : Supplier::class;
         if (! $party || $party->getMorphClass() !== (new $expectedParty)->getMorphClass()) {
-            throw new PaymentException($receipt ? 'Choose a customer for a receipt.' : 'Choose a supplier for a payment.');
+            throw new PaymentException($receipt ? 'Gahak chunein — kis se paisa aaya.' : 'Supplier chunein — kis ko paisa diya.');
         }
 
         $control = $this->controlAccount($payment, $party);
@@ -72,25 +79,34 @@ class PaymentService
         foreach ($payment->allocations as $alloc) {
             $doc = $alloc->allocatable;
             if (! $doc || $doc->getMorphClass() !== (new $docClass)->getMorphClass()) {
-                throw new PaymentException('Allocations must target the right document type for this payment.');
+                throw new PaymentException($receipt
+                    ? 'Gahak ka paisa sirf us ke bikri bill mein lag sakta hai — bill dobara chunein.'
+                    : 'Supplier ka paisa sirf us ke khareed bill mein lag sakta hai — bill dobara chunein.');
             }
             if ((int) $doc->{$receipt ? 'customer_id' : 'supplier_id'} !== (int) $payment->party_id) {
-                throw new PaymentException('You can only allocate to documents of the selected party.');
+                throw new PaymentException($receipt
+                    ? "Bill {$doc->number} kisi aur gahak ka hai — sirf isi gahak ke bill chunein."
+                    : "Bill {$doc->number} kisi aur supplier ka hai — sirf isi supplier ke bill chunein.");
             }
             if (! $doc->isPosted()) {
-                throw new PaymentException('Only posted documents can be settled.');
+                throw new PaymentException("Bill {$doc->number} abhi pakka nahi — paisa sirf pakke bill mein lag sakta hai.");
             }
             $a = round((float) $alloc->amount, 4);
             if ($a <= self::EPSILON) {
-                throw new PaymentException('Allocation amounts must be positive.');
+                throw new PaymentException('Har bill mein raqam zero se zyada honi chahiye.');
             }
             $allocTotal = round($allocTotal + $a, 4);
         }
         if ($allocTotal - $amount > self::EPSILON) {
-            throw new PaymentException('Allocations ('.number_format($allocTotal, 2).') exceed the payment amount ('.number_format($amount, 2).').');
+            throw new PaymentException('Billon mein raqam se zyada baant di: billon mein '.number_format($allocTotal, 2)
+                .' hai jabke raqam '.number_format($amount, 2).' hai. Billon wali raqam kam karein.');
         }
 
-        return DB::transaction(function () use ($payment, $receipt, $amount, $cash, $control, $party, $currency, $payRate, $baseCurrency) {
+        return DB::transaction(function () use ($payment, $receipt, $amount, $cash, $control, $party, $currency, $payRate, $baseCurrency, $autoAllocate) {
+            if ($autoAllocate && $payment->allocations->isEmpty()) {
+                $this->allocateOldestFirst($payment, $receipt, $amount, $currency, $baseCurrency);
+            }
+
             $number = $this->allocateNumber($receipt);
 
             // Relieve each settled document at ITS original booking rate so the subledger
@@ -104,10 +120,11 @@ class PaymentService
                 $a = round((float) $alloc->amount, 4);
                 $docCurrency = $doc->currency ?: $baseCurrency;
                 if ($docCurrency !== $currency) {
-                    throw new PaymentException("{$doc->number} is billed in {$docCurrency}; settle it with a {$docCurrency} payment.");
+                    throw new PaymentException("Bill {$doc->number} {$docCurrency} mein hai — is ka paisa bhi {$docCurrency} mein hi likhein.");
                 }
                 if ($a - $doc->outstanding() > self::EPSILON) {
-                    throw new PaymentException("Allocation {$a} exceeds the {$doc->outstanding()} outstanding on {$doc->number}.");
+                    throw new PaymentException("Bill {$doc->number} par sirf ".number_format($doc->outstanding(), 2)
+                        .' baqi hai, aap '.number_format($a, 2).' laga rahe hain. Is bill ki raqam kam karein.');
                 }
                 $doc->update(['amount_paid' => round((float) $doc->amount_paid + $a, 4)]);
                 $docRate = $currency === $baseCurrency ? 1.0 : ((float) $doc->fx_rate ?: 1.0);
@@ -121,11 +138,13 @@ class PaymentService
                 $controlLegs[] = ['amount' => $advance, 'rate' => $payRate];
             }
 
+            // This text is the "Tafseel" the owner reads on the Khata.
+            $detail = ($receipt ? 'Paisa aaya ' : 'Paisa diya ').$number;
             $cashLine = new LedgerLine(
                 accountId: $cash->id,
                 debit: $receipt ? $amount : 0,
                 credit: $receipt ? 0 : $amount,
-                description: ($receipt ? 'Receipt ' : 'Payment ').$number,
+                description: $detail,
                 currency: $currency,
                 fxRate: $payRate,
             );
@@ -135,7 +154,7 @@ class PaymentService
                     accountId: $control->id,
                     debit: $receipt ? 0 : $leg['amount'],
                     credit: $receipt ? $leg['amount'] : 0,
-                    description: ($receipt ? 'Receipt ' : 'Payment ').$number,
+                    description: $detail,
                     currency: $currency,
                     fxRate: $leg['rate'],
                     partyType: $party->getMorphClass(),
@@ -158,11 +177,11 @@ class PaymentService
             if (abs($imbalance) > self::EPSILON) {
                 $fx = Account::where('code', self::FX_ACCOUNT_CODE)->first();
                 if (! $fx || ! $fx->isPostable()) {
-                    throw new PaymentException('No postable Foreign Exchange Gain/(Loss) account ('.self::FX_ACCOUNT_CODE.') is configured.');
+                    throw new PaymentException('Currency ke farq ka khata ('.self::FX_ACCOUNT_CODE.') nahi mila — admin se rabta karein.');
                 }
                 $lines[] = $imbalance > 0
-                    ? LedgerLine::credit($fx->id, $imbalance, 'Realised FX gain')
-                    : LedgerLine::debit($fx->id, -$imbalance, 'Realised FX loss');
+                    ? LedgerLine::credit($fx->id, $imbalance, 'Currency ke farq ka nafa (FX gain)')
+                    : LedgerLine::debit($fx->id, -$imbalance, 'Currency ke farq ka nuksan (FX loss)');
             }
 
             $journal = $this->posting->post(new LedgerEntry(
@@ -170,7 +189,7 @@ class PaymentService
                 lines: $lines,
                 type: $receipt ? 'receipt' : 'payment',
                 reference: $payment->reference ?: $number,
-                memo: $payment->memo ?: ($receipt ? "Customer receipt {$number}" : "Supplier payment {$number}"),
+                memo: $payment->memo ?: ($receipt ? "Gahak se paisa aaya {$number}" : "Supplier ko paisa diya {$number}"),
                 source: $payment,
             ));
 
@@ -188,10 +207,10 @@ class PaymentService
     public function reverse(Payment $payment): Payment
     {
         if ($payment->isReversed()) {
-            throw new PaymentException('This payment is already reversed.');
+            throw new PaymentException('Yeh entry pehle hi wapas ho chuki hai.');
         }
         if ($payment->status !== 'posted') {
-            throw new PaymentException('Only a posted payment can be reversed.');
+            throw new PaymentException('Sirf pakki entry wapas ho sakti hai.');
         }
 
         $payment->load('allocations.allocatable', 'journal');
@@ -199,7 +218,7 @@ class PaymentService
         return DB::transaction(function () use ($payment) {
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new PaymentException('This payment can no longer be reversed.');
+                throw new PaymentException('Yeh entry ab wapas nahi ho sakti — shayad pehle hi wapas ho chuki hai. Safha dobara kholein.');
             }
 
             foreach ($payment->allocations as $alloc) {
@@ -221,17 +240,60 @@ class PaymentService
         });
     }
 
+    /**
+     * Spread the payment over the party's open documents, oldest first (date, then
+     * id) — the server side of the form's "Purane bill pehle chukayein". Only
+     * documents in the payment's currency qualify (each one clears at its own
+     * booking rate); the rows are locked so a parallel payment cannot over-settle
+     * them, and whatever is left over stays on the party's account as an advance.
+     */
+    private function allocateOldestFirst(Payment $payment, bool $receipt, float $amount, string $currency, string $baseCurrency): void
+    {
+        $docs = ($receipt ? SalesInvoice::query() : PurchaseBill::query())
+            ->where('company_id', $payment->company_id)
+            ->where($receipt ? 'customer_id' : 'supplier_id', $payment->party_id)
+            ->where('status', 'posted')
+            ->whereColumn('amount_paid', '<', 'total')
+            ->orderBy($receipt ? 'invoice_date' : 'bill_date')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $left = $amount;
+        foreach ($docs as $doc) {
+            if ($left <= self::EPSILON) {
+                break;
+            }
+            if (($doc->currency ?: $baseCurrency) !== $currency) {
+                continue;
+            }
+            $take = round(min($left, $doc->outstanding()), 4);
+            if ($take <= self::EPSILON) {
+                continue;
+            }
+            $payment->allocations()->create([
+                'company_id' => $payment->company_id,
+                'allocatable_type' => $doc->getMorphClass(),
+                'allocatable_id' => $doc->id,
+                'amount' => $take,
+            ]);
+            $left = round($left - $take, 4);
+        }
+
+        $payment->load('allocations.allocatable');
+    }
+
     private function controlAccount(Payment $payment, $party): Account
     {
         if ($payment->isReceipt()) {
             $account = $party->receivable_account_id ? Account::find($party->receivable_account_id) : Account::where('control_type', 'ar')->first();
             if (! $account) {
-                throw new PaymentException('No Accounts Receivable control account is configured.');
+                throw new PaymentException('Gahakon ke lena ka khata (Receivable) nahi mila — admin se rabta karein.');
             }
         } else {
             $account = $party->payable_account_id ? Account::find($party->payable_account_id) : Account::where('control_type', 'ap')->first();
             if (! $account) {
-                throw new PaymentException('No Accounts Payable control account is configured.');
+                throw new PaymentException('Suppliers ke dena ka khata (Payable) nahi mila — admin se rabta karein.');
             }
         }
 
