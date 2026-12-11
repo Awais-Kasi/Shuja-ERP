@@ -265,7 +265,7 @@ export default function PayrollShow({
                                     <DialogTrigger asChild>
                                         <Button className="bg-white text-emerald-700 hover:bg-white/90">
                                             <HandCoins className="size-4" />{' '}
-                                            Payment Darj Karein
+                                            Adaigi Darj Karein
                                         </Button>
                                     </DialogTrigger>
                                     <PayDialog
@@ -326,7 +326,7 @@ export default function PayrollShow({
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Mulazim</th>
                                 <th className="text-right">Gross</th>
-                                <th className="text-right">LOP</th>
+                                <th className="text-right">Ghair Hazri</th>
                                 <th className="text-right">Income Tax</th>
                                 <th className="text-right">EOBI</th>
                                 <th className="text-right">PF</th>
@@ -358,7 +358,7 @@ export default function PayrollShow({
                                         className="text-right font-mono tabular-nums"
                                         title={
                                             p.lop_days
-                                                ? `${p.lop_days} day(s)`
+                                                ? `${p.lop_days} din`
                                                 : undefined
                                         }
                                     >
@@ -395,7 +395,7 @@ export default function PayrollShow({
                                             href={`/hr/payroll/${run.id}/payslip/${p.id}`}
                                             target="_blank"
                                             rel="noopener"
-                                            title="Open payslip"
+                                            title="Payslip kholein"
                                             className="text-muted-foreground hover:text-foreground inline-flex items-center justify-center"
                                         >
                                             <FileText className="size-4" />
@@ -568,7 +568,7 @@ function PayDialog({
     return (
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Tankhwa Payment Darj Karein</DialogTitle>
+                <DialogTitle>Tankhwa ki Adaigi Darj Karein</DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
                 <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
@@ -588,7 +588,7 @@ function PayDialog({
                         }
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Cash / bank account" />
+                            <SelectValue placeholder="Cash / bank khaata" />
                         </SelectTrigger>
                         <SelectContent>
                             {payAccounts.map((a) => (
@@ -605,7 +605,7 @@ function PayDialog({
                     )}
                 </div>
                 <div className="grid gap-1.5">
-                    <Label htmlFor="pd">Payment ki tareekh</Label>
+                    <Label htmlFor="pd">Adaigi ki tareekh</Label>
                     <Input
                         id="pd"
                         type="date"

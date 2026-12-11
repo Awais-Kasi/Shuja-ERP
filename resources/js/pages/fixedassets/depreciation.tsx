@@ -67,7 +67,7 @@ export default function Depreciation({
                     <TrendingDown className="pointer-events-none absolute -right-4 -bottom-6 size-40 opacity-15" />
                     <div className="relative">
                         <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                            Finance
+                            Maliyat
                         </div>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight">
                             Depreciation
@@ -140,7 +140,7 @@ export default function Depreciation({
                                     Chalaane ki tareekh
                                 </th>
                                 <th className="text-right">Jaidaad</th>
-                                <th className="text-right">Kul charge</th>
+                                <th className="text-right">Kul Raqam</th>
                                 <th className="text-left">Voucher</th>
                             </tr>
                         </thead>

@@ -5,6 +5,7 @@ import {
     Building2,
     Coins,
     Factory,
+    HandCoins,
     Landmark,
     Receipt,
     ShieldCheck,
@@ -20,19 +21,21 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
-// Every core module — shown as an animated grid on wide screens and a scrolling marquee everywhere.
+// The everyday kaam, in the client's own words — shown as an animated grid on
+// wide screens and a scrolling marquee everywhere.
 const MODULES = [
-    { icon: Landmark, label: 'Accounting' },
-    { icon: Boxes, label: 'Inventory' },
-    { icon: ShoppingCart, label: 'Purchasing' },
-    { icon: Receipt, label: 'Sales' },
-    { icon: Factory, label: 'Manufacturing' },
+    { icon: Receipt, label: 'Bikri' },
+    { icon: ShoppingCart, label: 'Khareed' },
+    { icon: Wallet, label: 'Udhaar' },
+    { icon: Coins, label: 'Kharcha' },
+    { icon: Boxes, label: 'Maal / Stock' },
+    { icon: Users, label: 'Tankhwa' },
+    { icon: HandCoins, label: 'Dihari' },
+    { icon: Factory, label: 'Production' },
+    { icon: Landmark, label: 'Hisaab Kitaab' },
+    { icon: Building2, label: 'Bank' },
     { icon: Truck, label: 'Consignment' },
-    { icon: Wallet, label: 'Banking' },
-    { icon: Target, label: 'Budgeting' },
-    { icon: Building2, label: 'Fixed Assets' },
-    { icon: Users, label: 'Payroll' },
-    { icon: Coins, label: 'Multi-currency' },
+    { icon: Target, label: 'Budget' },
 ];
 
 export default function AuthSimpleLayout({
@@ -140,7 +143,7 @@ export default function AuthSimpleLayout({
                             Shuja ERP
                         </div>
                         <div className="text-xs text-slate-500">
-                            Enterprise Resource Planning
+                            Kaarobar ka poora hisaab
                         </div>
                     </div>
                 </div>
@@ -150,25 +153,25 @@ export default function AuthSimpleLayout({
                         className="auth-anim mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white/70 px-3 py-1 text-xs font-medium text-indigo-600 shadow-sm backdrop-blur"
                         style={{ animation: 'authRise .6s ease-out .06s both' }}
                     >
-                        <Sparkles className="size-3.5" /> One connected system
+                        <Sparkles className="size-3.5" /> Sab kuch ek jagah
                     </div>
                     <h2
                         className="auth-anim max-w-md text-[2.1rem] leading-[1.12] font-semibold tracking-tight text-slate-900 xl:text-[2.7rem]"
                         style={{ animation: 'authRise .6s ease-out .12s both' }}
                     >
-                        Run your business on
+                        Apna kaarobar chalayein
                         <br />
                         <span className="auth-grad-text">
-                            one connected ledger.
+                            ek hi pakke hisaab se.
                         </span>
                     </h2>
                     <p
                         className="auth-anim mt-4 max-w-md text-[15px] leading-relaxed text-slate-500"
                         style={{ animation: 'authRise .6s ease-out .2s both' }}
                     >
-                        Purchase, manufacturing, sales, consignment, payroll and
-                        fixed assets — every transaction flows into one
-                        real-time double-entry core.
+                        Khareed, bikri, udhaar, kharcha, tankhwa aur production
+                        — har entry khud hi ek pakke hisaab-kitaab mein jur
+                        jati hai.
                     </p>
 
                     <div
@@ -188,7 +191,7 @@ export default function AuthSimpleLayout({
                                     <span className="size-2 rounded-full bg-emerald-400" />
                                 </div>
                                 <span className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
-                                    Overview
+                                    Khulasa
                                 </span>
                             </div>
                             <div className="grid grid-cols-2 gap-2.5">
@@ -200,10 +203,10 @@ export default function AuthSimpleLayout({
                                     }}
                                 >
                                     <div className="text-[10px] tracking-wide text-white/80 uppercase">
-                                        Liquid
+                                        Naqdi (Cash)
                                     </div>
                                     <div className="mt-0.5 font-mono text-sm font-bold">
-                                        1,990,000
+                                        19,90,000
                                     </div>
                                 </div>
                                 <div
@@ -214,10 +217,10 @@ export default function AuthSimpleLayout({
                                     }}
                                 >
                                     <div className="text-[10px] tracking-wide text-white/80 uppercase">
-                                        Net Position
+                                        Lena Hai
                                     </div>
                                     <div className="mt-0.5 font-mono text-sm font-bold">
-                                        3,987,120
+                                        39,87,120
                                     </div>
                                 </div>
                             </div>
@@ -243,10 +246,10 @@ export default function AuthSimpleLayout({
                             }}
                         >
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
-                                <ArrowUpRight className="size-3.5" /> Balanced
+                                <ArrowUpRight className="size-3.5" /> Barabar
                             </div>
                             <div className="text-[10px] text-slate-400">
-                                Ledger in sync
+                                Hisaab theek hai
                             </div>
                         </div>
                     </div>
@@ -258,7 +261,7 @@ export default function AuthSimpleLayout({
                                 animation: 'authRise .5s ease-out .42s both',
                             }}
                         >
-                            Every operation, one platform
+                            Har kaam, ek hi jagah
                         </div>
                         <div className="grid max-w-md grid-cols-3 gap-2">
                             {MODULES.map((m, i) => (
@@ -289,8 +292,9 @@ export default function AuthSimpleLayout({
                     className="auth-anim flex items-center gap-2 text-xs text-slate-400"
                     style={{ animation: 'authRise .6s ease-out .7s both' }}
                 >
-                    <ShieldCheck className="size-4 text-slate-400" /> Bank-grade
-                    double-entry integrity · Multi-tenant · Role-based access
+                    <ShieldCheck className="size-4 text-slate-400" /> Pakka
+                    double-entry hisaab · Har login ki apni ijazat · Data
+                    mehfooz
                 </div>
             </div>
 

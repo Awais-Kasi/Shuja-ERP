@@ -2,8 +2,10 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ReceiptText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
+import { statusLabel } from '@/lib/labels';
 
 type Line = { item: string; quantity: number; rate: number; amount: number };
 type Receipt = {
@@ -22,13 +24,21 @@ type Receipt = {
 
 export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
     const { can } = usePermissions();
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
     return (
         <>
-            <Head title={`GRN ${receipt.number ?? ''}`} />
+            <Head title={`Maal ki Rasid ${receipt.number ?? ''}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <Button asChild variant="ghost" size="icon">
+                        <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Wapas — saari rasidein"
+                            title="Wapas — saari rasidein"
+                        >
                             <Link href="/purchase/receipts">
                                 <ArrowLeft className="size-4" />
                             </Link>
@@ -36,35 +46,37 @@ export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
                         <div>
                             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
                                 {receipt.number}
-                                <Badge
-                                    variant="secondary"
-                                    className="capitalize"
-                                >
-                                    {receipt.status}
+                                <Badge variant="secondary">
+                                    {statusLabel(receipt.status)}
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
-                                {receipt.supplier} · {receipt.date}
+                                Maal ki Rasid · {receipt.supplier} ·{' '}
+                                {receipt.date}
                             </p>
                         </div>
                     </div>
-                    <div className="flex gap-2">
-                        {receipt.journal_id && (
-                            <Button asChild variant="outline">
+                    <div className="flex flex-wrap gap-2">
+                        {!simple && receipt.journal_id && (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 md:h-9"
+                            >
                                 <Link
                                     href={`/accounting/journals/${receipt.journal_id}`}
                                 >
-                                    View journal
+                                    Voucher Dekhein
                                 </Link>
                             </Button>
                         )}
                         {!receipt.billed && can('purchase.bill.post') && (
-                            <Button asChild>
+                            <Button asChild className="h-11 md:h-9">
                                 <Link
                                     href={`/purchase/bills/create?goods_receipt_id=${receipt.id}`}
                                 >
-                                    <ReceiptText className="size-4" /> Create
-                                    bill
+                                    <ReceiptText className="size-4" /> Is ka
+                                    Bill Banayein
                                 </Link>
                             </Button>
                         )}
@@ -73,21 +85,21 @@ export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Warehouse
+                            Godown
                         </dt>
                         <dd className="mt-0.5 text-sm">{receipt.warehouse}</dd>
                     </div>
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Billed
+                            Bill bana?
                         </dt>
                         <dd className="mt-0.5 text-sm">
-                            {receipt.billed ? 'Yes' : 'No'}
+                            {receipt.billed ? 'Haan' : 'Abhi nahi'}
                         </dd>
                     </div>
                     <div className="sm:col-span-2">
                         <dt className="text-muted-foreground text-xs uppercase">
-                            Memo
+                            Note
                         </dt>
                         <dd className="mt-0.5 text-sm">
                             {receipt.memo ?? '—'}
@@ -98,10 +110,10 @@ export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th>Item</th>
-                                <th className="w-32 text-right">Quantity</th>
+                                <th>Maal</th>
+                                <th className="w-32 text-right">Tadaad</th>
                                 <th className="w-32 text-right">Rate</th>
-                                <th className="w-36 text-right">Amount</th>
+                                <th className="w-36 text-right">Raqam</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -123,7 +135,7 @@ export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-2.5">
                                 <td colSpan={3} className="text-right">
-                                    Total received value
+                                    Kul qeemat
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(receipt.total_value)}

@@ -144,7 +144,7 @@ export default function CreateTrip({
             steps: [
                 {
                     type: 'loading',
-                    label: 'Loading at Turbat',
+                    label: 'Turbat par loading',
                     location: 'Turbat',
                     vehicle_no: 'TKL-1234',
                     basis: 'per_bag',
@@ -153,7 +153,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'freight',
-                    label: 'Turbat → Gwadar freight',
+                    label: 'Turbat → Gwadar bhaara',
                     location: 'Turbat',
                     vehicle_no: 'TKL-1234',
                     basis: 'flat',
@@ -171,7 +171,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'unloading',
-                    label: 'Unloading at Gwadar',
+                    label: 'Gwadar par unloading',
                     location: 'Gwadar',
                     vehicle_no: 'TKL-1234',
                     basis: 'per_bag',
@@ -189,7 +189,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'loading',
-                    label: 'Loading at Gwadar',
+                    label: 'Gwadar par loading',
                     location: 'Gwadar',
                     vehicle_no: 'GWK-5678',
                     basis: 'per_bag',
@@ -198,7 +198,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'freight',
-                    label: 'Gwadar → Karachi freight',
+                    label: 'Gwadar → Karachi bhaara',
                     location: 'Gwadar',
                     vehicle_no: 'GWK-5678',
                     basis: 'flat',
@@ -207,7 +207,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'handling',
-                    label: 'Driver allowance',
+                    label: 'Driver ka bhatta',
                     location: 'Gwadar',
                     vehicle_no: 'GWK-5678',
                     basis: 'flat',
@@ -216,7 +216,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'unloading',
-                    label: 'Unloading at Karachi',
+                    label: 'Karachi par unloading',
                     location: 'Karachi',
                     vehicle_no: 'GWK-5678',
                     basis: 'per_bag',
@@ -225,7 +225,7 @@ export default function CreateTrip({
                 },
                 {
                     type: 'storage',
-                    label: 'Storage at Karachi',
+                    label: 'Karachi mein storage',
                     location: 'Karachi',
                     vehicle_no: '',
                     basis: 'per_bag',

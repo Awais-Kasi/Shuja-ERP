@@ -50,7 +50,7 @@ class RoleController extends Controller
         ]);
         $role->permissions()->sync($this->permissionIds($validated['permissions'] ?? []));
 
-        return back()->with('success', "Role {$role->name} created.");
+        return back()->with('success', "Naya role {$role->name} ban gaya.");
     }
 
     public function update(Request $request, Role $role): RedirectResponse
@@ -65,21 +65,21 @@ class RoleController extends Controller
         $role->update(['name' => $validated['name'], 'description' => $validated['description'] ?? null]);
         $role->permissions()->sync($this->permissionIds($validated['permissions'] ?? []));
 
-        return back()->with('success', 'Role updated.');
+        return back()->with('success', 'Role save ho gaya.');
     }
 
     public function destroy(Role $role): RedirectResponse
     {
         if ($role->is_system) {
-            return back()->withErrors(['role' => 'System roles cannot be deleted.']);
+            return back()->withErrors(['role' => 'System ka role delete nahi ho sakta.']);
         }
         if ($role->users()->exists()) {
-            return back()->withErrors(['role' => 'Reassign users off this role before deleting it.']);
+            return back()->withErrors(['role' => 'Pehle is role wale logins ko doosra role dein, phir delete karein.']);
         }
         $role->permissions()->detach();
         $role->delete();
 
-        return back()->with('success', 'Role deleted.');
+        return back()->with('success', 'Role delete ho gaya.');
     }
 
     /** @param array<int, string> $names */

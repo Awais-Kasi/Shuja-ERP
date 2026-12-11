@@ -149,7 +149,7 @@ export default function CreateReceipt({
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Kharidari order chunein (optional)" />
+                                <SelectValue placeholder="Kharidari order chunein (zaroori nahi)" />
                             </SelectTrigger>
                             <SelectContent>
                                 {openOrders.map((o) => (
@@ -232,7 +232,7 @@ export default function CreateReceipt({
                             onChange={(e) =>
                                 form.setData('supplier_dn_no', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Zaroori nahi"
                         />
                     </div>
                 </div>

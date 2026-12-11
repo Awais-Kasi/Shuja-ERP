@@ -91,7 +91,7 @@ const emptySaleLine = (): SaleLine => ({
 });
 
 const basisLabel: Record<string, string> = {
-    per_bag: 'per bag',
+    per_bag: 'per bori',
     per_kg: 'per kg/unit',
     flat: 'flat',
 };
@@ -206,7 +206,7 @@ export default function ShowTrip({
                                 <Link
                                     href={`/accounting/journals/${trip.journal_id}`}
                                 >
-                                    Posting Voucher
+                                    Pakka Voucher
                                 </Link>
                             </Button>
                         )}

@@ -61,7 +61,7 @@ export default function TripsIndex({ trips }: { trips: Paginator<Row> }) {
                                 <th className="w-28">Number</th>
                                 <th className="w-28">Tareekh</th>
                                 <th className="w-28">Gaari</th>
-                                <th>Maal / Route</th>
+                                <th>Maal / Raasta</th>
                                 <th className="w-28 text-right">Lagat</th>
                                 <th className="w-28 text-right">Bikri</th>
                                 <th className="w-28 text-right">

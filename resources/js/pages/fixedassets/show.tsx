@@ -88,7 +88,7 @@ export default function ShowAsset({
 
     return (
         <>
-            <Head title={`Asset ${asset.code}`} />
+            <Head title={`Jaidaad ${asset.code}`} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <Link
                     href="/assets"
@@ -182,7 +182,7 @@ export default function ShowAsset({
                         highlight
                     />
                     <Stat
-                        label="Monthly Charge"
+                        label="Mahana Raqam"
                         value={asset.monthly_depreciation}
                     />
                 </div>
@@ -218,7 +218,7 @@ export default function ShowAsset({
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                     <th className="text-left">Muddat</th>
-                                    <th className="text-right">Charge</th>
+                                    <th className="text-right">Raqam</th>
                                     <th className="text-left">Voucher</th>
                                 </tr>
                             </thead>

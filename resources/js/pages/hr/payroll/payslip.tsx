@@ -101,7 +101,7 @@ export default function PayslipDocument({
 
     return (
         <div className="min-h-screen bg-slate-100 py-8 text-slate-900 print:bg-white print:py-0">
-            <Head title={`Payslip ${employee.code} — ${run.period}`} />
+            <Head title={`Payslip (Tankhwa parchi) ${employee.code} — ${run.period}`} />
             <style>{`@media print { @page { size: A4; margin: 14mm; } .no-print { display: none !important; } body { background: #fff; } }`}</style>
 
             {/* Toolbar (screen only) */}
@@ -117,7 +117,7 @@ export default function PayslipDocument({
                     className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
                     style={gradient('#4f46e5', '#7c3aed')}
                 >
-                    <Printer className="size-4" /> Print / PDF
+                    <Printer className="size-4" /> Print karein
                 </button>
             </div>
 
@@ -153,7 +153,7 @@ export default function PayslipDocument({
                             {run.period}
                         </div>
                         <div className="text-xs text-slate-400">
-                            Run {run.number ?? '—'} · Accrued {run.accrual_date}
+                            Run {run.number ?? '—'} · Tareekh {run.accrual_date}
                         </div>
                     </div>
                 </div>
@@ -168,15 +168,15 @@ export default function PayslipDocument({
                     </div>
                     <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
                         <Field
-                            label="Employee"
+                            label="Mulazim"
                             value={`${employee.code} — ${employee.name}`}
                         />
                         <Field
-                            label="Designation"
+                            label="Ohda"
                             value={employee.designation ?? '—'}
                         />
                         <Field
-                            label="Department"
+                            label="Shuba"
                             value={employee.department ?? '—'}
                         />
                         <Field
@@ -189,12 +189,12 @@ export default function PayslipDocument({
                             value={employee.eobi_no ?? '—'}
                         />
                         <Field
-                            label="Type"
+                            label="Qism"
                             value={employee.employment_type}
                             className="capitalize"
                         />
                         <Field
-                            label="Paid via"
+                            label="Adaigi ka tareeqa"
                             value={
                                 employee.payment_method === 'bank'
                                     ? `Bank${employee.bank_account_no ? ` · ${employee.bank_account_no}` : ''}`
@@ -203,7 +203,7 @@ export default function PayslipDocument({
                             className="capitalize"
                         />
                         <Field
-                            label="Joined"
+                            label="Shamooliyat"
                             value={employee.date_joined ?? '—'}
                         />
                     </div>
@@ -213,36 +213,36 @@ export default function PayslipDocument({
                 <div className="mt-6 grid gap-6 sm:grid-cols-2">
                     <div className="overflow-hidden rounded-xl border">
                         <div className="bg-emerald-600 px-4 py-2 text-sm font-semibold tracking-wide text-white uppercase">
-                            Earnings
+                            Kamai
                         </div>
                         <div className="divide-y text-sm">
                             <Line
-                                label="Basic Salary"
+                                label="Bunyadi Tankhwa"
                                 value={payslip.basic}
                                 currency={cur}
                             />
                             <Line
-                                label="House Rent"
+                                label="Makaan Kiraya"
                                 value={payslip.house_rent}
                                 currency={cur}
                             />
                             <Line
-                                label="Medical"
+                                label="Medical Bhatta"
                                 value={payslip.medical}
                                 currency={cur}
                             />
                             <Line
-                                label="Conveyance"
+                                label="Safri Bhatta"
                                 value={payslip.conveyance}
                                 currency={cur}
                             />
                             <Line
-                                label="Other Allowance"
+                                label="Deegar Bhatta"
                                 value={payslip.other_allowance}
                                 currency={cur}
                             />
                             <Line
-                                label="Gross Earnings"
+                                label="Gross Kamai"
                                 value={payslip.gross_earnings}
                                 currency={cur}
                                 strong
@@ -251,7 +251,7 @@ export default function PayslipDocument({
                     </div>
                     <div className="overflow-hidden rounded-xl border">
                         <div className="bg-rose-600 px-4 py-2 text-sm font-semibold tracking-wide text-white uppercase">
-                            Deductions
+                            Katotiyan
                         </div>
                         <div className="divide-y text-sm">
                             <Line
@@ -260,7 +260,7 @@ export default function PayslipDocument({
                                 currency={cur}
                             />
                             <Line
-                                label="EOBI (employee)"
+                                label="EOBI (mulazim)"
                                 value={payslip.eobi}
                                 currency={cur}
                             />
@@ -270,12 +270,12 @@ export default function PayslipDocument({
                                 currency={cur}
                             />
                             <Line
-                                label="Other Deductions"
+                                label="Deegar Katotiyan"
                                 value={payslip.other_deduction}
                                 currency={cur}
                             />
                             <Line
-                                label="Total Deductions"
+                                label="Kul Katotiyan"
                                 value={payslip.total_deductions}
                                 currency={cur}
                                 strong
@@ -288,8 +288,7 @@ export default function PayslipDocument({
                 {payslip.loss_of_pay > 0 && (
                     <div className="mt-4 flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm print:bg-amber-50">
                         <span className="font-medium text-amber-800">
-                            Less: Loss of Pay ({payslip.lop_days} day
-                            {payslip.lop_days === 1 ? '' : 's'})
+                            Minhai: Ghair Hazri Katoti ({payslip.lop_days} din)
                         </span>
                         <span className="font-mono text-amber-800 tabular-nums">
                             − {money(payslip.loss_of_pay)}{' '}
@@ -324,19 +323,19 @@ export default function PayslipDocument({
                 {/* Employer contributions (informational) */}
                 <div className="mt-6 rounded-xl border border-dashed p-4">
                     <div className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                        Employer Contributions (not deducted from pay)
+                        Malik ka Hissa (tankhwa se nahi kata)
                     </div>
                     <div className="grid grid-cols-2 gap-4 text-sm">
                         <div className="flex justify-between">
                             <span className="text-slate-600">
-                                Employer EOBI
+                                Malik ka EOBI
                             </span>
                             <span className="font-mono tabular-nums">
                                 {money(payslip.employer_eobi)}
                             </span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-slate-600">Employer PF</span>
+                            <span className="text-slate-600">Malik ka PF</span>
                             <span className="font-mono tabular-nums">
                                 {money(payslip.employer_pf)}
                             </span>
@@ -347,25 +346,25 @@ export default function PayslipDocument({
                 {/* Footer */}
                 <div className="mt-8 flex items-end justify-between border-t pt-4 text-xs text-slate-400">
                     <div>
-                        Payment status:{' '}
+                        Adaigi ki halat:{' '}
                         <span className="font-medium text-slate-600 capitalize">
                             {payslip.status}
                         </span>
                         {payslip.paid_amount > 0 && (
                             <>
                                 {' '}
-                                · Paid {money(payslip.paid_amount)} {cur}
+                                · Diya {money(payslip.paid_amount)} {cur}
                             </>
                         )}
                     </div>
                     <div className="text-right">
                         <div className="mb-6 border-b border-slate-300 pb-6" />
-                        Authorised Signature
+                        Mujaz Dastkhat
                     </div>
                 </div>
                 <p className="mt-4 text-center text-[10px] text-slate-400">
-                    This is a computer-generated payslip and does not require a
-                    physical signature unless printed for records.
+                    Yeh computer se bani hui Tankhwa parchi hai. Record ke liye
+                    print karne ke ilawa ispar dastkhat ki zaroorat nahi.
                 </p>
             </div>
         </div>

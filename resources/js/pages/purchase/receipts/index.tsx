@@ -48,7 +48,7 @@ export default function ReceiptsIndex({
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
-                                <th className="w-32">Number</th>
+                                <th className="w-32">Rasid No.</th>
                                 <th className="w-28">Tareekh</th>
                                 <th>Supplier</th>
                                 <th className="w-20">Godown</th>

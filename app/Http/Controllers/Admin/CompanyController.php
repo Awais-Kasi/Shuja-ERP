@@ -47,7 +47,7 @@ class CompanyController extends Controller
 
         $company = $provisioner->provision($validated, Auth::user());
 
-        return back()->with('success', "Company {$company->name} created and provisioned.");
+        return back()->with('success', "Naya kaarobar {$company->name} ban gaya — khate, saal aur ikaiyan tayyar hain.");
     }
 
     public function update(Request $request, Company $company): RedirectResponse
@@ -66,6 +66,6 @@ class CompanyController extends Controller
 
         $company->update($validated);
 
-        return back()->with('success', 'Company updated.');
+        return back()->with('success', 'Kaarobar ki maloomat save ho gayi.');
     }
 }

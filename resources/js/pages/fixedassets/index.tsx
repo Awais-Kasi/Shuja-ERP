@@ -98,14 +98,14 @@ export default function FixedAssetsIndex({
         to: string;
     }[] = [
         {
-            label: 'Active Assets',
+            label: 'Chaalu Jaidaad',
             value: String(summary.count),
             icon: Building2,
             from: '#6366f1',
             to: '#4338ca',
         },
         {
-            label: 'Total Cost',
+            label: 'Kul Cost',
             value: money(summary.cost),
             icon: Wallet,
             from: '#0ea5e9',
@@ -129,7 +129,7 @@ export default function FixedAssetsIndex({
 
     return (
         <>
-            <Head title="Fixed Assets" />
+            <Head title="Fixed Assets (Jaidaad)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -139,10 +139,10 @@ export default function FixedAssetsIndex({
                     <div className="relative flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                Finance
+                                Maliyat
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Fixed Assets
+                                Fixed Assets (Jaidaad)
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
                                 Jaidaad darj karein, straight-line depreciation
@@ -479,7 +479,7 @@ function AssetDialog({
                     )}
                     {acctSelect(
                         'funding_account_id',
-                        'Funded from (cash/bank/payable)',
+                        'Raqam kahan se (cash/bank/payable)',
                         fundingAccounts,
                     )}
                 </div>

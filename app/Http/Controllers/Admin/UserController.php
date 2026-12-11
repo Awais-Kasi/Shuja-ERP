@@ -55,7 +55,7 @@ class UserController extends Controller
         ]);
         $user->companies()->syncWithoutDetaching([$tenant->id() => ['role_id' => $validated['role_id'], 'is_default' => true]]);
 
-        return back()->with('success', "User {$user->name} created.");
+        return back()->with('success', "Naya login {$user->name} ban gaya.");
     }
 
     public function update(Request $request, User $user, TenantManager $tenant): RedirectResponse
@@ -70,7 +70,7 @@ class UserController extends Controller
         $user->update(['name' => $validated['name'], 'email' => $validated['email']]);
         $user->companies()->updateExistingPivot($tenant->id(), ['role_id' => $validated['role_id']]);
 
-        return back()->with('success', 'User updated.');
+        return back()->with('success', 'Login ki maloomat save ho gayi.');
     }
 
     public function resetPassword(Request $request, User $user, TenantManager $tenant): RedirectResponse
@@ -79,18 +79,18 @@ class UserController extends Controller
         $validated = $request->validate(['password' => ['required', Password::defaults()]]);
         $user->update(['password' => $validated['password']]);
 
-        return back()->with('success', 'Password reset.');
+        return back()->with('success', 'Naya password lag gaya.');
     }
 
     public function destroy(User $user, TenantManager $tenant): RedirectResponse
     {
         $this->assertMember($user, $tenant);
         if ($user->id === Auth::id()) {
-            return back()->withErrors(['user' => 'You cannot remove yourself from the company.']);
+            return back()->withErrors(['user' => 'Aap apna login khud kaarobar se nahi hata sakte.']);
         }
         $user->companies()->detach($tenant->id());
 
-        return back()->with('success', 'User removed from company.');
+        return back()->with('success', 'Login kaarobar se hata diya.');
     }
 
     private function assertMember(User $user, TenantManager $tenant): void

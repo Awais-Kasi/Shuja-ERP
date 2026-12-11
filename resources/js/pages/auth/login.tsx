@@ -26,7 +26,7 @@ type Props = {
 export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
-            <Head title="Log in" />
+            <Head title="Login" />
 
             {/* @chisel-passkeys */}
             <PasskeyVerify
@@ -52,7 +52,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                         'authRise .5s ease-out .18s both',
                                 }}
                             >
-                                <Label htmlFor="email">Email address</Label>
+                                <Label htmlFor="email">Email</Label>
                                 <div className="relative">
                                     <Mail className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                                     <Input
@@ -85,7 +85,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                             className="ml-auto text-sm"
                                             tabIndex={5}
                                         >
-                                            Forgot your password?
+                                            Password bhool gaye?
                                         </TextLink>
                                     )}
                                 </div>
@@ -112,7 +112,9 @@ export default function Login({ status, canResetPassword }: Props) {
                                     name="remember"
                                     tabIndex={3}
                                 />
-                                <Label htmlFor="remember">Remember me</Label>
+                                <Label htmlFor="remember">
+                                    Mujhe yaad rakhein (is phone / computer par)
+                                </Label>
                             </div>
 
                             <Button
@@ -132,7 +134,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                 ) : (
                                     <LogIn className="size-4" />
                                 )}
-                                Log in
+                                Login Karein
                             </Button>
                         </div>
                     </>
@@ -149,6 +151,6 @@ export default function Login({ status, canResetPassword }: Props) {
 }
 
 Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
+    title: 'Khush aamdeed!',
+    description: 'Apna email aur password likh kar login karein',
 };

@@ -22,9 +22,9 @@ class CompanyController extends Controller
         if ($user->is_super_admin || $user->belongsToCompany($companyId)) {
             $request->session()->put('current_company_id', $companyId);
 
-            return back()->with('success', 'Active company switched.');
+            return back()->with('success', 'Kaarobar badal gaya.');
         }
 
-        return back()->with('error', 'You do not have access to that company.');
+        return back()->with('error', 'Aap is kaarobar mein shamil nahi hain.');
     }
 }

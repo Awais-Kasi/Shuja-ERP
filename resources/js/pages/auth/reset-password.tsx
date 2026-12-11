@@ -16,7 +16,7 @@ type Props = {
 export default function ResetPassword({ token, email, passwordRules }: Props) {
     return (
         <>
-            <Head title="Reset password" />
+            <Head title="Naya password" />
 
             <Form
                 {...update.form()}
@@ -43,7 +43,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="password">Password</Label>
+                            <Label htmlFor="password">Naya password</Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
@@ -58,14 +58,14 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 
                         <div className="grid gap-2">
                             <Label htmlFor="password_confirmation">
-                                Confirm password
+                                Naya password dobara likhein
                             </Label>
                             <PasswordInput
                                 id="password_confirmation"
                                 name="password_confirmation"
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"
-                                placeholder="Confirm password"
+                                placeholder="Dobara likhein"
                                 passwordrules={passwordRules}
                             />
                             <InputError
@@ -86,7 +86,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                         >
                             <span className="sheen" />
                             {processing && <Spinner />}
-                            Reset password
+                            Password Badlein
                         </Button>
                     </div>
                 )}
@@ -96,6 +96,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 }
 
 ResetPassword.layout = {
-    title: 'Reset password',
-    description: 'Please enter your new password below',
+    title: 'Naya password banayein',
+    description: 'Neeche apna naya password likhein',
 };
