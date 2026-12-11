@@ -65,7 +65,7 @@ export default function CompaniesIndex({
 
     return (
         <>
-            <Head title="Companies (Kaarobar)" />
+            <Head title="Kaarobar" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -78,12 +78,12 @@ export default function CompaniesIndex({
                                 Intezamia
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Companies
+                                Kaarobar
                             </h1>
                             <p className="mt-1 text-sm text-blue-100/80">
-                                Har company ka apna alag hisaab-kitaab hota hai.
-                                Nai company banate hi sab kuch khud tayyar ho
-                                jata hai.
+                                Har kaarobar (company) ka apna alag hisaab hota
+                                hai. Naya kaarobar banate hi sab kuch khud
+                                tayyar ho jata hai.
                             </p>
                         </div>
                         <Dialog open={addOpen} onOpenChange={setAddOpen}>

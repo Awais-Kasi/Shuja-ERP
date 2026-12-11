@@ -2,13 +2,15 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowDownLeft,
+    ArrowDownToLine,
+    ArrowUpFromLine,
     ArrowUpRight,
-    Banknote,
     BarChart3,
     BookUser,
     Boxes,
     Building2,
     CalendarRange,
+    ChevronRight,
     Clock,
     Contact,
     Factory,
@@ -17,7 +19,6 @@ import {
     Landmark,
     type LucideIcon,
     Package,
-    PackageCheck,
     Percent,
     Receipt,
     ShoppingCart,
@@ -29,17 +30,23 @@ import {
     Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useAppMode } from '@/hooks/use-app-mode';
 import { usePermissions } from '@/hooks/use-permissions';
-import { money } from '@/lib/format';
+import { money, rupees } from '@/lib/format';
+import { journalTypeLabel, statusLabel, urduWeekday } from '@/lib/labels';
 
 type Trend = { month: string; revenue: number; expense: number };
 type RecentRow = {
+    id: number;
     number: string | null;
     date: string;
+    /** Raw journal type code, e.g. 'sales_invoice' — shown via journalTypeLabel. */
     type: string;
     memo: string | null;
     amount: number;
+    /** The bill / raseed this entry opens, when the user may see it. */
+    url: string | null;
 };
 type TopItem = { code: string; name: string; value: number };
 type LowStock = {
@@ -57,6 +64,8 @@ type Payroll = {
     gross: number;
     net: number;
 } | null;
+/** This month's "Tankhwa Dein" salary payments. */
+type Tankhwa = { total: number; count: number };
 
 type DashboardProps = {
     kpis: {
@@ -87,6 +96,7 @@ type DashboardProps = {
     receivables: Party[];
     payables: Party[];
     payroll: Payroll;
+    tankhwa: Tankhwa;
     fiscalYear: {
         name: string;
         starts_on: string;
@@ -100,13 +110,52 @@ const gradient = (from: string, to: string) => ({
     backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
 });
 
-function useClock() {
+/**
+ * Current time, refreshed once a minute (on the minute) — the banner shows only
+ * hh:mm, so there is no reason to re-render every second.
+ */
+function useMinuteClock() {
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
-        const t = setInterval(() => setNow(new Date()), 1000);
-        return () => clearInterval(t);
+        let interval: number | undefined;
+        const tick = () => setNow(new Date());
+        const timeout = window.setTimeout(
+            () => {
+                tick();
+                interval = window.setInterval(tick, 60_000);
+            },
+            60_000 - (Date.now() % 60_000),
+        );
+        return () => {
+            window.clearTimeout(timeout);
+            if (interval !== undefined) window.clearInterval(interval);
+        };
     }, []);
     return now;
+}
+
+/** Banner clock: "03:45 PM" and "Budh, 9 December 2026". Only this re-renders each minute. */
+function BannerClock() {
+    const now = useMinuteClock();
+    return (
+        <div className="text-right">
+            <div className="flex items-center justify-end gap-2 font-mono text-2xl font-bold tabular-nums sm:text-3xl">
+                <Clock className="size-6 text-indigo-300" />
+                {now.toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                })}
+            </div>
+            <div className="mt-1 text-sm text-indigo-100/80">
+                {urduWeekday(now)},{' '}
+                {now.toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                })}
+            </div>
+        </div>
+    );
 }
 
 /** Ease-out count-up for KPI figures. */
@@ -158,6 +207,94 @@ type QuickAction = {
     permission?: string;
 };
 
+type Chip = {
+    label: string;
+    value: number;
+    icon: LucideIcon;
+    color: string;
+    href: string;
+    permission: string;
+};
+
+/**
+ * "Jaldi Kaam" — the owner's real menu: the eight daily tasks as big tiles, in
+ * the order of his day. Names match the menu and each screen's own title.
+ */
+const QUICK_ACTIONS: QuickAction[] = [
+    {
+        title: 'Nai Bikri',
+        sub: 'Naqd parchi',
+        href: '/sales/quick',
+        icon: Zap,
+        from: '#10b981',
+        to: '#0f766e',
+        permission: 'sales.invoice.post',
+    },
+    {
+        title: 'Nai Khareed',
+        sub: 'Maal khareedein',
+        href: '/purchase/quick',
+        icon: ShoppingCart,
+        from: '#0ea5e9',
+        to: '#2563eb',
+        permission: 'purchase.bill.post',
+    },
+    {
+        title: 'Paisa Aaya',
+        sub: 'Gahak se wusooli',
+        href: '/sales/receipts/create',
+        icon: ArrowDownToLine,
+        from: '#8b5cf6',
+        to: '#6d28d9',
+        permission: 'sales.receipt.manage',
+    },
+    {
+        title: 'Paisa Diya',
+        sub: 'Supplier ko adaigi',
+        href: '/purchase/payments/create',
+        icon: ArrowUpFromLine,
+        from: '#f43f5e',
+        to: '#be185d',
+        permission: 'purchase.payment.manage',
+    },
+    {
+        title: 'Nai Kharcha',
+        sub: 'Kiraya, bijli waghera',
+        href: '/expense',
+        icon: Wallet,
+        from: '#ef4444',
+        to: '#991b1b',
+        permission: 'purchase.payment.manage',
+    },
+    {
+        title: 'Tankhwa Dein',
+        sub: 'Mulazim ko tankhwa',
+        href: '/hr/tankhwa',
+        icon: HandCoins,
+        from: '#d946ef',
+        to: '#6b21a8',
+        permission: 'hr.payroll.pay',
+    },
+    {
+        title: 'Udhaar',
+        sub: 'Lena / Dena',
+        href: '/udhaar',
+        icon: BookUser,
+        from: '#6366f1',
+        to: '#1e3a8a',
+        permission: 'sales.order.manage',
+    },
+    {
+        title: 'Aaj ka Hisaab',
+        sub: 'Roznamcha',
+        href: '/day-book',
+        icon: CalendarRange,
+        from: '#f59e0b',
+        to: '#c2410c',
+        permission: 'accounting.report.view',
+    },
+];
+
 export default function Dashboard({
     kpis,
     stats,
@@ -170,6 +307,7 @@ export default function Dashboard({
     receivables,
     payables,
     payroll,
+    tankhwa,
     fiscalYear,
     role,
 }: DashboardProps) {
@@ -177,75 +315,24 @@ export default function Dashboard({
     const { can } = usePermissions();
     const { mode } = useAppMode();
     const simple = mode === 'simple';
-    const now = useClock();
     const currency = tenant?.current?.base_currency ?? 'PKR';
     const company = tenant?.current;
+    const firstName = auth.user.name.split(' ')[0];
 
-    const quickActions: QuickAction[] = [
-        {
-            title: 'Nai Bikri',
-            sub: 'Cash memo',
-            href: '/sales/quick',
-            icon: Zap,
-            from: '#10b981',
-            to: '#0f766e',
-            permission: 'sales.invoice.post',
-        },
-        {
-            title: 'Nai Khareed',
-            sub: 'Quick purchase',
-            href: '/purchase/quick',
-            icon: PackageCheck,
-            from: '#0ea5e9',
-            to: '#2563eb',
-            permission: 'purchase.bill.post',
-        },
-        {
-            title: 'Paisa Aaya',
-            sub: 'Customer receipt',
-            href: '/sales/receipts/create',
-            icon: HandCoins,
-            from: '#8b5cf6',
-            to: '#6d28d9',
-            permission: 'sales.receipt.manage',
-        },
-        {
-            title: 'Paisa Diya',
-            sub: 'Supplier payment',
-            href: '/purchase/payments/create',
-            icon: Banknote,
-            from: '#f43f5e',
-            to: '#be185d',
-            permission: 'purchase.payment.manage',
-        },
-        {
-            title: 'Nai Kharcha',
-            sub: 'Kiraya, bijli, etc.',
-            href: '/expense',
-            icon: Wallet,
-            from: '#ef4444',
-            to: '#991b1b',
-            permission: 'purchase.payment.manage',
-        },
-        {
-            title: 'Udhaar',
-            sub: 'Lena / Dena',
-            href: '/udhaar',
-            icon: BookUser,
-            from: '#6366f1',
-            to: '#1e3a8a',
-            permission: 'sales.order.manage',
-        },
-        {
-            title: 'Aaj ka Hisaab',
-            sub: 'Roznamcha',
-            href: '/day-book',
-            icon: CalendarRange,
-            from: '#f59e0b',
-            to: '#c2410c',
-            permission: 'accounting.report.view',
-        },
-    ].filter((a) => !a.permission || can(a.permission));
+    const quickActions = QUICK_ACTIONS.filter(
+        (a) => !a.permission || can(a.permission),
+    );
+
+    /** Where a "Haal hi ke Kaam" row opens: its bill/raseed, else (Poora mode only) the voucher. */
+    const recentHref = (r: RecentRow): string | null =>
+        r.url ??
+        (!simple && can('accounting.journal.view')
+            ? `/accounting/journals/${r.id}`
+            : null);
+
+    // The Tankhwa card replaces the payroll-run card in Aasaan mode (Tankhwa Dein
+    // never creates a payroll run), and also whenever no payroll run exists yet.
+    const showTankhwa = simple || !payroll;
 
     const tiles: Tile[] = [
         {
@@ -291,31 +378,42 @@ export default function Dashboard({
             to: '#0d9488',
         },
     ];
+    const shownTiles = tiles.filter(
+        (t) => !(simple && t.label === 'Net Tax'),
+    );
 
-    const chips = [
+    const chips: Chip[] = [
         {
-            label: 'Customers',
+            label: 'Gahak',
             value: counts.customers,
             icon: Contact,
             color: '#7c3aed',
+            href: '/sales/customers',
+            permission: 'sales.customer.manage',
         },
         {
-            label: 'Suppliers',
+            label: 'Supplier',
             value: counts.suppliers,
             icon: Building2,
             color: '#2563eb',
+            href: '/purchase/suppliers',
+            permission: 'purchase.supplier.manage',
         },
         {
-            label: 'Items',
+            label: 'Maal',
             value: counts.items,
             icon: Package,
             color: '#ea580c',
+            href: '/inventory/items',
+            permission: 'inventory.item.view',
         },
         {
-            label: 'Employees',
+            label: 'Mulazim',
             value: counts.employees,
             icon: Users,
             color: '#0d9488',
+            href: '/hr/employees',
+            permission: 'hr.employee.view',
         },
     ];
 
@@ -396,7 +494,7 @@ export default function Dashboard({
 
     return (
         <>
-            <Head title="Dashboard" />
+            <Head title="Ghar" />
             <style>{`
                 @keyframes dashRise { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
                 @media (prefers-reduced-motion: reduce){ .dash-anim{animation:none!important} }
@@ -425,86 +523,83 @@ export default function Dashboard({
                                 {company?.name ?? 'Shuja ERP'}
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Welcome back, {auth.user.name.split(' ')[0]}
+                                Khush aamdeed, {firstName}
                             </h1>
-                            <p className="mt-1 text-sm text-indigo-100/80">
-                                {role ? (
-                                    <>
-                                        Signed in as{' '}
-                                        <span className="font-semibold text-white">
-                                            {role}
-                                        </span>
-                                    </>
-                                ) : (
-                                    'Operational overview'
-                                )}
-                                {' · '}Base currency{' '}
-                                <span className="font-mono font-semibold text-white">
-                                    {currency}
-                                </span>
-                            </p>
+                            {simple ? (
+                                <p className="mt-1 text-sm text-indigo-100/80">
+                                    Rozana ka kaam neeche bade buttons se
+                                    karein.
+                                </p>
+                            ) : (
+                                <p className="mt-1 text-sm text-indigo-100/80">
+                                    {role ? (
+                                        <>
+                                            Aap ka role:{' '}
+                                            <span className="font-semibold text-white">
+                                                {role}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        'Karobar ki ek nazar'
+                                    )}
+                                    {stats.currencies > 1 && (
+                                        <>
+                                            {' · '}Base currency{' '}
+                                            <span className="font-mono font-semibold text-white">
+                                                {currency}
+                                            </span>
+                                        </>
+                                    )}
+                                </p>
+                            )}
                         </div>
-                        <div className="text-right">
-                            <div className="flex items-center justify-end gap-2 font-mono text-3xl font-bold tabular-nums">
-                                <Clock className="size-6 text-indigo-300" />
-                                {now.toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    second: '2-digit',
-                                })}
-                            </div>
-                            <div className="mt-1 text-sm text-indigo-100/80">
-                                {now.toLocaleDateString(undefined, {
-                                    weekday: 'long',
-                                    day: 'numeric',
-                                    month: 'long',
-                                    year: 'numeric',
-                                })}
-                            </div>
-                        </div>
+                        <BannerClock />
                     </div>
                 </div>
 
-                {/* Quick actions — big buttons for daily work */}
+                {/* Jaldi Kaam — big tiles for the daily work: 2 per row, 4 once the
+                    box itself is wide enough (it is narrower beside the open menu). */}
                 {quickActions.length > 0 && (
                     <div
-                        className="dash-anim"
+                        className="dash-anim @container"
                         style={{ animation: 'dashRise .5s ease-out .08s both' }}
                         data-tour="quick-actions"
                     >
                         <h2 className="text-muted-foreground mb-3 flex items-center gap-2 text-sm font-semibold tracking-wide uppercase">
                             <Zap className="size-4 text-amber-500" /> Jaldi Kaam
                         </h2>
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                            {quickActions.map((a) => (
-                                <button
-                                    key={a.title}
-                                    type="button"
-                                    onClick={() => router.visit(a.href)}
+                        <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+                            {quickActions.map((a, i) => (
+                                <Link
+                                    key={a.href}
+                                    href={a.href}
                                     style={gradient(a.from, a.to)}
-                                    className="group relative flex h-24 flex-col items-start justify-between overflow-hidden rounded-2xl p-3 text-left text-white shadow-md transition-all hover:-translate-y-1 hover:shadow-xl"
+                                    // An odd last tile (fewer permissions) spans the row, so none sits alone.
+                                    className={`group relative flex h-24 flex-col items-start justify-between overflow-hidden rounded-2xl p-3 text-left text-white shadow-md transition-all hover:-translate-y-1 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:h-28 ${quickActions.length % 2 === 1 && i === quickActions.length - 1 ? 'col-span-2' : ''}`}
                                 >
                                     <a.icon className="absolute -right-3 -bottom-3 size-16 opacity-20 transition-transform group-hover:scale-110" />
                                     <div className="flex size-9 items-center justify-center rounded-lg bg-white/20 backdrop-blur">
                                         <a.icon className="size-5" />
                                     </div>
                                     <div className="relative">
-                                        <div className="text-sm leading-tight font-bold">
+                                        <div className="text-base leading-tight font-bold">
                                             {a.title}
                                         </div>
-                                        <div className="text-[10px] text-white/80">
+                                        <div className="text-xs text-white/80">
                                             {a.sub}
                                         </div>
                                     </div>
-                                </button>
+                                </Link>
                             ))}
                         </div>
                     </div>
                 )}
 
-                {/* Aaj — today's headline figures (the owner's main daily question) */}
+                {/* Aaj — today's headline figures (the owner's main daily question).
+                    One row each until there is room for three wide boxes, so a full
+                    figure like 3,45,000.00 always fits (phone, or beside the menu). */}
                 <div
-                    className="dash-anim grid grid-cols-3 gap-3"
+                    className="dash-anim grid gap-2 lg:grid-cols-3 lg:gap-3"
                     style={{ animation: 'dashRise .5s ease-out .09s both' }}
                 >
                     {[
@@ -526,13 +621,13 @@ export default function Dashboard({
                     ].map((t) => (
                         <div
                             key={t.label}
-                            className="bg-card rounded-2xl border p-3 shadow-sm sm:p-4"
+                            className="bg-card flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-sm lg:block lg:p-4"
                         >
-                            <div className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase sm:text-xs">
+                            <div className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                                 {t.label}
                             </div>
                             <div
-                                className="mt-1 font-mono text-base font-bold tabular-nums sm:text-2xl"
+                                className="font-mono text-lg font-bold tabular-nums sm:text-xl lg:mt-1 lg:text-2xl"
                                 style={{ color: t.color }}
                             >
                                 {money(t.value)}
@@ -547,16 +642,27 @@ export default function Dashboard({
                         className="dash-anim rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/30"
                         style={{ animation: 'dashRise .5s ease-out .1s both' }}
                     >
-                        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
-                            <AlertTriangle className="size-4" /> Maal khatam ho
-                            raha hai ({lowStock.length})
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                <AlertTriangle className="size-4" /> Maal khatam
+                                ho raha hai ({lowStock.length})
+                            </div>
+                            {can('inventory.stock.view') && (
+                                <Link
+                                    href="/inventory/stock-balance"
+                                    className="inline-flex items-center gap-0.5 text-xs font-medium text-amber-800 hover:underline dark:text-amber-300"
+                                >
+                                    Maujooda Stock dekhein
+                                    <ChevronRight className="size-3.5" />
+                                </Link>
+                            )}
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {lowStock.map((it) => (
                                 <span
                                     key={it.code}
                                     className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-2.5 py-1 text-xs dark:border-amber-900/60 dark:bg-amber-950/40"
-                                    title={`Reorder level: ${it.reorder}`}
+                                    title={`Kam se kam hadd: ${it.reorder}`}
                                 >
                                     <span className="font-medium">
                                         {it.name}
@@ -570,49 +676,72 @@ export default function Dashboard({
                     </div>
                 )}
 
-                {/* KPI tiles */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                    {tiles
-                        .filter((t) => !(simple && t.label === 'Net Tax'))
-                        .map((t, i) => (
+                {/* KPI tiles — at most 3 across: six across beside the menu left
+                    a laptop too little room and cut off lakh figures like 4,50,000.00. */}
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {shownTiles.map((t, i) => (
                         <KpiTile
                             key={t.label}
                             tile={t}
                             currency={currency}
                             index={i}
+                            // Aasaan shows 5: the last one fills its row (2 or 3 across).
+                            wide={
+                                shownTiles.length % 2 === 1 &&
+                                i === shownTiles.length - 1
+                            }
                         />
                     ))}
                 </div>
 
-                {/* Quick counts */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {chips.map((c, i) => (
-                        <div
-                            key={c.label}
-                            className="dash-anim bg-card flex items-center gap-4 rounded-2xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-                            style={{
-                                animation: `dashRise .5s ease-out ${0.15 + i * 0.05}s both`,
-                            }}
-                        >
-                            <div
-                                className="flex size-11 items-center justify-center rounded-xl"
-                                style={{
-                                    backgroundColor: `${c.color}1a`,
-                                    color: c.color,
-                                }}
+                {/* Quick counts — each opens its list when the user may see it */}
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                    {chips.map((c, i) => {
+                        const inner = (
+                            <>
+                                <div
+                                    className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+                                    style={{
+                                        backgroundColor: `${c.color}1a`,
+                                        color: c.color,
+                                    }}
+                                >
+                                    <c.icon className="size-5" />
+                                </div>
+                                <div className="min-w-0">
+                                    <div className="text-2xl leading-none font-bold tabular-nums">
+                                        {c.value}
+                                    </div>
+                                    <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
+                                        {c.label}
+                                    </div>
+                                </div>
+                            </>
+                        );
+                        const chipClass =
+                            'dash-anim bg-card flex items-center gap-3 rounded-2xl border p-3 shadow-sm transition-all sm:gap-4 sm:p-4';
+                        const style = {
+                            animation: `dashRise .5s ease-out ${0.15 + i * 0.05}s both`,
+                        };
+                        return can(c.permission) ? (
+                            <Link
+                                key={c.label}
+                                href={c.href}
+                                className={`${chipClass} hover:-translate-y-0.5 hover:shadow-md`}
+                                style={style}
                             >
-                                <c.icon className="size-5" />
+                                {inner}
+                            </Link>
+                        ) : (
+                            <div
+                                key={c.label}
+                                className={chipClass}
+                                style={style}
+                            >
+                                {inner}
                             </div>
-                            <div>
-                                <div className="text-2xl leading-none font-bold tabular-nums">
-                                    {c.value}
-                                </div>
-                                <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
-                                    {c.label}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {/* Chart + net position — Poora mode only */}
@@ -686,46 +815,60 @@ export default function Dashboard({
                         <div className="mb-4 flex items-center justify-between">
                             <div className="flex items-center gap-2 text-sm font-semibold">
                                 <FileText className="size-4 text-indigo-500" />{' '}
-                                Recent Activity
+                                Haal hi ke Kaam
                             </div>
-                            {can('accounting.journal.view') && (
-                                <Link
-                                    href="/accounting/journals"
-                                    className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                                >
-                                    View all
-                                </Link>
+                            {can('accounting.report.view') && (
+                                <CardLink href="/day-book">Sab dekhein</CardLink>
                             )}
                         </div>
                         <div className="divide-y">
                             {recent.length === 0 && (
                                 <p className="text-muted-foreground py-6 text-center text-sm">
-                                    No journals posted yet.
+                                    Abhi koi entry nahi hui.
                                 </p>
                             )}
-                            {recent.map((r, i) => (
-                                <div
-                                    key={i}
-                                    className="flex items-center justify-between py-2.5"
-                                >
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-mono text-xs font-medium">
-                                                {r.number ?? '—'}
-                                            </span>
-                                            <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-600 capitalize dark:text-indigo-400">
-                                                {r.type}
-                                            </span>
+                            {recent.map((r) => {
+                                const href = recentHref(r);
+                                const inner = (
+                                    <>
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                                                    {journalTypeLabel(r.type)}
+                                                </span>
+                                                <span className="text-muted-foreground font-mono text-xs">
+                                                    {r.number ?? '—'}
+                                                </span>
+                                            </div>
+                                            <div className="text-muted-foreground mt-0.5 truncate text-xs">
+                                                {r.memo ?? '—'} · {r.date}
+                                            </div>
                                         </div>
-                                        <div className="text-muted-foreground truncate text-xs">
-                                            {r.memo ?? '—'} · {r.date}
-                                        </div>
+                                        <span className="ml-3 flex shrink-0 items-center gap-1 font-mono text-sm font-semibold tabular-nums">
+                                            {money(r.amount)}
+                                            {href && (
+                                                <ChevronRight className="text-muted-foreground size-4" />
+                                            )}
+                                        </span>
+                                    </>
+                                );
+                                return href ? (
+                                    <Link
+                                        key={r.id}
+                                        href={href}
+                                        className="hover:bg-muted/50 -mx-2 flex items-center justify-between rounded-lg px-2 py-2.5"
+                                    >
+                                        {inner}
+                                    </Link>
+                                ) : (
+                                    <div
+                                        key={r.id}
+                                        className="flex items-center justify-between py-2.5"
+                                    >
+                                        {inner}
                                     </div>
-                                    <span className="ml-3 shrink-0 font-mono text-sm font-semibold tabular-nums">
-                                        {money(r.amount)}
-                                    </span>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 
@@ -734,107 +877,148 @@ export default function Dashboard({
                         style={{ animation: 'dashRise .5s ease-out .4s both' }}
                     >
                         <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
-                            <Trophy className="size-4 text-amber-500" /> Top
-                            Items by Value
+                            <Trophy className="size-4 text-amber-500" /> Sab se
+                            qeemti Maal
                         </div>
                         <TopItems items={topItems} />
                     </div>
                 </div>
 
-                {/* Receivables / Payables / Payroll */}
+                {/* Lena / Dena / Tankhwa */}
                 <div className="grid gap-4 lg:grid-cols-3">
                     <div
                         className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
                         style={{ animation: 'dashRise .5s ease-out .42s both' }}
                     >
-                        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                            <ArrowDownLeft className="size-4 text-violet-500" />{' '}
-                            Receivables by Customer
+                        <div className="mb-3 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm font-semibold">
+                                <ArrowDownLeft className="size-4 text-violet-500" />{' '}
+                                Gahak se Lena
+                            </div>
+                            {can('sales.order.manage') && (
+                                <CardLink href="/udhaar">Udhaar dekhein</CardLink>
+                            )}
                         </div>
                         <PartyList
                             rows={receivables}
                             accent="#8b5cf6"
-                            emptyLabel="No customer balances."
+                            emptyLabel="Kisi gahak se kuch lena baqi nahi."
                         />
                     </div>
                     <div
                         className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
                         style={{ animation: 'dashRise .5s ease-out .46s both' }}
                     >
-                        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                            <ArrowUpRight className="size-4 text-rose-500" />{' '}
-                            Payables by Supplier
+                        <div className="mb-3 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm font-semibold">
+                                <ArrowUpRight className="size-4 text-rose-500" />{' '}
+                                Supplier ko Dena
+                            </div>
+                            {can('sales.order.manage') && (
+                                <CardLink href="/udhaar">Udhaar dekhein</CardLink>
+                            )}
                         </div>
                         <PartyList
                             rows={payables}
                             accent="#f43f5e"
-                            emptyLabel="No supplier balances."
+                            emptyLabel="Kisi supplier ko kuch dena baqi nahi."
                         />
                     </div>
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .5s both' }}
-                    >
-                        <div className="mb-3 flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-sm font-semibold">
-                                <Wallet className="size-4 text-indigo-500" />{' '}
-                                Latest Payroll
+                    {showTankhwa ? (
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .5s both',
+                            }}
+                        >
+                            <div className="mb-3 flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-sm font-semibold">
+                                    <HandCoins className="size-4 text-fuchsia-500" />{' '}
+                                    Is Mahine ki Tankhwa
+                                </div>
+                                {can('hr.payroll.pay') && (
+                                    <CardLink href="/hr/tankhwa">
+                                        Tankhwa Dein
+                                    </CardLink>
+                                )}
                             </div>
-                            {payroll && can('hr.payroll.run') && (
-                                <Link
-                                    href="/hr/payroll/statutory-report"
-                                    className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                                >
-                                    Report
-                                </Link>
+                            {tankhwa.count > 0 ? (
+                                <div className="py-2">
+                                    <div className="font-mono text-2xl font-bold tabular-nums">
+                                        {rupees(tankhwa.total)}
+                                    </div>
+                                    <p className="text-muted-foreground mt-1 text-sm">
+                                        Is mahine {tankhwa.count} dafa tankhwa
+                                        di.
+                                    </p>
+                                </div>
+                            ) : (
+                                <p className="text-muted-foreground py-6 text-center text-sm">
+                                    Is mahine abhi tankhwa nahi di.
+                                </p>
                             )}
                         </div>
-                        {payroll ? (
-                            <div className="space-y-2 text-sm">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground">
-                                        Period
-                                    </span>
-                                    <span className="font-medium">
-                                        {payroll.period}
-                                    </span>
+                    ) : (
+                        payroll && (
+                            <div
+                                className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                                style={{
+                                    animation: 'dashRise .5s ease-out .5s both',
+                                }}
+                            >
+                                <div className="mb-3 flex items-center justify-between">
+                                    <div className="flex items-center gap-2 text-sm font-semibold">
+                                        <Wallet className="size-4 text-indigo-500" />{' '}
+                                        Aakhri Payroll
+                                    </div>
+                                    {can('hr.payroll.run') && (
+                                        <CardLink href="/hr/payroll/statutory-report">
+                                            Report
+                                        </CardLink>
+                                    )}
                                 </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground">
-                                        Employees
-                                    </span>
-                                    <span className="font-medium tabular-nums">
-                                        {payroll.employees}
-                                    </span>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground">
-                                        Gross
-                                    </span>
-                                    <span className="font-mono tabular-nums">
-                                        {money(payroll.gross)}
-                                    </span>
-                                </div>
-                                <div className="flex items-center justify-between border-t pt-2">
-                                    <span className="text-muted-foreground">
-                                        Net
-                                    </span>
-                                    <span className="font-mono text-base font-bold tabular-nums">
-                                        {money(payroll.net)}
-                                    </span>
-                                </div>
-                                <div className="pt-1">
-                                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 capitalize dark:text-emerald-400">
-                                        {payroll.status?.replace('_', ' ')}
-                                    </span>
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground">
+                                            Mahina
+                                        </span>
+                                        <span className="font-medium">
+                                            {payroll.period}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground">
+                                            Mulazim
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {payroll.employees}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground">
+                                            Kul Tankhwa
+                                        </span>
+                                        <span className="font-mono tabular-nums">
+                                            {money(payroll.gross)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between border-t pt-2">
+                                        <span className="text-muted-foreground">
+                                            Haath mein
+                                        </span>
+                                        <span className="font-mono text-base font-bold tabular-nums">
+                                            {money(payroll.net)}
+                                        </span>
+                                    </div>
+                                    <div className="pt-1">
+                                        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                                            {statusLabel(payroll.status)}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
-                        ) : (
-                            <p className="text-muted-foreground py-6 text-center text-sm">
-                                No payroll runs yet.
-                            </p>
-                        )}
-                    </div>
+                        )
+                    )}
                 </div>
 
                 {/* Modules — Poora mode only */}
@@ -991,15 +1175,18 @@ function KpiTile({
     tile,
     currency,
     index,
+    wide = false,
 }: {
     tile: Tile;
     currency: string;
     index: number;
+    /** Span two columns (an odd last tile), so no tile sits alone on its row. */
+    wide?: boolean;
 }) {
     const v = useCountUp(tile.value);
     return (
         <div
-            className="dash-anim relative overflow-hidden rounded-2xl p-4 text-white shadow-md transition-transform hover:-translate-y-1"
+            className={`dash-anim relative overflow-hidden rounded-2xl p-4 text-white shadow-md transition-transform hover:-translate-y-1 ${wide ? 'sm:col-span-2' : ''}`}
             style={{
                 ...gradient(tile.from, tile.to),
                 animation: `dashRise .5s ease-out ${0.05 + index * 0.05}s both`,
@@ -1013,11 +1200,24 @@ function KpiTile({
                 <div className="mt-2 font-mono text-2xl font-bold tabular-nums">
                     {money(v)}
                 </div>
-                <div className="text-[11px] font-medium text-white/70">
+                <div className="text-xs font-medium text-white/70">
                     {currency}
                 </div>
             </div>
         </div>
+    );
+}
+
+/** Small "Sab dekhein →" style link in a card header. */
+function CardLink({ href, children }: { href: string; children: ReactNode }) {
+    return (
+        <Link
+            href={href}
+            className="inline-flex shrink-0 items-center gap-0.5 py-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+        >
+            {children}
+            <ChevronRight className="size-3.5" />
+        </Link>
     );
 }
 
@@ -1171,7 +1371,7 @@ function TopItems({ items }: { items: TopItem[] }) {
     if (items.length === 0) {
         return (
             <p className="text-muted-foreground py-6 text-center text-sm">
-                No stock on hand.
+                Godown mein abhi koi maal nahi.
             </p>
         );
     }

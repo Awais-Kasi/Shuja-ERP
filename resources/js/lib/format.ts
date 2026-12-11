@@ -3,9 +3,14 @@
  * e.g. 1234567.5 → "12,34,567.50". This is how Pakistani users read figures.
  */
 export function money(value: number | string | null | undefined): string {
-    const n = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
+    let n = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
     if (!Number.isFinite(n)) {
         return '0.00';
+    }
+    // Anything that rounds to zero (incl. -0 from a sign flip) shows as 0.00,
+    // never "-0.00".
+    if (Math.abs(n) < 0.005) {
+        n = 0;
     }
     return n.toLocaleString('en-IN', {
         minimumFractionDigits: 2,
@@ -29,6 +34,7 @@ export function compactPk(value: number | string | null | undefined): string {
     const sign = n < 0 ? '-' : '';
     if (abs >= 1e7) return `${sign}${(abs / 1e7).toFixed(2)} Cr`;
     if (abs >= 1e5) return `${sign}${(abs / 1e5).toFixed(2)} Lac`;
+    if (abs < 0.5) return '0'; // never "-0"
     return n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 

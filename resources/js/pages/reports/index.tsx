@@ -194,20 +194,20 @@ export default function ReportsHub() {
 
     return (
         <>
-            <Head title="Reports" />
+            <Head title="Saare Reports" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        Reports (Hisaab-Kitaab)
+                        Saare Reports
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        System ki saari reportein, module ke hisaab se. Kisi ko
-                        kholne ke liye dabayein.
+                        Kaarobar ki saari reports, kaam ke hisaab se. Kholne ke
+                        liye kisi par bhi dabayein.
                         {simple && (
                             <>
                                 {' '}
-                                Zyada tafseeli (accountant wali) reportein dekhne
-                                ke liye sidebar se <b>"Poora"</b> mode on karein.
+                                Accountant wali reports dekhne ke liye menu ke
+                                bilkul neeche <b>"Poora"</b> chunein.
                             </>
                         )}
                     </p>

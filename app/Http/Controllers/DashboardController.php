@@ -11,6 +11,8 @@ use App\Models\Journal;
 use App\Models\PayrollRun;
 use App\Models\StockBalance;
 use App\Models\Supplier;
+use App\Models\User;
+use App\Support\DocumentLinks;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -69,12 +71,13 @@ class DashboardController extends Controller
             ],
             'today' => $this->todaySummary($companyId),
             'trend' => $this->revenueExpenseTrend($companyId),
-            'recent' => $this->recentJournals($companyId),
+            'recent' => $this->recentJournals($companyId, $request->user()),
             'topItems' => $this->topItems($companyId),
             'lowStock' => $this->lowStockItems($companyId),
             'receivables' => $this->partyBalances($companyId, 'ar', Customer::class, 'customers', false),
             'payables' => $this->partyBalances($companyId, 'ap', Supplier::class, 'suppliers', true),
             'payroll' => $this->payrollSummary($companyId),
+            'tankhwa' => $this->tankhwaThisMonth($companyId),
             'fiscalYear' => $fiscalYear ? [
                 'name' => $fiscalYear->name,
                 'starts_on' => $fiscalYear->starts_on->toDateString(),
@@ -133,6 +136,13 @@ class DashboardController extends Controller
     {
         $start = Carbon::now()->startOfMonth()->subMonths(5);
 
+        // Year-month bucket: PostgreSQL in production; SQLite runs the test suite.
+        $ym = match (DB::connection()->getDriverName()) {
+            'sqlite' => "strftime('%Y-%m', j.entry_date)",
+            'mysql', 'mariadb' => "DATE_FORMAT(j.entry_date, '%Y-%m')",
+            default => "to_char(j.entry_date, 'YYYY-MM')",
+        };
+
         $rows = $companyId
             ? DB::table('journal_lines as l')
                 ->join('journals as j', 'j.id', '=', 'l.journal_id')
@@ -141,8 +151,8 @@ class DashboardController extends Controller
                 ->where('j.status', 'posted')
                 ->whereIn('a.type', ['income', 'expense'])
                 ->whereDate('j.entry_date', '>=', $start->toDateString())
-                ->groupBy(DB::raw("to_char(j.entry_date, 'YYYY-MM')"), 'a.type')
-                ->select(DB::raw("to_char(j.entry_date, 'YYYY-MM') as ym"), 'a.type', DB::raw('SUM(l.base_credit - l.base_debit) as amt'))
+                ->groupBy(DB::raw($ym), 'a.type')
+                ->select(DB::raw("{$ym} as ym"), 'a.type', DB::raw('SUM(l.base_credit - l.base_debit) as amt'))
                 ->get()
             : collect();
 
@@ -166,26 +176,79 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array<int, array{number:?string,date:string,type:string,memo:?string,amount:float}>
+     * "Haal hi ke Kaam" — the latest entries. The type is the raw code (e.g.
+     * 'sales_invoice'); the client turns it into a plain word. Each row carries
+     * the bill / raseed it opens (see App\Support\DocumentLinks).
+     *
+     * @return array<int, array{id:int,number:?string,date:string,type:string,memo:?string,amount:float,url:?string}>
      */
-    private function recentJournals(?int $companyId): array
+    private function recentJournals(?int $companyId, ?User $user): array
     {
         if (! $companyId) {
             return [];
         }
 
-        return Journal::where('status', 'posted')
+        $journals = Journal::where('status', 'posted')
             ->withSum('lines as total_debit', 'base_debit')
             ->orderByDesc('entry_date')->orderByDesc('id')
             ->limit(6)
-            ->get()
-            ->map(fn (Journal $j) => [
-                'number' => $j->number,
-                'date' => $j->entry_date->toDateString(),
-                'type' => str_replace('_', ' ', (string) $j->type),
-                'memo' => $j->memo,
-                'amount' => round((float) $j->total_debit, 2),
-            ])->all();
+            ->get();
+
+        $urls = DocumentLinks::forJournals($journals, $user);
+
+        return $journals->map(fn (Journal $j) => [
+            'id' => $j->id,
+            'number' => $j->number,
+            'date' => $j->entry_date->toDateString(),
+            'type' => DayBookController::displayType($j),
+            'memo' => $j->memo,
+            'amount' => round((float) $j->total_debit, 2),
+            'url' => $urls[$j->id] ?? null,
+        ])->all();
+    }
+
+    /**
+     * "Is Mahine ki Tankhwa" for the Simple-mode card: the total and number of
+     * this month's "Tankhwa Dein" salary payments. Tankhwa Dein posts its own
+     * 'tankhwa' journal type; older entries were a source-less 'payment' with a
+     * "Tankhwa — …" memo, so both are counted. An entry later undone by a
+     * reversal voucher is left out.
+     *
+     * @return array{total:float,count:int}
+     */
+    private function tankhwaThisMonth(?int $companyId): array
+    {
+        if (! $companyId) {
+            return ['total' => 0.0, 'count' => 0];
+        }
+
+        $row = DB::table('journals as j')
+            ->join('journal_lines as l', 'l.journal_id', '=', 'j.id')
+            ->where('j.company_id', $companyId)
+            ->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '>=', Carbon::now()->startOfMonth()->toDateString())
+            ->whereDate('j.entry_date', '<=', Carbon::now()->endOfMonth()->toDateString())
+            ->where(function ($q) {
+                $q->where('j.type', 'tankhwa')
+                    ->orWhere(function ($q) {
+                        $q->where('j.type', 'payment')
+                            ->whereNull('j.source_type')
+                            ->where('j.memo', 'like', 'Tankhwa — %');
+                    });
+            })
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('journals as r')
+                    ->whereColumn('r.reverses_id', 'j.id')
+                    ->where('r.status', 'posted');
+            })
+            ->selectRaw('COUNT(DISTINCT j.id) as cnt, COALESCE(SUM(l.base_debit), 0) as total')
+            ->first();
+
+        return [
+            'total' => round((float) ($row->total ?? 0), 2),
+            'count' => (int) ($row->cnt ?? 0),
+        ];
     }
 
     /**

@@ -1,12 +1,15 @@
 import { router, usePage } from '@inertiajs/react';
 import {
+    BookUser,
     CalendarRange,
+    Coins,
     HandCoins,
-    LayoutGrid,
-    PackageCheck,
+    House,
     PlayCircle,
     Search,
+    ShoppingCart,
     Sparkles,
+    Wallet,
     Zap,
     type LucideIcon,
 } from 'lucide-react';
@@ -32,6 +35,7 @@ type Task = {
     permission?: string;
 };
 
+/** The daily tasks, with the same names and pictures as the menu and Ghar. */
 const TASKS: Task[] = [
     {
         title: 'Nai Bikri',
@@ -46,16 +50,43 @@ const TASKS: Task[] = [
         title: 'Nai Khareed',
         sub: 'Maal khareedna',
         href: '/purchase/quick',
-        icon: PackageCheck,
+        icon: ShoppingCart,
         from: '#0ea5e9',
         to: '#2563eb',
         permission: 'purchase.bill.post',
     },
     {
+        title: 'Nai Kharcha',
+        sub: 'Kiraya, bijli waghera',
+        href: '/expense',
+        icon: Wallet,
+        from: '#ef4444',
+        to: '#991b1b',
+        permission: 'purchase.payment.manage',
+    },
+    {
+        title: 'Tankhwa Dein',
+        sub: 'Mulazim ko tankhwa',
+        href: '/hr/tankhwa',
+        icon: HandCoins,
+        from: '#d946ef',
+        to: '#6b21a8',
+        permission: 'hr.payroll.pay',
+    },
+    {
+        title: 'Dihari',
+        sub: 'Kaam likhein → Paisa dein',
+        href: '/hr/wages',
+        icon: Coins,
+        from: '#06b6d4',
+        to: '#0e7490',
+        permission: 'hr.payroll.run',
+    },
+    {
         title: 'Udhaar',
         sub: 'Lena / Dena',
         href: '/udhaar',
-        icon: HandCoins,
+        icon: BookUser,
         from: '#6366f1',
         to: '#1e3a8a',
         permission: 'sales.order.manage',
@@ -150,7 +181,7 @@ export function WelcomeGuide() {
 
                 <div className="p-6">
                     <div className="grid grid-cols-2 gap-3">
-                        {tasks.map((t) => (
+                        {tasks.map((t, i) => (
                             <button
                                 key={t.title}
                                 type="button"
@@ -158,7 +189,8 @@ export function WelcomeGuide() {
                                 style={{
                                     backgroundImage: `linear-gradient(135deg, ${t.from} 0%, ${t.to} 100%)`,
                                 }}
-                                className="group relative flex h-20 flex-col items-start justify-between overflow-hidden rounded-2xl p-3 text-left text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-xl"
+                                // An odd last tile spans the row, so none sits alone.
+                                className={`group relative flex h-20 flex-col items-start justify-between overflow-hidden rounded-2xl p-3 text-left text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-xl ${tasks.length % 2 === 1 && i === tasks.length - 1 ? 'col-span-2' : ''}`}
                             >
                                 <t.icon className="absolute -right-2 -bottom-2 size-14 opacity-20" />
                                 <div className="flex size-8 items-center justify-center rounded-lg bg-white/20 backdrop-blur">
@@ -168,7 +200,7 @@ export function WelcomeGuide() {
                                     <div className="text-sm leading-tight font-bold">
                                         {t.title}
                                     </div>
-                                    <div className="text-[10px] text-white/80">
+                                    <div className="text-xs text-white/80">
                                         {t.sub}
                                     </div>
                                 </div>
@@ -179,7 +211,7 @@ export function WelcomeGuide() {
                     <div className="mt-4 flex items-start gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50 px-3 py-2.5 text-sm text-indigo-900 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-200">
                         <Search className="mt-0.5 size-4 shrink-0 text-indigo-500" />
                         <p className="leading-relaxed">
-                            Kuch dhoondna ho (customer, maal, ya bill) to upar{' '}
+                            Kuch dhoondna ho (gahak, maal, ya bill) to upar{' '}
                             <span className="font-semibold">"Dhoondo"</span>{' '}
                             mein naam likhein. Aur kahin phans jayein to{' '}
                             <span className="font-semibold">"Madad"</span> button
@@ -201,7 +233,7 @@ export function WelcomeGuide() {
                             onClick={() => go('/dashboard')}
                             className="flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-semibold transition-colors hover:bg-muted"
                         >
-                            <LayoutGrid className="size-4" /> Ghar (Dashboard)
+                            <House className="size-4" /> Ghar
                         </button>
                     </div>
                 </div>

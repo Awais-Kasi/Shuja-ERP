@@ -94,15 +94,16 @@ export default function IncomeStatement({
 
     return (
         <>
-            <Head title="Income Statement (Nafa-Nuksan)" />
+            <Head title="Nafa-Nuksan" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Income Statement
+                            Nafa-Nuksan
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            Nafa-nuksan {report.from} → {report.to}
+                            Kitna munafa hua ya nuksaan — {report.from} se{' '}
+                            {report.to} tak
                         </p>
                     </div>
                     <div className="flex gap-3">

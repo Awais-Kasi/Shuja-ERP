@@ -79,14 +79,14 @@ export function HelpCenter() {
                         <button
                             type="button"
                             onClick={startTour}
-                            className="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                            className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 md:min-h-0"
                         >
                             <PlayCircle className="size-4" /> App ka Tour dekhein
                         </button>
                         <button
                             type="button"
                             onClick={openWelcome}
-                            className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-muted"
+                            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-muted md:min-h-0"
                         >
                             <Compass className="size-4" /> Shuruaati madad
                         </button>
@@ -95,7 +95,7 @@ export function HelpCenter() {
                     <button
                         type="button"
                         onClick={() => window.open('/guide', '_blank')}
-                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300"
+                        className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 md:min-h-0 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300"
                     >
                         <Printer className="size-4" /> Poora Guide (chaapein)
                     </button>

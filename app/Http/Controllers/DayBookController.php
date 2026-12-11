@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Journal;
+use App\Support\DocumentLinks;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,14 +13,17 @@ use Inertia\Response;
 
 /**
  * "Aaj ka Hisaab" — a one-glance day book (roznamcha): the day's sales, expenses,
- * cash in / cash out and the list of every voucher posted that day. Printable.
+ * cash in / cash out and the list of every entry posted that day. Printable.
+ * Each entry opens the bill / raseed it came from, so the owner never has to
+ * read an accountant's voucher.
  */
 class DayBookController extends Controller
 {
     public function index(Request $request, TenantManager $tenant): Response
     {
         $companyId = $tenant->id();
-        $date = ($request->date('date') ?: Carbon::today())->toDateString();
+        // A date that can't be read (e.g. a hand-edited link) just shows today.
+        $date = (rescue(fn () => $request->date('date'), null, false) ?: Carbon::today())->toDateString();
 
         // Income (credit-positive) and expense (debit-positive) totals for the day.
         $byType = $companyId
@@ -52,20 +56,26 @@ class DayBookController extends Controller
         $cashIn = round((float) ($cash->inflow ?? 0), 2);
         $cashOut = round((float) ($cash->outflow ?? 0), 2);
 
-        // Roznamcha — every voucher posted on the day.
-        $vouchers = $companyId
-            ? Journal::where('status', 'posted')
+        // Roznamcha — every entry posted on the day, each with the screen it opens.
+        $vouchers = [];
+        if ($companyId) {
+            $journals = Journal::where('status', 'posted')
                 ->whereDate('entry_date', $date)
                 ->withSum('lines as total_debit', 'base_debit')
                 ->orderByDesc('id')
-                ->get()
-                ->map(fn (Journal $j) => [
-                    'number' => $j->number,
-                    'type' => str_replace('_', ' ', (string) $j->type),
-                    'memo' => $j->memo,
-                    'amount' => round((float) $j->total_debit, 2),
-                ])->all()
-            : [];
+                ->get();
+
+            $urls = DocumentLinks::forJournals($journals, $request->user());
+
+            $vouchers = $journals->map(fn (Journal $j) => [
+                'id' => $j->id,
+                'number' => $j->number,
+                'type' => self::displayType($j),
+                'memo' => $j->memo,
+                'amount' => round((float) $j->total_debit, 2),
+                'url' => $urls[$j->id] ?? null,
+            ])->all();
+        }
 
         return Inertia::render('day-book/index', [
             'date' => $date,
@@ -81,5 +91,23 @@ class DayBookController extends Controller
             ],
             'vouchers' => $vouchers,
         ]);
+    }
+
+    /**
+     * The raw journal type code the client maps to a plain word (journalTypeLabel).
+     * Older "Tankhwa Dein" entries were posted as a source-less 'payment' with a
+     * "Tankhwa — …" memo; report those as 'tankhwa' so the owner reads "Tankhwa",
+     * not "Paisa diya".
+     */
+    public static function displayType(Journal $journal): string
+    {
+        $type = (string) $journal->type;
+
+        if ($type === 'payment' && $journal->source_type === null
+            && str_starts_with((string) $journal->memo, 'Tankhwa — ')) {
+            return 'tankhwa';
+        }
+
+        return $type;
     }
 }

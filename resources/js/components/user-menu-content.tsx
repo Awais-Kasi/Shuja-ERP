@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings } from 'lucide-react';
+import { BookOpenCheck, LogOut } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -8,21 +8,47 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
+import { usePermissions } from '@/hooks/use-permissions';
+import { accountNav, type NavEntry } from '@/lib/nav';
 import { logout } from '@/routes';
-import { edit } from '@/routes/profile';
 import type { User } from '@/types';
 
 type Props = {
     user: User;
+    /** Called when a screen is chosen (closes the phone menu). */
+    onNavigate?: () => void;
 };
 
-export function UserMenuContent({ user }: Props) {
+const ROW = 'flex min-h-11 w-full cursor-pointer items-center md:min-h-8';
+
+/**
+ * The account menu (tap your name at the bottom of the menu): Meri Maloomat,
+ * Password, Rang, the admin screens the user may open, the printable guide and
+ * log out. Screen names and icons come from lib/nav.ts.
+ */
+export function UserMenuContent({ user, onNavigate }: Props) {
     const cleanup = useMobileNavigation();
+    const { can } = usePermissions();
+    const { personal, admin } = accountNav(can);
 
     const handleLogout = () => {
         cleanup();
         router.flushAll();
     };
+
+    const chosen = () => {
+        cleanup();
+        onNavigate?.();
+    };
+
+    const linkRow = (item: NavEntry) => (
+        <DropdownMenuItem key={item.key} asChild>
+            <Link className={ROW} href={item.href} prefetch onClick={chosen}>
+                <item.icon className="mr-2" />
+                {item.label}
+            </Link>
+        </DropdownMenuItem>
+    );
 
     return (
         <>
@@ -32,30 +58,38 @@ export function UserMenuContent({ user }: Props) {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-                <DropdownMenuItem asChild>
-                    <Link
-                        className="block w-full cursor-pointer"
-                        href={edit()}
-                        prefetch
-                        onClick={cleanup}
-                    >
-                        <Settings className="mr-2" />
-                        Settings
-                    </Link>
-                </DropdownMenuItem>
-            </DropdownMenuGroup>
+            <DropdownMenuGroup>{personal.map(linkRow)}</DropdownMenuGroup>
+            {admin.length > 0 && (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>{admin.map(linkRow)}</DropdownMenuGroup>
+                </>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+                {/* Printable quick-start sheet; opens in its own tab. */}
+                <a
+                    className={ROW}
+                    href="/guide"
+                    target="_blank"
+                    rel="noopener"
+                    onClick={chosen}
+                >
+                    <BookOpenCheck className="mr-2" />
+                    Madad Guide (chaapein)
+                </a>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
                 <Link
-                    className="block w-full cursor-pointer"
+                    className={ROW}
                     href={logout()}
                     as="button"
                     onClick={handleLogout}
                     data-test="logout-button"
                 >
                     <LogOut className="mr-2" />
-                    Log out
+                    Bahar niklein (Log out)
                 </Link>
             </DropdownMenuItem>
         </>

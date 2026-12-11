@@ -1,11 +1,10 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Building2, Check, ChevronsUpDown } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -14,18 +13,62 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { useIsMobile } from '@/hooks/use-mobile';
 
+/**
+ * The "Kaarobar" box at the top of the menu. One company: plain name that
+ * takes you to Ghar. More than one: a dropdown to switch between them.
+ */
 export function CompanySwitcher() {
     const { tenant } = usePage().props;
-    const { state } = useSidebar();
-    const isMobile = useIsMobile();
+    const { state, isMobile, setOpenMobile } = useSidebar();
 
     const current = tenant?.current;
     const companies = tenant?.companies ?? [];
 
     if (!current) {
         return null;
+    }
+
+    const box = (
+        <>
+            <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-md">
+                <Building2 className="size-4" />
+            </div>
+            <div className="grid flex-1 text-left leading-tight">
+                <span className="text-sidebar-foreground/60 text-xs">
+                    Kaarobar
+                </span>
+                <span className="truncate text-sm font-semibold">
+                    {current.name}
+                </span>
+            </div>
+        </>
+    );
+
+    if (companies.length <= 1) {
+        return (
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        size="lg"
+                        tooltip={{ children: current.name }}
+                    >
+                        <Link
+                            href="/dashboard"
+                            prefetch
+                            onClick={() => {
+                                if (isMobile) {
+                                    setOpenMobile(false);
+                                }
+                            }}
+                        >
+                            {box}
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        );
     }
 
     const switchTo = (companyId: number) => {
@@ -47,19 +90,9 @@ export function CompanySwitcher() {
                         <SidebarMenuButton
                             size="lg"
                             className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                            title="Kaarobar badlein"
                         >
-                            <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-md">
-                                <Building2 className="size-4" />
-                            </div>
-                            <div className="grid flex-1 text-left text-sm leading-tight">
-                                <span className="truncate font-semibold">
-                                    {current.name}
-                                </span>
-                                <span className="text-muted-foreground truncate text-xs">
-                                    {current.code ?? 'Company'} ·{' '}
-                                    {current.base_currency}
-                                </span>
-                            </div>
+                            {box}
                             <ChevronsUpDown className="ml-auto size-4" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
@@ -75,13 +108,13 @@ export function CompanySwitcher() {
                         }
                     >
                         <DropdownMenuLabel className="text-muted-foreground text-xs">
-                            Companies
+                            Kaarobar badlein
                         </DropdownMenuLabel>
                         {companies.map((company) => (
                             <DropdownMenuItem
                                 key={company.id}
                                 onClick={() => switchTo(company.id)}
-                                className="gap-2"
+                                className="min-h-11 gap-2 md:min-h-8"
                             >
                                 <div className="bg-muted flex size-6 items-center justify-center rounded-sm">
                                     <Building2 className="size-3.5 shrink-0" />
@@ -94,14 +127,6 @@ export function CompanySwitcher() {
                                 )}
                             </DropdownMenuItem>
                         ))}
-                        {companies.length <= 1 && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-                                    Add more companies in a later phase.
-                                </DropdownMenuLabel>
-                            </>
-                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>

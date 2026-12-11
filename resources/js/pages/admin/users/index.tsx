@@ -51,7 +51,7 @@ export default function UsersIndex({
 
     return (
         <>
-            <Head title="Users (Istemal karne wale)" />
+            <Head title="Login wale (Users)" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -64,11 +64,11 @@ export default function UsersIndex({
                                 Intezamia
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Users
+                                Login wale (Users)
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
-                                Kaun is company mein login kar sakta hai aur
-                                uska role kya hai.
+                                Kaun is kaarobar mein login kar sakta hai, aur
+                                kya kya kar sakta hai.
                             </p>
                         </div>
                         <Dialog open={addOpen} onOpenChange={setAddOpen}>
