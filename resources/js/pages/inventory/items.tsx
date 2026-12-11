@@ -1,8 +1,15 @@
 import { Head, useForm } from '@inertiajs/react';
-import { ChevronDown, ChevronRight, Package, Plus } from 'lucide-react';
+import {
+    ChevronDown,
+    ChevronRight,
+    Package,
+    Pencil,
+    Plus,
+} from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -35,6 +42,7 @@ type ItemRow = {
     account: string | null;
     sale_price: number;
     standard_cost: number;
+    reorder_level: number;
     qty: number;
     value: number;
     is_active: boolean;
@@ -64,6 +72,8 @@ export default function Items({
     const { can } = usePermissions();
     const [open, setOpen] = useState(false);
     const [advanced, setAdvanced] = useState(false);
+    const [editing, setEditing] = useState<ItemRow | null>(null);
+    const canManage = can('inventory.item.manage');
 
     const assetAccounts = accounts.filter((a) => a.type === 'asset');
     const incomeAccounts = accounts.filter((a) => a.type === 'income');
@@ -164,7 +174,7 @@ export default function Items({
                                             </div>
                                             <div className="col-span-2 grid gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -537,12 +547,17 @@ export default function Items({
                                 <th className="w-28 text-right">Bikri Rate</th>
                                 <th className="w-28 text-right">Stock</th>
                                 <th className="w-36 text-right">Qeemat</th>
+                                {canManage && (
+                                    <th className="w-28">
+                                        <span className="sr-only">Badlein</span>
+                                    </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {items.length === 0 && (
                                 <tr>
-                                    <td colSpan={7}>
+                                    <td colSpan={canManage ? 8 : 7}>
                                         <EmptyState
                                             icon={Package}
                                             title="Abhi tak koi maal nahi"
@@ -556,7 +571,14 @@ export default function Items({
                                     <td className="px-4 py-2.5 font-mono text-xs">
                                         {i.code}
                                     </td>
-                                    <td className="px-4 py-2.5">{i.name}</td>
+                                    <td className="px-4 py-2.5">
+                                        {i.name}
+                                        {!i.is_active && (
+                                            <span className="bg-muted text-muted-foreground ml-2 rounded px-1.5 py-0.5 text-xs">
+                                                Band
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="text-muted-foreground px-4 py-2.5">
                                         {itemTypeLabel(i.type)}
                                     </td>
@@ -574,12 +596,177 @@ export default function Items({
                                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                                         {i.value ? money(i.value) : '—'}
                                     </td>
+                                    {canManage && (
+                                        <td className="px-2 py-1.5 text-right">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                className="h-11 md:h-8"
+                                                onClick={() => setEditing(i)}
+                                            >
+                                                <Pencil className="size-4" />{' '}
+                                                Badlein
+                                            </Button>
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             </div>
+            {editing && (
+                <ItemEditDialog
+                    key={editing.id}
+                    item={editing}
+                    onClose={() => setEditing(null)}
+                />
+            )}
         </>
+    );
+}
+
+/**
+ * "Badlein" for one maal. Mounted with `key={item.id}` so it always opens with
+ * the row being edited. Type, unit and accounts are not editable here — once
+ * stock has moved, changing them would re-value posted history.
+ */
+function ItemEditDialog({
+    item,
+    onClose,
+}: {
+    item: ItemRow;
+    onClose: () => void;
+}) {
+    const form = useForm({
+        name: item.name,
+        sale_price: item.sale_price ? String(item.sale_price) : '',
+        standard_cost: item.standard_cost ? String(item.standard_cost) : '',
+        reorder_level: item.reorder_level ? String(item.reorder_level) : '',
+        is_active: item.is_active,
+    });
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        form.put(`/inventory/items/${item.id}`, {
+            preserveScroll: true,
+            onSuccess: onClose,
+        });
+    };
+
+    const rate = (
+        key: 'sale_price' | 'standard_cost' | 'reorder_level',
+        label: string,
+        hint: string,
+        placeholder = '0',
+    ) => (
+        <div className="grid min-w-0 gap-1.5">
+            <Label htmlFor={`edit-${key}`}>
+                {label}{' '}
+                <span className="text-muted-foreground font-normal">
+                    {hint}
+                </span>
+            </Label>
+            <Input
+                id={`edit-${key}`}
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                placeholder={placeholder}
+                value={form.data[key]}
+                onChange={(e) => form.setData(key, e.target.value)}
+                className="h-11 text-right font-mono md:h-9"
+            />
+            {form.errors[key] && (
+                <p className="text-destructive text-xs">{form.errors[key]}</p>
+            )}
+        </div>
+    );
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <form onSubmit={submit}>
+                    <DialogHeader>
+                        <DialogTitle>Maal ki maloomat badlein</DialogTitle>
+                        <DialogDescription>
+                            Code{' '}
+                            <span className="font-mono text-xs">{item.code}</span>{' '}
+                            aur qism / unit wahi rahenge. Naya rate sirf agle
+                            bill se lagega — purane bill nahi badlenge.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="edit-name">Naam</Label>
+                            <Input
+                                id="edit-name"
+                                value={form.data.name}
+                                onChange={(e) =>
+                                    form.setData('name', e.target.value)
+                                }
+                                className="h-11 md:h-9"
+                            />
+                            {form.errors.name && (
+                                <p className="text-destructive text-xs">
+                                    {form.errors.name}
+                                </p>
+                            )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            {rate('sale_price', 'Bikri Rate', '(Nai Bikri mein)')}
+                            {rate(
+                                'standard_cost',
+                                'Khareed Rate',
+                                '(Nai Khareed mein)',
+                            )}
+                        </div>
+                        {rate(
+                            'reorder_level',
+                            'Kam ho to batao',
+                            '(itna stock reh jaye to alert)',
+                            '0 = koi alert nahi',
+                        )}
+                        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3">
+                            <Checkbox
+                                checked={form.data.is_active}
+                                onCheckedChange={(v) =>
+                                    form.setData('is_active', v === true)
+                                }
+                                className="mt-0.5"
+                            />
+                            <span className="grid gap-0.5 text-sm">
+                                <span className="font-medium">
+                                    Chalu hai — list mein dikhe
+                                </span>
+                                <span className="text-muted-foreground text-xs">
+                                    Yeh maal ab nahi bikta to nishan hata dein:
+                                    naye bill mein nahi aayega, purana stock aur
+                                    hisaab wahi rahega.
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-11 md:h-9"
+                            onClick={onClose}
+                        >
+                            Nahi
+                        </Button>
+                        <Button
+                            type="submit"
+                            className="h-11 md:h-9"
+                            disabled={form.processing}
+                        >
+                            Save Karein
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

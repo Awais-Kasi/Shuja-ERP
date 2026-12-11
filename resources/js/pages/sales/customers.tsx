@@ -1,7 +1,11 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Contact, Plus } from 'lucide-react';
+import { Contact, Pencil, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    type EditableParty,
+    PartyEditDialog,
+} from '@/components/party-edit-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,19 +19,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePermissions } from '@/hooks/use-permissions';
 
-type Customer = {
-    id: number;
-    code: string;
-    name: string;
-    tax_registration_no: string | null;
-    phone: string | null;
-    payment_terms_days: number;
-    is_active: boolean;
-};
+type Customer = EditableParty;
 
 export default function Customers({ customers }: { customers: Customer[] }) {
     const { can } = usePermissions();
     const [open, setOpen] = useState(false);
+    const [editing, setEditing] = useState<Customer | null>(null);
+    const canManage = can('sales.customer.manage');
     const form = useForm({
         code: '',
         name: '',
@@ -56,7 +54,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Gahak (Customers)
+                            Gahak
                         </h1>
                         <p className="text-muted-foreground text-sm">
                             {customers.length} gahak
@@ -98,7 +96,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                             </div>
                                             <div className="col-span-2 grid gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -120,7 +118,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="grid gap-1.5">
                                                 <Label htmlFor="ntn">
-                                                    Tax reg. no
+                                                    Tax No. (NTN)
                                                 </Label>
                                                 <Input
                                                     id="ntn"
@@ -154,7 +152,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                         </div>
                                         <div className="grid gap-1.5">
                                             <Label htmlFor="terms">
-                                                Payment terms (days)
+                                                Udhaar ke din
                                             </Label>
                                             <Input
                                                 id="terms"
@@ -197,16 +195,21 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                 <th className="w-28 text-right">
                                     Udhaar (din)
                                 </th>
+                                {canManage && (
+                                    <th className="w-28">
+                                        <span className="sr-only">Badlein</span>
+                                    </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {customers.length === 0 && (
                                 <tr>
-                                    <td colSpan={5}>
+                                    <td colSpan={canManage ? 6 : 5}>
                                         <EmptyState
                                             icon={Contact}
-                                            title="Abhi tak koi customer nahi"
-                                            hint="Upar 'Add customer' se apne gahak daalein — naam aur phone kaafi hai."
+                                            title="Abhi tak koi gahak nahi"
+                                            hint="Upar 'Naya Gahak' se apne gahak daalein — naam aur phone kaafi hai."
                                         />
                                     </td>
                                 </tr>
@@ -216,7 +219,14 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                     <td className="px-4 py-2.5 font-mono text-xs">
                                         {c.code}
                                     </td>
-                                    <td className="px-4 py-2.5">{c.name}</td>
+                                    <td className="px-4 py-2.5">
+                                        {c.name}
+                                        {!c.is_active && (
+                                            <span className="bg-muted text-muted-foreground ml-2 rounded px-1.5 py-0.5 text-xs">
+                                                Band
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="text-muted-foreground px-4 py-2.5">
                                         {c.tax_registration_no ?? '—'}
                                     </td>
@@ -226,12 +236,33 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                     <td className="px-4 py-2.5 text-right tabular-nums">
                                         {c.payment_terms_days} d
                                     </td>
+                                    {canManage && (
+                                        <td className="px-2 py-1.5 text-right">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                className="h-11 md:h-8"
+                                                onClick={() => setEditing(c)}
+                                            >
+                                                <Pencil className="size-4" />{' '}
+                                                Badlein
+                                            </Button>
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             </div>
+            {editing && (
+                <PartyEditDialog
+                    key={editing.id}
+                    kind="customer"
+                    party={editing}
+                    onClose={() => setEditing(null)}
+                />
+            )}
         </>
     );
 }

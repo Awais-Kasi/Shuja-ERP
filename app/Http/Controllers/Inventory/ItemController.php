@@ -33,9 +33,10 @@ class ItemController extends Controller
                 'account' => $i->inventoryAccount?->code,
                 'sale_price' => (float) $i->sale_price,
                 'standard_cost' => (float) $i->standard_cost,
+                'reorder_level' => (float) $i->reorder_level,
                 'qty' => (float) $i->qty,
                 'value' => (float) $i->stock_value,
-                'is_active' => $i->is_active,
+                'is_active' => (bool) $i->is_active,
             ]);
 
         return Inertia::render('inventory/items', [
@@ -76,6 +77,31 @@ class ItemController extends Controller
 
         Item::create($validated);
 
-        return back()->with('success', "Item {$validated['code']} created.");
+        return back()->with('success', "Naya maal {$validated['name']} ban gaya.");
+    }
+
+    /**
+     * "Badlein" — name, rates, the low-stock level and active/band. Type, unit,
+     * valuation method and GL accounts stay as created: changing them after
+     * stock has moved would re-value or re-route posted history. standard_cost
+     * is only the rate Nai Khareed pre-fills (it never values stock), so it may
+     * change; the code never changes.
+     */
+    public function update(Request $request, Item $item): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'standard_cost' => ['nullable', 'numeric', 'min:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+        foreach (['sale_price', 'standard_cost', 'reorder_level'] as $key) {
+            $validated[$key] = $validated[$key] ?? 0;
+        }
+
+        $item->update($validated);
+
+        return back()->with('success', "Maal {$item->name} ki maloomat save ho gayi.");
     }
 }

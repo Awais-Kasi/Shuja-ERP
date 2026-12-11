@@ -100,7 +100,7 @@ export default function WagesIndex({
                                                             e.target.value,
                                                         )
                                                     }
-                                                    placeholder="e.g. W-01"
+                                                    placeholder="Maslan W-01"
                                                 />
                                                 {form.errors.code && (
                                                     <p className="text-destructive text-xs">
@@ -143,7 +143,7 @@ export default function WagesIndex({
                                                             e.target.value,
                                                         )
                                                     }
-                                                    placeholder="Optional"
+                                                    placeholder="Zaroori nahi"
                                                 />
                                             </div>
                                             <div className="grid min-w-0 gap-1.5">
@@ -159,12 +159,12 @@ export default function WagesIndex({
                                                             e.target.value,
                                                         )
                                                     }
-                                                    placeholder="Optional"
+                                                    placeholder="Zaroori nahi"
                                                 />
                                             </div>
                                             <div className="grid min-w-0 gap-1.5">
                                                 <Label htmlFor="rate">
-                                                    Rate / KG
+                                                    Rate (fi KG)
                                                 </Label>
                                                 <Input
                                                     id="rate"
@@ -205,7 +205,7 @@ export default function WagesIndex({
                                 <th className="w-24">Code</th>
                                 <th>Mazdoor</th>
                                 <th className="w-32">Phone</th>
-                                <th className="w-28 text-right">Rate / KG</th>
+                                <th className="w-28 text-right">Rate (fi KG)</th>
                                 <th className="w-40 text-right">
                                     Khata (baqi)
                                 </th>
@@ -235,7 +235,14 @@ export default function WagesIndex({
                                     <td className="px-4 py-2.5 font-mono text-xs">
                                         {w.code}
                                     </td>
-                                    <td className="px-4 py-2.5">{w.name}</td>
+                                    <td className="px-4 py-2.5">
+                                        {w.name}
+                                        {!w.is_active && (
+                                            <span className="bg-muted text-muted-foreground ml-2 rounded px-1.5 py-0.5 text-xs">
+                                                Band
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="text-muted-foreground px-4 py-2.5">
                                         {w.phone ?? '—'}
                                     </td>

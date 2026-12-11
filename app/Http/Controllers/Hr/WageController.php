@@ -52,7 +52,26 @@ class WageController extends Controller
 
         WageWorker::create($validated);
 
-        return back()->with('success', "Worker {$validated['code']} added.");
+        return back()->with('success', "Mazdoor {$validated['name']} shamil ho gaya.");
+    }
+
+    /**
+     * "Badlein" — fix a mazdoor's name, phone, CNIC or default rate. The code
+     * never changes, and work already recorded keeps the rate it was saved with.
+     */
+    public function updateWorker(Request $request, WageWorker $worker): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'cnic' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'rate_per_kg' => ['nullable', 'numeric', 'gte:0'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $worker->update($validated);
+
+        return back()->with('success', "Mazdoor {$worker->name} ki maloomat save ho gayi.");
     }
 
     public function show(WageWorker $worker): Response
@@ -67,7 +86,7 @@ class WageController extends Controller
                 'ts' => (string) $e->created_at,
                 'number' => $e->number,
                 'type' => 'work',
-                'detail' => ($e->description ?: 'Work').' — '.rtrim(rtrim(number_format((float) $e->quantity, 2), '0'), '.').' × '.rtrim(rtrim(number_format((float) $e->rate, 2), '0'), '.'),
+                'detail' => ($e->description ?: 'Kaam').' — '.rtrim(rtrim(number_format((float) $e->quantity, 2), '0'), '.').' × '.rtrim(rtrim(number_format((float) $e->rate, 2), '0'), '.'),
                 'earned' => (float) $e->amount,
                 'paid' => 0.0,
             ]);
@@ -78,7 +97,7 @@ class WageController extends Controller
                 'ts' => (string) $p->created_at,
                 'number' => $p->number,
                 'type' => 'payment',
-                'detail' => $p->reference ?: 'Payment',
+                'detail' => $p->reference ?: 'Paisa diya',
                 'earned' => 0.0,
                 'paid' => (float) $p->amount,
             ]);
@@ -107,6 +126,7 @@ class WageController extends Controller
                 'phone' => $worker->phone,
                 'cnic' => $worker->cnic,
                 'rate_per_kg' => $worker->rate_per_kg !== null ? (float) $worker->rate_per_kg : null,
+                'is_active' => (bool) $worker->is_active,
             ],
             'rows' => $rows,
             'totalEarned' => round((float) $worker->entries->sum('amount'), 2),
@@ -133,7 +153,7 @@ class WageController extends Controller
             return back()->withErrors(['work' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Work recorded.');
+        return back()->with('success', 'Kaam likh liya — raqam mazdoor ke hisaab mein jur gayi.');
     }
 
     public function pay(Request $request, WageWorker $worker, WageService $service, TenantManager $tenant): RedirectResponse
@@ -151,6 +171,6 @@ class WageController extends Controller
             return back()->withErrors(['pay' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Payment recorded.');
+        return back()->with('success', 'Paisa de diya — mazdoor ka baqi kam ho gaya.');
     }
 }

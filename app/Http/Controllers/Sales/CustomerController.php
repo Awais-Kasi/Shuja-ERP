@@ -23,10 +23,13 @@ class CustomerController extends Controller
                 'id' => $c->id,
                 'code' => $c->code,
                 'name' => $c->name,
+                'legal_name' => $c->legal_name,
                 'tax_registration_no' => $c->tax_registration_no,
+                'email' => $c->email,
                 'phone' => $c->phone,
+                'address' => $c->address,
                 'payment_terms_days' => $c->payment_terms_days,
-                'is_active' => $c->is_active,
+                'is_active' => (bool) $c->is_active,
             ]);
 
         return Inertia::render('sales/customers', ['customers' => $customers]);
@@ -47,7 +50,35 @@ class CustomerController extends Controller
 
         Customer::create($validated);
 
-        return back()->with('success', "Customer {$validated['code']} created.");
+        return back()->with('success', "Naya gahak {$validated['name']} ban gaya.");
+    }
+
+    /**
+     * "Badlein" — fix a gahak's name, phone, address etc. The code is never
+     * changed here: quick screens generate codes, and the default "Cash Walk-in"
+     * customer is found by its code 'CASH'.
+     */
+    public function update(Request $request, Customer $customer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'legal_name' => ['nullable', 'string', 'max:255'],
+            'tax_registration_no' => ['nullable', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:60'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $validated['payment_terms_days'] = (int) ($validated['payment_terms_days'] ?? 0);
+
+        if ($customer->code === 'CASH' && ! $validated['is_active']) {
+            return back()->withErrors(['is_active' => 'Cash Walk-in gahak band nahi ho sakta — Nai Bikri mein yehi pehle se chuna hota hai.']);
+        }
+
+        $customer->update($validated);
+
+        return back()->with('success', "Gahak {$customer->name} ki maloomat save ho gayi.");
     }
 
     /**

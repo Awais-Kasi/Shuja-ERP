@@ -1,8 +1,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, HandCoins, PackagePlus } from 'lucide-react';
+import { ArrowLeft, HandCoins, PackagePlus, Pencil } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -30,6 +31,7 @@ type Worker = {
     phone: string | null;
     cnic: string | null;
     rate_per_kg: number | null;
+    is_active: boolean;
 };
 type Row = {
     date: string;
@@ -63,6 +65,7 @@ export default function WageWallet({
     const { errors } = usePage().props as { errors: Record<string, string> };
     const [workOpen, setWorkOpen] = useState(false);
     const [payOpen, setPayOpen] = useState(false);
+    const [editOpen, setEditOpen] = useState(false);
 
     const workForm = useForm({
         entry_date: today,
@@ -104,11 +107,17 @@ export default function WageWallet({
 
     return (
         <>
-            <Head title={`Wallet — ${worker.name}`} />
+            <Head title={`${worker.name} — Dihari ka Hisaab`} />
             <div className="flex h-full flex-1 flex-col gap-5 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <Button asChild variant="ghost" size="icon">
+                        <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Wapas — saare mazdoor"
+                            title="Wapas — saare mazdoor"
+                        >
                             <Link href="/hr/wages">
                                 <ArrowLeft className="size-4" />
                             </Link>
@@ -118,7 +127,9 @@ export default function WageWallet({
                                 {worker.name}
                             </h1>
                             <p className="text-muted-foreground text-sm">
-                                Daily-wage worker{' '}
+                                {worker.is_active
+                                    ? 'Dihari mazdoor'
+                                    : 'Dihari mazdoor (band)'}{' '}
                                 <span className="font-mono text-xs">
                                     {worker.code}
                                 </span>
@@ -131,25 +142,34 @@ export default function WageWallet({
                     </div>
                     <div className="flex flex-wrap gap-2">
                         {can('hr.payroll.run') && (
+                            <Button
+                                variant="ghost"
+                                className="h-11 md:h-9"
+                                onClick={() => setEditOpen(true)}
+                            >
+                                <Pencil className="size-4" /> Badlein
+                            </Button>
+                        )}
+                        {can('hr.payroll.run') && (
                             <Dialog open={workOpen} onOpenChange={setWorkOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline">
                                         <PackagePlus className="size-4" />{' '}
-                                        Record work
+                                        Kaam Likhein
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
                                     <form onSubmit={submitWork}>
                                         <DialogHeader>
                                             <DialogTitle>
-                                                Record work — {worker.name}
+                                                Kaam Likhein — {worker.name}
                                             </DialogTitle>
                                         </DialogHeader>
                                         <div className="grid gap-4 py-4">
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="wd">
-                                                        Date
+                                                        Tareekh
                                                     </Label>
                                                     <Input
                                                         id="wd"
@@ -168,7 +188,7 @@ export default function WageWallet({
                                                 </div>
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="desc">
-                                                        Work / note
+                                                        Kaam / Note
                                                     </Label>
                                                     <Input
                                                         id="desc"
@@ -182,14 +202,14 @@ export default function WageWallet({
                                                                 e.target.value,
                                                             )
                                                         }
-                                                        placeholder="e.g. Bag stitching"
+                                                        placeholder="Maslan: bag silai"
                                                     />
                                                 </div>
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="qty">
-                                                        Quantity (KG)
+                                                        Kitne KG
                                                     </Label>
                                                     <Input
                                                         id="qty"
@@ -220,7 +240,7 @@ export default function WageWallet({
                                                 </div>
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="rt">
-                                                        Rate / KG
+                                                        Rate (fi KG)
                                                     </Label>
                                                     <Input
                                                         id="rt"
@@ -241,7 +261,7 @@ export default function WageWallet({
                                             </div>
                                             <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
                                                 <span className="text-muted-foreground">
-                                                    Earned (added to wallet)
+                                                    Kamayi (mazdoor ke hisaab mein jayegi)
                                                 </span>
                                                 <span className="font-mono font-semibold tabular-nums">
                                                     {money(workAmount)}
@@ -258,7 +278,7 @@ export default function WageWallet({
                                                 type="submit"
                                                 disabled={workForm.processing}
                                             >
-                                                Add to wallet
+                                                Kaam Save Karein
                                             </Button>
                                         </DialogFooter>
                                     </form>
@@ -269,20 +289,20 @@ export default function WageWallet({
                             <Dialog open={payOpen} onOpenChange={setPayOpen}>
                                 <DialogTrigger asChild>
                                     <Button>
-                                        <HandCoins className="size-4" /> Pay
+                                        <HandCoins className="size-4" /> Paisa Dein
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
                                     <form onSubmit={submitPay}>
                                         <DialogHeader>
                                             <DialogTitle>
-                                                Pay {worker.name}
+                                                {worker.name} ko Paisa Dein
                                             </DialogTitle>
                                         </DialogHeader>
                                         <div className="grid gap-4 py-4">
                                             <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
                                                 <span className="text-muted-foreground">
-                                                    Currently owed
+                                                    Abhi dena baqi
                                                 </span>
                                                 <span className="font-mono font-semibold tabular-nums">
                                                     {money(balance)}
@@ -291,7 +311,7 @@ export default function WageWallet({
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="pd">
-                                                        Date
+                                                        Tareekh
                                                     </Label>
                                                     <Input
                                                         id="pd"
@@ -309,9 +329,27 @@ export default function WageWallet({
                                                     />
                                                 </div>
                                                 <div className="grid gap-1.5">
-                                                    <Label htmlFor="amt">
-                                                        Amount
-                                                    </Label>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <Label htmlFor="amt">
+                                                            Raqam
+                                                        </Label>
+                                                        {balance > 0 && (
+                                                            <button
+                                                                type="button"
+                                                                className="text-primary text-xs font-medium hover:underline"
+                                                                onClick={() =>
+                                                                    payForm.setData(
+                                                                        'amount',
+                                                                        String(
+                                                                            balance,
+                                                                        ),
+                                                                    )
+                                                                }
+                                                            >
+                                                                Poora baqi
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                     <Input
                                                         id="amt"
                                                         inputMode="decimal"
@@ -339,7 +377,7 @@ export default function WageWallet({
                                                 </div>
                                             </div>
                                             <div className="grid gap-1.5">
-                                                <Label>Pay from</Label>
+                                                <Label>Paisa kahan se diya?</Label>
                                                 <Select
                                                     value={
                                                         payForm.data.account_id
@@ -352,7 +390,7 @@ export default function WageWallet({
                                                     }
                                                 >
                                                     <SelectTrigger className="w-full">
-                                                        <SelectValue placeholder="Cash / bank" />
+                                                        <SelectValue placeholder="Cash / Bank chunein" />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {accounts.map((a) => (
@@ -373,7 +411,7 @@ export default function WageWallet({
                                             </div>
                                             <div className="grid gap-1.5">
                                                 <Label htmlFor="ref">
-                                                    Reference / note
+                                                    Note
                                                 </Label>
                                                 <Input
                                                     id="ref"
@@ -386,7 +424,7 @@ export default function WageWallet({
                                                             e.target.value,
                                                         )
                                                     }
-                                                    placeholder="Optional"
+                                                    placeholder="Zaroori nahi"
                                                 />
                                             </div>
                                             {errors.pay && (
@@ -400,7 +438,7 @@ export default function WageWallet({
                                                 type="submit"
                                                 disabled={payForm.processing}
                                             >
-                                                Record payment
+                                                Paisa Pakka Karein
                                             </Button>
                                         </DialogFooter>
                                     </form>
@@ -413,7 +451,7 @@ export default function WageWallet({
                 <div className="grid gap-3 sm:grid-cols-3">
                     <div className="rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Total earned
+                            Kul kamayi
                         </div>
                         <div className="mt-1 font-mono text-lg tabular-nums">
                             {money(totalEarned)}
@@ -421,7 +459,7 @@ export default function WageWallet({
                     </div>
                     <div className="rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Total paid
+                            Kul diya
                         </div>
                         <div className="mt-1 font-mono text-lg tabular-nums">
                             {money(totalPaid)}
@@ -429,7 +467,7 @@ export default function WageWallet({
                     </div>
                     <div className="bg-muted/30 rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Wallet balance (owed)
+                            Dena baqi
                         </div>
                         <div
                             className={`mt-1 font-mono text-lg font-semibold tabular-nums ${balance > 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}
@@ -443,12 +481,12 @@ export default function WageWallet({
                     <table className="w-full min-w-[640px] text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                <th className="w-28 text-left">Date</th>
+                                <th className="w-28 text-left">Tareekh</th>
                                 <th className="w-24 text-left">Voucher</th>
-                                <th className="text-left">Detail</th>
-                                <th className="w-32 text-right">Earned</th>
-                                <th className="w-32 text-right">Paid</th>
-                                <th className="w-36 text-right">Balance</th>
+                                <th className="text-left">Tafseel</th>
+                                <th className="w-32 text-right">Kamayi</th>
+                                <th className="w-32 text-right">Diya</th>
+                                <th className="w-36 text-right">Baqi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -458,10 +496,10 @@ export default function WageWallet({
                                         colSpan={6}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        No activity yet. Use{' '}
-                                        <strong>Record work</strong> to add
-                                        per-KG work, then <strong>Pay</strong>{' '}
-                                        to settle.
+                                        Abhi koi entry nahi. Kaam ho to{' '}
+                                        <strong>Kaam Likhein</strong> dabayein;
+                                        paisa dein to{' '}
+                                        <strong>Paisa Dein</strong> dabayein.
                                     </td>
                                 </tr>
                             )}
@@ -478,7 +516,7 @@ export default function WageWallet({
                                                 variant="secondary"
                                                 className="ml-1 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                                             >
-                                                paid
+                                                diya
                                             </Badge>
                                         )}
                                     </td>
@@ -497,7 +535,7 @@ export default function WageWallet({
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
                                 <td colSpan={3} className="text-right">
-                                    Totals
+                                    Kul
                                 </td>
                                 <td className="text-right font-mono tabular-nums">
                                     {money(totalEarned)}
@@ -512,11 +550,128 @@ export default function WageWallet({
                         </tfoot>
                     </table>
                 </div>
+                {editOpen && (
+                    <WorkerEditDialog
+                        worker={worker}
+                        onClose={() => setEditOpen(false)}
+                    />
+                )}
                 <p className="text-muted-foreground text-xs">
-                    A positive balance is money you still owe this worker.
-                    "Earned" and "Paid" both post to the accounts automatically.
+                    Baqi = jo paisa abhi is mazdoor ko dena hai. Kamayi aur
+                    diya hua paisa khud hi khaate mein chala jata hai.
                 </p>
             </div>
         </>
+    );
+}
+
+/**
+ * "Badlein" for the mazdoor's own details. Mounted only while open, so it always
+ * starts from the current saved values. Work already recorded keeps its rate.
+ */
+function WorkerEditDialog({
+    worker,
+    onClose,
+}: {
+    worker: Worker;
+    onClose: () => void;
+}) {
+    const form = useForm({
+        name: worker.name,
+        phone: worker.phone ?? '',
+        cnic: worker.cnic ?? '',
+        rate_per_kg: worker.rate_per_kg != null ? String(worker.rate_per_kg) : '',
+        is_active: worker.is_active,
+    });
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        form.put(`/hr/wages/${worker.id}`, {
+            preserveScroll: true,
+            onSuccess: onClose,
+        });
+    };
+
+    const text = (
+        key: 'name' | 'phone' | 'cnic' | 'rate_per_kg',
+        label: string,
+        extra: { placeholder?: string; mono?: boolean } = {},
+    ) => (
+        <div className="grid min-w-0 gap-1.5">
+            <Label htmlFor={`edit-${key}`}>{label}</Label>
+            <Input
+                id={`edit-${key}`}
+                value={form.data[key]}
+                onChange={(e) => form.setData(key, e.target.value)}
+                placeholder={extra.placeholder}
+                inputMode={extra.mono ? 'decimal' : undefined}
+                className={`h-11 md:h-9 ${extra.mono ? 'text-right font-mono' : ''}`}
+            />
+            {form.errors[key] && (
+                <p className="text-destructive text-xs">{form.errors[key]}</p>
+            )}
+        </div>
+    );
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <form onSubmit={submit}>
+                    <DialogHeader>
+                        <DialogTitle>Mazdoor ki maloomat badlein</DialogTitle>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        {text('name', 'Naam')}
+                        <div className="grid grid-cols-2 gap-3">
+                            {text('phone', 'Phone', { placeholder: 'Zaroori nahi' })}
+                            {text('cnic', 'CNIC', { placeholder: 'Zaroori nahi' })}
+                        </div>
+                        {text('rate_per_kg', 'Rate (fi KG)', {
+                            placeholder: '0',
+                            mono: true,
+                        })}
+                        <p className="text-muted-foreground -mt-2 text-xs">
+                            Naya rate sirf agle kaam par lagega — pehle likha
+                            hua kaam apne purane rate par hi rahega.
+                        </p>
+                        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3">
+                            <Checkbox
+                                checked={form.data.is_active}
+                                onCheckedChange={(v) =>
+                                    form.setData('is_active', v === true)
+                                }
+                                className="mt-0.5"
+                            />
+                            <span className="grid gap-0.5 text-sm">
+                                <span className="font-medium">
+                                    Chalu hai — abhi kaam karta hai
+                                </span>
+                                <span className="text-muted-foreground text-xs">
+                                    Kaam chhor gaya ho to nishan hata dein — us
+                                    ka purana hisaab wahi rahega.
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-11 md:h-9"
+                            onClick={onClose}
+                        >
+                            Nahi
+                        </Button>
+                        <Button
+                            type="submit"
+                            className="h-11 md:h-9"
+                            disabled={form.processing}
+                        >
+                            Save Karein
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

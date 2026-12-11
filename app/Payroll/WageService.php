@@ -33,10 +33,10 @@ class WageService
         $quantity = round((float) $data['quantity'], 4);
         $rate = round((float) $data['rate'], 4);
         if ($quantity <= 0) {
-            throw new WageException('Quantity must be more than zero.');
+            throw new WageException('Kitne KG kaam hua — zero se zyada likhein.');
         }
         if ($rate < 0) {
-            throw new WageException('Rate cannot be negative.');
+            throw new WageException('Rate minus (manfi) nahi ho sakta.');
         }
         $amount = round($quantity * $rate, 4);
 
@@ -50,18 +50,18 @@ class WageService
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date,
                 lines: [
-                    LedgerLine::debit($expense, $amount, "Wages — {$worker->name}"),
+                    LedgerLine::debit($expense, $amount, "Dihari — {$worker->name}"),
                     new LedgerLine(
                         accountId: $payable,
                         credit: $amount,
-                        description: "Wages earned — {$worker->name}",
+                        description: "Dihari kamayi — {$worker->name}",
                         partyType: $worker->getMorphClass(),
                         partyId: $worker->id,
                     ),
                 ],
                 type: 'wage_entry',
                 reference: $number,
-                memo: ($data['description'] ?? null) ?: "Wages for {$worker->name}",
+                memo: ($data['description'] ?? null) ?: "Dihari — {$worker->name}",
             ));
 
             return WageEntry::create([
@@ -84,13 +84,13 @@ class WageService
     {
         $amount = round((float) $data['amount'], 4);
         if ($amount <= 0) {
-            throw new WageException('Payment amount must be more than zero.');
+            throw new WageException('Raqam zero se zyada likhein.');
         }
 
         $payable = $this->wagesPayableAccount();
         $credit = Account::find($data['account_id']);
         if (! $credit || ! in_array($credit->control_type, ['cash', 'bank'], true)) {
-            throw new WageException('Pay from a cash or bank account.');
+            throw new WageException('Paisa Cash ya Bank khate se hi dein.');
         }
 
         return DB::transaction(function () use ($worker, $data, $amount, $payable, $credit) {
@@ -103,15 +103,15 @@ class WageService
                     new LedgerLine(
                         accountId: $payable,
                         debit: $amount,
-                        description: "Wages paid — {$worker->name}",
+                        description: "Dihari di — {$worker->name}",
                         partyType: $worker->getMorphClass(),
                         partyId: $worker->id,
                     ),
-                    LedgerLine::credit($credit->id, $amount, "Wages paid — {$worker->name}"),
+                    LedgerLine::credit($credit->id, $amount, "Dihari di — {$worker->name}"),
                 ],
                 type: 'wage_payment',
                 reference: $number,
-                memo: ($data['reference'] ?? null) ?: "Wage payment to {$worker->name}",
+                memo: ($data['reference'] ?? null) ?: "Dihari di — {$worker->name}",
             ));
 
             return WagePayment::create([
@@ -132,7 +132,7 @@ class WageService
     {
         $id = Account::where('control_type', 'wages_payable')->value('id');
         if (! $id) {
-            throw new WageException('No "Wages & Salaries Payable" control account is configured.');
+            throw new WageException('Dihari / tankhwa ka "Wages & Salaries Payable" khata nahi mila — admin se rabta karein.');
         }
 
         return (int) $id;
@@ -143,7 +143,7 @@ class WageService
         $id = Account::where('code', '6100')->value('id')
             ?? Account::where('type', 'expense')->where('is_group', false)->orderBy('code')->value('id');
         if (! $id) {
-            throw new WageException('No wages expense account is configured.');
+            throw new WageException('Dihari ke kharche ka khata nahi mila — admin se rabta karein.');
         }
 
         return (int) $id;

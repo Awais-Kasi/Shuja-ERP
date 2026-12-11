@@ -1,7 +1,11 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Pencil, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    type EditableParty,
+    PartyEditDialog,
+} from '@/components/party-edit-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,19 +19,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePermissions } from '@/hooks/use-permissions';
 
-type Supplier = {
-    id: number;
-    code: string;
-    name: string;
-    tax_registration_no: string | null;
-    phone: string | null;
-    payment_terms_days: number;
-    is_active: boolean;
-};
+type Supplier = EditableParty;
 
 export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
     const { can } = usePermissions();
     const [open, setOpen] = useState(false);
+    const [editing, setEditing] = useState<Supplier | null>(null);
+    const canManage = can('purchase.supplier.manage');
     const form = useForm({
         code: '',
         name: '',
@@ -51,15 +49,15 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
 
     return (
         <>
-            <Head title="Suppliers (Maal wale)" />
+            <Head title="Supplier" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">
-                            Suppliers (Maal wale)
+                            Supplier
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {suppliers.length} suppliers
+                            {suppliers.length} supplier (maal dene wale)
                         </p>
                     </div>
                     {can('purchase.supplier.manage') && (
@@ -98,7 +96,7 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                             </div>
                                             <div className="col-span-2 grid gap-1.5">
                                                 <Label htmlFor="name">
-                                                    Name
+                                                    Naam
                                                 </Label>
                                                 <Input
                                                     id="name"
@@ -120,7 +118,7 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="grid gap-1.5">
                                                 <Label htmlFor="ntn">
-                                                    Tax reg. no
+                                                    Tax No. (NTN)
                                                 </Label>
                                                 <Input
                                                     id="ntn"
@@ -154,7 +152,7 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                         </div>
                                         <div className="grid gap-1.5">
                                             <Label htmlFor="terms">
-                                                Payment terms (days)
+                                                Udhaar ke din
                                             </Label>
                                             <Input
                                                 id="terms"
@@ -197,16 +195,21 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                 <th className="w-28 text-right">
                                     Udhaar (din)
                                 </th>
+                                {canManage && (
+                                    <th className="w-28">
+                                        <span className="sr-only">Badlein</span>
+                                    </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {suppliers.length === 0 && (
                                 <tr>
-                                    <td colSpan={5}>
+                                    <td colSpan={canManage ? 6 : 5}>
                                         <EmptyState
                                             icon={Building2}
                                             title="Abhi tak koi supplier nahi"
-                                            hint="Upar 'Add supplier' se apne suppliers daalein — naam aur phone kaafi hai."
+                                            hint="Upar 'Naya Supplier' se apne supplier daalein — naam aur phone kaafi hai."
                                         />
                                     </td>
                                 </tr>
@@ -216,7 +219,14 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                     <td className="px-4 py-2.5 font-mono text-xs">
                                         {s.code}
                                     </td>
-                                    <td className="px-4 py-2.5">{s.name}</td>
+                                    <td className="px-4 py-2.5">
+                                        {s.name}
+                                        {!s.is_active && (
+                                            <span className="bg-muted text-muted-foreground ml-2 rounded px-1.5 py-0.5 text-xs">
+                                                Band
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="text-muted-foreground px-4 py-2.5">
                                         {s.tax_registration_no ?? '—'}
                                     </td>
@@ -226,12 +236,33 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                     <td className="px-4 py-2.5 text-right tabular-nums">
                                         {s.payment_terms_days} d
                                     </td>
+                                    {canManage && (
+                                        <td className="px-2 py-1.5 text-right">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                className="h-11 md:h-8"
+                                                onClick={() => setEditing(s)}
+                                            >
+                                                <Pencil className="size-4" />{' '}
+                                                Badlein
+                                            </Button>
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             </div>
+            {editing && (
+                <PartyEditDialog
+                    key={editing.id}
+                    kind="supplier"
+                    party={editing}
+                    onClose={() => setEditing(null)}
+                />
+            )}
         </>
     );
 }
