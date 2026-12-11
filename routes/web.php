@@ -51,6 +51,7 @@ use App\Http\Controllers\Sales\SalesReportController;
 use App\Http\Controllers\Sales\SalesReturnController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\UdhaarController;
+use App\Http\Middleware\EnsureCompanyBound;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -75,7 +76,7 @@ Route::get('version', function () {
     ]);
 })->name('version');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Printable plain-Urdu quick-start handout (standalone print page).
@@ -138,6 +139,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('inventory')->name('inventory.')->group(function () {
         Route::get('items', [ItemController::class, 'index'])->middleware('can:inventory.item.view')->name('items.index');
         Route::post('items', [ItemController::class, 'store'])->middleware('can:inventory.item.manage')->name('items.store');
+        Route::put('items/{item}', [ItemController::class, 'update'])->middleware('can:inventory.item.manage')->name('items.update');
 
         Route::get('warehouses', [WarehouseController::class, 'index'])->middleware('can:inventory.item.view')->name('warehouses.index');
         Route::post('warehouses', [WarehouseController::class, 'store'])->middleware('can:inventory.item.manage')->name('warehouses.store');
@@ -168,6 +170,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('suppliers', [SupplierController::class, 'index'])->middleware('can:purchase.supplier.manage')->name('suppliers.index');
         Route::post('suppliers', [SupplierController::class, 'store'])->middleware('can:purchase.supplier.manage')->name('suppliers.store');
         Route::post('suppliers/quick', [SupplierController::class, 'quickStore'])->middleware('can:purchase.supplier.manage')->name('suppliers.quick');
+        Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->middleware('can:purchase.supplier.manage')->name('suppliers.update');
 
         Route::get('orders', [PurchaseOrderController::class, 'index'])->middleware('can:purchase.order.manage')->name('orders.index');
         Route::get('orders/create', [PurchaseOrderController::class, 'create'])->middleware('can:purchase.order.manage')->name('orders.create');
@@ -201,7 +204,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('payments/create', [PaymentController::class, 'create'])->defaults('direction', 'pay')->middleware('can:purchase.payment.manage')->name('payments.create');
         Route::post('payments', [PaymentController::class, 'store'])->defaults('direction', 'pay')->middleware('can:purchase.payment.manage')->name('payments.store');
         Route::get('payments/{payment}', [PaymentController::class, 'show'])->defaults('direction', 'pay')->middleware('can:purchase.payment.manage')->name('payments.show');
-        Route::post('payments/{payment}/reverse', [PaymentController::class, 'reverse'])->middleware('can:purchase.payment.manage')->name('payments.reverse');
+        Route::post('payments/{payment}/reverse', [PaymentController::class, 'reverse'])->defaults('direction', 'pay')->middleware('can:purchase.payment.manage')->name('payments.reverse');
     });
 
     // Sales (Phase 4)
@@ -213,6 +216,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('customers', [CustomerController::class, 'index'])->middleware('can:sales.customer.manage')->name('customers.index');
         Route::post('customers', [CustomerController::class, 'store'])->middleware('can:sales.customer.manage')->name('customers.store');
         Route::post('customers/quick', [CustomerController::class, 'quickStore'])->middleware('can:sales.customer.manage')->name('customers.quick');
+        Route::put('customers/{customer}', [CustomerController::class, 'update'])->middleware('can:sales.customer.manage')->name('customers.update');
 
         Route::get('orders', [SalesOrderController::class, 'index'])->middleware('can:sales.order.manage')->name('orders.index');
         Route::get('orders/create', [SalesOrderController::class, 'create'])->middleware('can:sales.order.manage')->name('orders.create');
@@ -241,7 +245,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('receipts/create', [PaymentController::class, 'create'])->defaults('direction', 'receive')->middleware('can:sales.receipt.manage')->name('receipts.create');
         Route::post('receipts', [PaymentController::class, 'store'])->defaults('direction', 'receive')->middleware('can:sales.receipt.manage')->name('receipts.store');
         Route::get('receipts/{payment}', [PaymentController::class, 'show'])->defaults('direction', 'receive')->middleware('can:sales.receipt.manage')->name('receipts.show');
-        Route::post('receipts/{payment}/reverse', [PaymentController::class, 'reverse'])->middleware('can:sales.receipt.manage')->name('receipts.reverse');
+        Route::post('receipts/{payment}/reverse', [PaymentController::class, 'reverse'])->defaults('direction', 'receive')->middleware('can:sales.receipt.manage')->name('receipts.reverse');
     });
 
     // Manufacturing (Phase 5)
@@ -382,6 +386,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('wages', [WageController::class, 'index'])->middleware('can:hr.payroll.run')->name('wages.index');
         Route::post('wages', [WageController::class, 'storeWorker'])->middleware('can:hr.payroll.run')->name('wages.store');
         Route::get('wages/{worker}', [WageController::class, 'show'])->middleware('can:hr.payroll.run')->name('wages.show');
+        Route::put('wages/{worker}', [WageController::class, 'updateWorker'])->middleware('can:hr.payroll.run')->name('wages.update');
         Route::post('wages/{worker}/work', [WageController::class, 'recordWork'])->middleware('can:hr.payroll.run')->name('wages.work');
         Route::post('wages/{worker}/pay', [WageController::class, 'pay'])->middleware('can:hr.payroll.pay')->name('wages.pay');
     });

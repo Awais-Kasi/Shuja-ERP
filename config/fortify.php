@@ -167,9 +167,9 @@ return [
     */
 
     'features' => [
-        /* @chisel-registration */
-        Features::registration(),
-        /* @end-chisel-registration */
+        // Public self-registration is OFF on purpose: logins are created only
+        // by an admin in Intezam > Login wale (Users), each tied to a company.
+        // An open /register let anyone on the internet make an account.
         Features::resetPasswords(),
         /* @chisel-email-verification */
         Features::emailVerification(),
