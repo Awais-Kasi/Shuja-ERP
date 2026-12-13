@@ -30,6 +30,9 @@ class PeriodCloseTest extends TestCase
     {
         parent::setUp();
 
+        // A year can only be closed once it has ended: work from just after FY2026.
+        $this->travelTo(Carbon::create(2027, 1, 10));
+
         $this->company = Company::create(['name' => 'Close Co', 'code' => 'CLS', 'base_currency' => 'PKR']);
         app(TenantManager::class)->set($this->company);
 

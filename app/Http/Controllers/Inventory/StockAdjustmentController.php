@@ -9,6 +9,7 @@ use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\Item;
 use App\Models\StockAdjustment;
+use App\Models\StockBalance;
 use App\Models\Warehouse;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
@@ -93,12 +94,17 @@ class StockAdjustmentController extends Controller
                 ]);
 
                 foreach ($validated['lines'] as $line) {
+                    // A plus line with the Rate left blank comes in at the maal's
+                    // current average cost (else its Khareed Rate) — never silently at 0.
+                    $rate = $line['rate'] ?? ((float) $line['quantity'] > 0
+                        ? $this->usualRate((int) $line['item_id'], (int) $line['warehouse_id'])
+                        : 0);
                     $adjustment->lines()->create([
                         'company_id' => $tenant->id(),
                         'item_id' => $line['item_id'],
                         'warehouse_id' => $line['warehouse_id'],
                         'quantity' => $line['quantity'],
-                        'rate' => $line['rate'] ?? 0,
+                        'rate' => $rate,
                         'description' => $line['description'] ?? null,
                     ]);
                 }
@@ -153,6 +159,26 @@ class StockAdjustmentController extends Controller
                 ]),
             ],
         ]);
+    }
+
+    /**
+     * The rate a plus line uses when the owner leaves Rate blank: the average cost
+     * of this maal in this godown, else across all godowns, else its Khareed Rate.
+     */
+    private function usualRate(int $itemId, int $warehouseId): float
+    {
+        $here = StockBalance::where('item_id', $itemId)->where('warehouse_id', $warehouseId)->first();
+        if ($here && (float) $here->quantity > 0 && (float) $here->value > 0) {
+            return round((float) $here->value / (float) $here->quantity, 4);
+        }
+
+        $all = StockBalance::where('item_id', $itemId)->where('quantity', '>', 0)
+            ->selectRaw('SUM(quantity) as qty, SUM(value) as value')->first();
+        if ($all && (float) $all->qty > 0 && (float) $all->value > 0) {
+            return round((float) $all->value / (float) $all->qty, 4);
+        }
+
+        return round((float) Item::whereKey($itemId)->value('standard_cost'), 4);
     }
 
     private function itemOptions()

@@ -16,7 +16,7 @@ class PurchaseBill extends Model
     protected $fillable = [
         'company_id', 'supplier_id', 'goods_receipt_id', 'number', 'supplier_invoice_no',
         'bill_date', 'due_date', 'status', 'currency', 'fx_rate', 'subtotal', 'tax_amount', 'total',
-        'amount_paid', 'journal_id', 'memo', 'posted_at', 'created_by', 'cancel_journal_id', 'cancelled_at',
+        'amount_paid', 'return_credit', 'journal_id', 'memo', 'posted_at', 'created_by', 'cancel_journal_id', 'cancelled_at',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class PurchaseBill extends Model
             'tax_amount' => 'decimal:4',
             'total' => 'decimal:4',
             'amount_paid' => 'decimal:4',
+            'return_credit' => 'decimal:4',
             'posted_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

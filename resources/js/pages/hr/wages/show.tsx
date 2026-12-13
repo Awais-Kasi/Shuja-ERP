@@ -3,6 +3,7 @@ import { ArrowLeft, HandCoins, PackagePlus, Pencil, Undo2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
+import { MoneyAccountPicker } from '@/components/money-account-picker';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -15,13 +16,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
 
@@ -46,7 +40,12 @@ type Row = {
     /** The ulta voucher's number once the row was undone. */
     reversed_by: string | null;
 };
-type Account = { id: number; code: string; name: string };
+type Account = {
+    id: number;
+    code: string;
+    name: string;
+    control_type: string;
+};
 
 export default function WageWallet({
     worker,
@@ -117,6 +116,9 @@ export default function WageWallet({
     const workAmount =
         (parseFloat(workForm.data.quantity) || 0) *
         (parseFloat(workForm.data.rate) || 0);
+    // Paying more than is owed: the extra becomes a peshgi (advance).
+    const payExtra =
+        (parseFloat(payForm.data.amount) || 0) - Math.max(0, balance);
 
     const submitWork = (e: FormEvent) => {
         e.preventDefault();
@@ -219,6 +221,15 @@ export default function WageWallet({
                                                             )
                                                         }
                                                     />
+                                                    {workForm.errors
+                                                        .entry_date && (
+                                                        <p className="text-destructive text-xs">
+                                                            {
+                                                                workForm.errors
+                                                                    .entry_date
+                                                            }
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 <div className="grid gap-1.5">
                                                     <Label htmlFor="desc">
@@ -291,6 +302,14 @@ export default function WageWallet({
                                                         }
                                                         placeholder="0"
                                                     />
+                                                    {workForm.errors.rate && (
+                                                        <p className="text-destructive text-xs">
+                                                            {
+                                                                workForm.errors
+                                                                    .rate
+                                                            }
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                             <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
@@ -363,6 +382,15 @@ export default function WageWallet({
                                                             )
                                                         }
                                                     />
+                                                    {payForm.errors
+                                                        .payment_date && (
+                                                        <p className="text-destructive text-xs">
+                                                            {
+                                                                payForm.errors
+                                                                    .payment_date
+                                                            }
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 <div className="grid gap-1.5">
                                                     <div className="flex items-center justify-between gap-2">
@@ -412,41 +440,31 @@ export default function WageWallet({
                                                     )}
                                                 </div>
                                             </div>
-                                            <div className="grid gap-1.5">
-                                                <Label>
-                                                    Paisa kahan se diya?
-                                                </Label>
-                                                <Select
-                                                    value={
-                                                        payForm.data.account_id
-                                                    }
-                                                    onValueChange={(v) =>
-                                                        payForm.setData(
-                                                            'account_id',
-                                                            v,
-                                                        )
-                                                    }
-                                                >
-                                                    <SelectTrigger className="w-full">
-                                                        <SelectValue placeholder="Cash / Bank chunein" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {accounts.map((a) => (
-                                                            <SelectItem
-                                                                key={a.id}
-                                                                value={String(
-                                                                    a.id,
-                                                                )}
-                                                            >
-                                                                <span className="font-mono text-xs">
-                                                                    {a.code}
-                                                                </span>{' '}
-                                                                {a.name}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
+                                            {payExtra > 0.004 && (
+                                                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+                                                    Yeh baqi se{' '}
+                                                    <b>{money(payExtra)}</b>{' '}
+                                                    zyada hai — itni raqam{' '}
+                                                    <b>peshgi (advance)</b> mein
+                                                    jayegi aur agle kaam se kat
+                                                    jayegi.
+                                                </div>
+                                            )}
+                                            <MoneyAccountPicker
+                                                accounts={accounts}
+                                                value={payForm.data.account_id}
+                                                onChange={(v) =>
+                                                    payForm.setData(
+                                                        'account_id',
+                                                        v,
+                                                    )
+                                                }
+                                                label="Paisa kahan se diya?"
+                                                id="pay_account_id"
+                                                error={
+                                                    payForm.errors.account_id
+                                                }
+                                            />
                                             <div className="grid gap-1.5">
                                                 <Label htmlFor="ref">
                                                     Note
@@ -505,12 +523,14 @@ export default function WageWallet({
                     </div>
                     <div className="bg-muted/30 rounded-xl border p-4">
                         <div className="text-muted-foreground text-xs uppercase">
-                            Dena baqi
+                            {balance < -0.004
+                                ? 'Peshgi (advance) di hui'
+                                : 'Dena baqi'}
                         </div>
                         <div
-                            className={`mt-1 font-mono text-lg font-semibold tabular-nums ${balance > 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}
+                            className={`mt-1 font-mono text-lg font-semibold tabular-nums ${balance > 0 ? 'text-amber-600 dark:text-amber-400' : balance < -0.004 ? 'text-sky-600 dark:text-sky-400' : ''}`}
                         >
-                            {money(balance)}
+                            {money(Math.abs(balance))}
                         </div>
                     </div>
                 </div>

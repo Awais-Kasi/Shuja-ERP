@@ -4,6 +4,7 @@ import { type FormEvent, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { money } from '@/lib/format';
 
 type Option = { id: number; code: string; name: string };
 type BillLine = {
@@ -17,6 +18,8 @@ type Bill = {
     supplier_id: number;
     number: string;
     warehouse_id: number | null;
+    /** Rupee bill: its lines come off the Khata at the bill's own price. */
+    priced?: boolean;
     lines: BillLine[];
 };
 type Line = {
@@ -94,9 +97,30 @@ export default function CreatePurchaseReturn({
     const update = (i: number, f: keyof Line, val: string) =>
         setLines(lines.map((l, idx) => (idx === i ? { ...l, [f]: val } : l)));
     const removeLine = (i: number) =>
-        setLines(lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines);
+        setLines(
+            lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines,
+        );
 
     const errors = Object.values(form.errors).filter(Boolean) as string[];
+
+    // What comes off the supplier's Khata: bill price × tadaad for bill lines.
+    // Without a bill the goods go back at their stock cost (known after saving).
+    const chosenBill = bills.find(
+        (b) => String(b.id) === form.data.purchase_bill_id,
+    );
+    const billLineRate = (id: number | null) =>
+        chosenBill?.lines.find((l) => l.id === id)?.rate ?? 0;
+    const priced = !!chosenBill?.priced;
+    const goodsValue = priced
+        ? lines.reduce(
+              (s, l) =>
+                  s +
+                  (parseFloat(l.quantity) || 0) *
+                      billLineRate(l.purchase_bill_line_id),
+              0,
+          )
+        : 0;
+    const returnTax = parseFloat(form.data.tax_amount) || 0;
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -259,15 +283,21 @@ export default function CreatePurchaseReturn({
                                     <span className="text-muted-foreground text-xs md:hidden">
                                         Maal
                                     </span>
+                                    {/* A bill line keeps that bill's maal. */}
                                     <select
                                         className={selectClass}
                                         value={line.item_id}
                                         onChange={(e) =>
                                             update(i, 'item_id', e.target.value)
                                         }
+                                        disabled={
+                                            line.purchase_bill_line_id !== null
+                                        }
                                         aria-label="Maal"
                                     >
-                                        <option value="">— Maal chunein —</option>
+                                        <option value="">
+                                            — Maal chunein —
+                                        </option>
                                         {items.map((it) => (
                                             <option key={it.id} value={it.id}>
                                                 {it.name} ({it.code})
@@ -285,7 +315,11 @@ export default function CreatePurchaseReturn({
                                         aria-label="Tadaad"
                                         value={line.quantity}
                                         onChange={(e) =>
-                                            update(i, 'quantity', e.target.value)
+                                            update(
+                                                i,
+                                                'quantity',
+                                                e.target.value,
+                                            )
                                         }
                                         placeholder="0"
                                     />
@@ -307,17 +341,22 @@ export default function CreatePurchaseReturn({
                             </div>
                         ))}
                     </div>
-                    <div className="border-t p-3">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-11 gap-1.5 md:h-8"
-                            onClick={() => setLines([...lines, emptyLine()])}
-                        >
-                            <Plus className="size-4" /> Aur maal daalein
-                        </Button>
-                    </div>
+                    {/* With a bill chosen only its own lines go back; other maal is a separate "bina bill" return. */}
+                    {!form.data.purchase_bill_id && (
+                        <div className="border-t p-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-11 gap-1.5 md:h-8"
+                                onClick={() =>
+                                    setLines([...lines, emptyLine()])
+                                }
+                            >
+                                <Plus className="size-4" /> Aur maal daalein
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
                 <div className="grid gap-4 lg:grid-cols-2">
@@ -359,6 +398,24 @@ export default function CreatePurchaseReturn({
                             />
                         </div>
                     </div>
+                </div>
+                <div className="flex flex-col items-end gap-1 text-sm">
+                    {priced ? (
+                        <div className="flex w-full max-w-72 items-center justify-between border-t pt-2 font-semibold">
+                            <span>Supplier ka dena itna kam hoga</span>
+                            <span className="font-mono tabular-nums">
+                                Rs {money(goodsValue + returnTax)}
+                            </span>
+                        </div>
+                    ) : (
+                        <p className="text-muted-foreground max-w-md text-right text-xs">
+                            {form.data.purchase_bill_id
+                                ? 'Yeh bill dusri currency mein hai — maal stock ki keemat par wapas hoga.'
+                                : 'Bina bill ke: maal apni stock ki keemat par wapas hoga — raqam save karne ke baad dikhegi.'}
+                            {returnTax > 0 &&
+                                ` Is ke ilawa tax Rs ${money(returnTax)}.`}
+                        </p>
+                    )}
                 </div>
                 <p className="text-muted-foreground pb-6 text-xs">
                     Pakka karne par: maal chune hue godown se nikal jayega, aur

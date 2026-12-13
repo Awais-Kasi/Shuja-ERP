@@ -60,22 +60,28 @@ class PayrollService
     public function buildRun(int $year, int $month, ?string $accrualDate = null, ?array $employeeIds = null, ?string $memo = null): PayrollRun
     {
         if ($month < 1 || $month > 12) {
-            throw new HrException('Payroll month must be between 1 and 12.');
+            throw new HrException('Mahina 1 se 12 ke darmiyan hona chahiye.');
         }
 
-        $exists = PayrollRun::where('period_year', $year)->where('period_month', $month)->exists();
+        // A reversed (wapas) run no longer counts — the month can be run again.
+        $exists = PayrollRun::where('period_year', $year)->where('period_month', $month)
+            ->where('status', '!=', 'reversed')->exists();
         if ($exists) {
-            throw new HrException('A payroll run already exists for this period.');
+            throw new HrException(self::alreadyExists());
         }
 
-        $query = Employee::where('is_active', true);
+        // Only people already working in that month: someone who joins later is
+        // not paid for it (a mid-month joiner is prorated in buildPayslip()).
+        $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $query = Employee::where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('date_joined')->orWhereDate('date_joined', '<=', $monthEnd));
         if ($employeeIds !== null) {
             $query->whereIn('id', $employeeIds);
         }
         $employees = $query->orderBy('code')->get();
 
         if ($employees->isEmpty()) {
-            throw new HrException('No active employees to include in this payroll run.');
+            throw new HrException('Is mahine ke liye koi chaalu mulazim nahi (ya sab baad mein bharti hue).');
         }
 
         $accrual = $accrualDate ?: Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
@@ -83,9 +89,10 @@ class PayrollService
         try {
             return $this->createRun($year, $month, $accrual, $employees, $memo);
         } catch (UniqueConstraintViolationException $e) {
-            // The pre-check above is not atomic; the (company_id, period_year, period_month)
-            // unique index is the real guard. Translate a lost race into the same friendly error.
-            throw new HrException('A payroll run already exists for this period.');
+            // The pre-check above is not atomic; the unique index on (company, year,
+            // month) for runs that are not reversed is the real guard. Translate a
+            // lost race into the same friendly error.
+            throw new HrException(self::alreadyExists());
         }
     }
 
@@ -145,7 +152,7 @@ class PayrollService
         // represented as a payable credit and would silently unbalance the accrual. Fail
         // fast, naming the employee, so attendance/salary is corrected before posting.
         if ($netPay < -self::EPSILON) {
-            throw new HrException("Employee {$employee->code} — {$employee->name}: net pay after deductions and loss-of-pay is negative. Review the salary structure and attendance before running payroll.");
+            throw new HrException("Mulazim {$employee->code} — {$employee->name}: katautiyon aur ghair-hazri ke baad tankhwa minus mein ja rahi hai. Pehle us ki tankhwa aur hazri check karein.");
         }
 
         return Payslip::create([
@@ -184,15 +191,24 @@ class PayrollService
         $start = Carbon::create($year, $month, 1);
         $daysInMonth = $start->daysInMonth;
 
+        // Joined during this month: the days before joining are not paid.
+        $notYetJoined = 0;
+        $from = $start->toDateString();
+        $joined = $employee->date_joined;
+        if ($joined && $joined->year === $year && $joined->month === $month && $joined->day > 1) {
+            $notYetJoined = $joined->day - 1;
+            $from = $joined->toDateString();
+        }
+
         $records = AttendanceRecord::where('employee_id', $employee->id)
-            ->whereBetween('attendance_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
+            ->whereBetween('attendance_date', [$from, $start->copy()->endOfMonth()->toDateString()])
             ->get(['status']);
 
-        $lopDays = 0.0;
+        $lopDays = (float) $notYetJoined;
         foreach ($records as $record) {
             $lopDays += self::LOP_WEIGHTS[$record->status] ?? 0.0;
         }
-        $lopDays = round($lopDays, 2);
+        $lopDays = round(min($lopDays, (float) $daysInMonth), 2);
 
         $amount = $daysInMonth > 0 ? round($gross * $lopDays / $daysInMonth, 4) : 0.0;
 
@@ -202,12 +218,12 @@ class PayrollService
     public function post(PayrollRun $run): PayrollRun
     {
         if ($run->isPosted()) {
-            throw new HrException('This payroll run is already posted.');
+            throw new HrException('Yeh tankhwa pehle hi pakki ho chuki hai.');
         }
 
         $run->load('payslips.employee');
         if ($run->payslips->isEmpty()) {
-            throw new HrException('This run has no payslips to post.');
+            throw new HrException('Is tankhwa mein koi payslip nahi.');
         }
 
         $wagesPayable = $this->control('wages_payable', 'Wages & Salaries Payable (2140)');
@@ -227,7 +243,7 @@ class PayrollService
             // row and aborts rather than posting the accrual twice.
             $locked = PayrollRun::whereKey($run->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'draft') {
-                throw new HrException('This payroll run is already posted.');
+                throw new HrException('Yeh tankhwa pehle hi pakki ho chuki hai.');
             }
 
             $date = $run->accrual_date->toDateString();
@@ -347,16 +363,16 @@ class PayrollService
     public function reverse(PayrollRun $run): PayrollRun
     {
         if ($run->status === 'draft') {
-            throw new HrException('A draft run has no accrual to reverse.');
+            throw new HrException('Kachi (draft) tankhwa ka koi voucher nahi — isay wapas karne ki bajaye mita dein.');
         }
         if ($run->isReversed()) {
-            throw new HrException('This payroll run is already reversed.');
+            throw new HrException('Yeh tankhwa pehle hi wapas ho chuki hai.');
         }
         if (in_array($run->status, ['partially_paid', 'paid'], true)) {
-            throw new HrException('Reverse the payroll payment(s) before reversing the accrual.');
+            throw new HrException('Pehle is tankhwa ki adaigi (payment) wapas karein, phir tankhwa wapas karein.');
         }
         if (! $run->journal_id) {
-            throw new HrException('This run has no accrual journal to reverse.');
+            throw new HrException('Is tankhwa ka voucher nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($run) {
@@ -364,7 +380,7 @@ class PayrollService
             // so a double-submit cannot post two mirror journals.
             $locked = PayrollRun::whereKey($run->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new HrException('This payroll run can no longer be reversed.');
+                throw new HrException('Yeh tankhwa ab wapas nahi ho sakti.');
             }
 
             $reversal = $this->posting->reverse($run->journal, now()->toDateString());
@@ -380,11 +396,34 @@ class PayrollService
         });
     }
 
+    /**
+     * Throw away a draft (kachi) run and its payslips, so the month can be built
+     * again with today's salaries and attendance. A posted run is undone with
+     * reverse() instead.
+     */
+    public function deleteDraft(PayrollRun $run): void
+    {
+        DB::transaction(function () use ($run) {
+            $locked = PayrollRun::whereKey($run->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'draft') {
+                throw new HrException('Sirf kachi (draft) tankhwa mitayi ja sakti hai — pakki tankhwa "wapas" karein.');
+            }
+
+            Payslip::where('payroll_run_id', $locked->id)->delete();
+            $locked->delete();
+        });
+    }
+
+    private static function alreadyExists(): string
+    {
+        return 'Is mahine ki tankhwa pehle se bani hui hai. Kachi (draft) ho to usay khol kar mita dein; pakki ho to pehle wapas karein.';
+    }
+
     private function control(string $controlType, string $label): Account
     {
         $account = Account::where('control_type', $controlType)->first();
         if (! $account) {
-            throw new HrException("No control account configured for {$label}.");
+            throw new HrException("{$label} ka khata nahi mila — admin se rabta karein.");
         }
 
         return $account;
@@ -394,7 +433,7 @@ class PayrollService
     {
         $account = Account::where('code', $code)->first();
         if (! $account) {
-            throw new HrException("Account {$code} ({$label}) is not configured.");
+            throw new HrException("Khata {$code} ({$label}) nahi mila — admin se rabta karein.");
         }
 
         return $account;

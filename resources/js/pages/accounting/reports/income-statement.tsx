@@ -136,35 +136,39 @@ export default function IncomeStatement({
                     <table className="w-full max-w-3xl text-sm">
                         <tbody className="divide-y divide-transparent">
                             <SectionBlock
-                                title="Revenue"
+                                title="Bikri (Revenue)"
                                 section={report.revenue}
                             />
                             <SectionBlock
-                                title="Cost of Sales"
+                                title="Maal ki laagat (Cost of Sales)"
                                 section={report.cost_of_sales}
                             />
                             <TotalRow
-                                label="Gross Profit"
+                                label="Kacha munafa (Gross Profit)"
                                 value={report.gross_profit}
                             />
                             <SectionBlock
-                                title="Operating Expenses"
+                                title="Kaarobari kharche (Operating Expenses)"
                                 section={report.operating_expenses}
                             />
                             <TotalRow
-                                label="Operating Profit"
+                                label="Kaarobari munafa (Operating Profit)"
                                 value={report.operating_profit}
                             />
                             <SectionBlock
-                                title="Other Income"
+                                title="Doosri aamdani (Other Income)"
                                 section={report.other_income}
                             />
                             <SectionBlock
-                                title="Other Expenses"
+                                title="Doosre kharche (Other Expenses)"
                                 section={report.other_expenses}
                             />
                             <TotalRow
-                                label="Net Profit"
+                                label={
+                                    report.net_profit < 0
+                                        ? 'Saaf nuksan (Net Loss)'
+                                        : 'Saaf munafa (Net Profit)'
+                                }
                                 value={report.net_profit}
                                 strong
                             />

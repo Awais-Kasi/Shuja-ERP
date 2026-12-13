@@ -119,6 +119,12 @@ export default function ShowTrip({
             { customer_id: '', quantity: String(trip.quantity), amount: '' },
         ],
     });
+    // Every settle problem at once (lines.0.customer_id, lines.1.quantity, settlement …).
+    const settleErrors = [
+        ...new Set(
+            Object.values(settleForm.errors).filter(Boolean) as string[],
+        ),
+    ];
     const sLines = settleForm.data.lines;
     const setSLines = (n: SaleLine[]) => settleForm.setData('lines', n);
     const updS = (i: number, f: keyof SaleLine, v: string) =>
@@ -465,9 +471,17 @@ export default function ShowTrip({
                                                 </p>
                                             )}
                                         </div>
-                                        {errors.settlement && (
+                                        {settleErrors.length > 0 && (
                                             <div className="border-destructive/40 bg-destructive/10 text-destructive mb-2 rounded-md border px-3 py-2 text-sm">
-                                                {errors.settlement}
+                                                <ul className="list-inside list-disc space-y-0.5">
+                                                    {settleErrors.map(
+                                                        (msg, i) => (
+                                                            <li key={i}>
+                                                                {msg}
+                                                            </li>
+                                                        ),
+                                                    )}
+                                                </ul>
                                             </div>
                                         )}
                                         <DialogFooter>

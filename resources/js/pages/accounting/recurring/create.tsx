@@ -32,6 +32,10 @@ const emptyLine = (): Line => ({
     description: '',
 });
 
+/** A line with no khata and no amount — left out when the template is saved. */
+const isBlank = (l: Line) =>
+    !l.account_id && !(parseFloat(l.debit) > 0) && !(parseFloat(l.credit) > 0);
+
 export default function CreateRecurring({
     accounts,
     costCenters,
@@ -92,9 +96,21 @@ export default function CreateRecurring({
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // Empty rows are left out, here and on screen, so the server's
+        // "lines.N" errors point at the rows the user still sees.
+        const filled = lines.filter((l) => !isBlank(l));
+        if (filled.length !== lines.length) setLines(filled);
+        form.transform((data) => ({
+            ...data,
+            lines: data.lines.filter((l) => !isBlank(l)),
+        }));
         form.post('/accounting/recurring');
     };
-    const postingError = (form.errors as Record<string, string>).posting;
+    const errors = form.errors as Record<string, string>;
+    const postingError = errors.posting ?? errors.lines;
+    /** Server message for one field of one line, e.g. lines.2.account_id. */
+    const lineError = (i: number, ...fields: string[]) =>
+        fields.map((f) => errors[`lines.${i}.${f}`]).find(Boolean);
 
     return (
         <>
@@ -302,6 +318,11 @@ export default function CreateRecurring({
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                        {lineError(i, 'account_id') && (
+                                            <p className="text-destructive mt-1 text-xs">
+                                                {lineError(i, 'account_id')}
+                                            </p>
+                                        )}
                                     </td>
                                     <td>
                                         <Input
@@ -341,6 +362,11 @@ export default function CreateRecurring({
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                        {lineError(i, 'cost_center_id') && (
+                                            <p className="text-destructive mt-1 text-xs">
+                                                {lineError(i, 'cost_center_id')}
+                                            </p>
+                                        )}
                                     </td>
                                     <td>
                                         <Input
@@ -371,6 +397,15 @@ export default function CreateRecurring({
                                             }
                                             placeholder="0.00"
                                         />
+                                        {lineError(i, 'debit', 'credit') && (
+                                            <p className="text-destructive mt-1 text-xs">
+                                                {lineError(
+                                                    i,
+                                                    'debit',
+                                                    'credit',
+                                                )}
+                                            </p>
+                                        )}
                                     </td>
                                     <td className="text-center">
                                         {lines.length > 2 && (
@@ -421,7 +456,8 @@ export default function CreateRecurring({
                 </div>
                 <p className="text-muted-foreground text-xs">
                     Raqam {baseCurrency} mein. Har line mein ya debit ya credit;
-                    template barabar hone par hi save hoga.
+                    template barabar hone par hi save hoga. Khaali lines khud
+                    hat jayengi.
                 </p>
             </form>
         </>

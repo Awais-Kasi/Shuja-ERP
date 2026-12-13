@@ -20,8 +20,8 @@ class PurchaseReportController extends Controller
     /** Register of posted supplier bills for a period, with tax and base-currency totals. */
     public function register(Request $request): Response
     {
-        $from = $request->date('from')?->toDateString() ?? now()->startOfYear()->toDateString();
-        $to = $request->date('to')?->toDateString() ?? now()->toDateString();
+        $from = $this->dateFilter($request, 'from') ?? now()->startOfYear()->toDateString();
+        $to = $this->dateFilter($request, 'to') ?? now()->toDateString();
 
         $bills = PurchaseBill::query()
             ->where('status', 'posted')
@@ -31,6 +31,7 @@ class PurchaseReportController extends Controller
             ->orderBy('bill_date')->orderBy('id')
             ->get()
             ->map(fn (PurchaseBill $b) => [
+                'id' => $b->id,
                 'number' => $b->number,
                 'supplier_invoice_no' => $b->supplier_invoice_no,
                 'date' => $b->bill_date->toDateString(),
@@ -83,8 +84,8 @@ class PurchaseReportController extends Controller
     /** Full account statement (khata) for one supplier: every payable movement with a running balance. */
     public function supplierStatement(Supplier $supplier, Request $request, TenantManager $tenant): Response
     {
-        $from = $request->date('from')?->toDateString();
-        $to = $request->date('to')?->toDateString();
+        $from = $this->dateFilter($request, 'from');
+        $to = $this->dateFilter($request, 'to');
 
         $base = fn () => DB::table('journal_lines as l')
             ->join('journals as j', 'j.id', '=', 'l.journal_id')
@@ -201,5 +202,19 @@ class PurchaseReportController extends Controller
         }
 
         return $links;
+    }
+
+    /**
+     * A real Y-m-d date from the query string, or null when missing / garbled — a
+     * typed or half-edited URL must show the report, never a crash page.
+     */
+    private function dateFilter(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+        if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return null;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 }

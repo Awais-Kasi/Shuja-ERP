@@ -66,8 +66,8 @@ class SecurityController extends Controller
             'password' => $request->password,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password badal gaya.')]);
-
-        return back();
+        // Other devices signed in with the old password are signed out on their
+        // next click (AuthenticateSession); this one stays signed in.
+        return back()->with('success', 'Password badal gaya.');
     }
 }

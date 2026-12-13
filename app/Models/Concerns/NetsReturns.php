@@ -49,7 +49,13 @@ trait NetsReturns
             return 0.0;
         }
 
-        return max(0.0, round($this->outstanding() - $this->returnedTotal(), 4));
+        return max(0.0, round($this->outstanding() - $this->returnedTotal() - $this->returnCredit(), 4));
+    }
+
+    /** Credit from goods returned without naming a bill, spread onto this one (AdvanceApplier). */
+    public function returnCredit(): float
+    {
+        return round((float) ($this->attributes['return_credit'] ?? 0), 4);
     }
 
     /**

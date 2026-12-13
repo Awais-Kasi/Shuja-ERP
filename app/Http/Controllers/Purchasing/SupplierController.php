@@ -48,6 +48,9 @@ class SupplierController extends Controller
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ]);
 
+        // An emptied "Udhaar ke din" box means 0 days (the column is never NULL).
+        $validated['payment_terms_days'] = (int) ($validated['payment_terms_days'] ?? 0);
+
         Supplier::create($validated);
 
         return back()->with('success', "Naya supplier {$validated['name']} ban gaya.");

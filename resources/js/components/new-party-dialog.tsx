@@ -11,14 +11,38 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export type Party = { id: number; code: string; name: string };
 
+/** The server's reason a save failed, in words the owner understands. */
+async function failureMessage(res: Response, label: string): Promise<string> {
+    if (res.status === 403) {
+        return `Aap ko naya ${label} banane ki ijazat nahi.`;
+    }
+    if (res.status === 419) {
+        return 'Page purana ho gaya — page refresh karke dobara koshish karein.';
+    }
+    if (res.status === 422) {
+        try {
+            const body = (await res.json()) as {
+                message?: string;
+                errors?: Record<string, string[]>;
+            };
+            const first = Object.values(body.errors ?? {})[0]?.[0];
+            if (first || body.message) {
+                return (first ?? body.message) as string;
+            }
+        } catch {
+            // Not JSON — fall through to the general message.
+        }
+    }
+    return 'Nahi ban saka. Dobara koshish karein.';
+}
+
 /** Read a cookie value (used for the XSRF token on the fetch POST). */
 function readCookie(name: string): string {
-    const m = document.cookie.match(
-        new RegExp('(?:^|; )' + name + '=([^;]*)'),
-    );
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
     return m ? decodeURIComponent(m[1]) : '';
 }
 
@@ -40,6 +64,7 @@ export function NewPartyDialog({
     const [phone, setPhone] = useState('');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const { can } = usePermissions();
 
     const label = kind === 'customer' ? 'Gahak' : 'Supplier';
     const url =
@@ -69,7 +94,7 @@ export function NewPartyDialog({
                 }),
             });
             if (!res.ok) {
-                setError('Nahi ban saka. Dobara koshish karein.');
+                setError(await failureMessage(res, label));
                 setSaving(false);
                 return;
             }
@@ -84,6 +109,17 @@ export function NewPartyDialog({
             setSaving(false);
         }
     };
+
+    // No "+ Naya" button for a login that may not add one (the server says no anyway).
+    if (
+        !can(
+            kind === 'customer'
+                ? 'sales.customer.manage'
+                : 'purchase.supplier.manage',
+        )
+    ) {
+        return null;
+    }
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>

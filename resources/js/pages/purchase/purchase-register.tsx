@@ -1,9 +1,10 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { money } from '@/lib/format';
 
 type Row = {
+    id: number;
     number: string;
     supplier_invoice_no: string | null;
     date: string;
@@ -115,7 +116,12 @@ export default function PurchaseRegister({
                                     className="hover:bg-muted/40 [&>td]:px-4 [&>td]:py-2.5"
                                 >
                                     <td className="font-mono text-xs">
-                                        {r.number}
+                                        <Link
+                                            href={`/purchase/bills/${r.id}`}
+                                            className="text-primary inline-flex min-h-9 items-center underline-offset-2 hover:underline"
+                                        >
+                                            {r.number}
+                                        </Link>
                                     </td>
                                     <td className="text-muted-foreground font-mono text-xs">
                                         {r.supplier_invoice_no ?? '—'}

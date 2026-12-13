@@ -42,13 +42,19 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
         errors: Record<string, string>;
     };
     const [completeOpen, setCompleteOpen] = useState(false);
+    const [issuing, setIssuing] = useState(false);
     const completeForm = useForm({ overhead: '' });
 
+    // One click only: a double click must not try to issue the maal twice.
     const issue = () =>
         router.post(
             `/manufacturing/work-orders/${order.id}/issue`,
             {},
-            { preserveScroll: true },
+            {
+                preserveScroll: true,
+                onStart: () => setIssuing(true),
+                onFinish: () => setIssuing(false),
+            },
         );
     const complete = (e: FormEvent) => {
         e.preventDefault();
@@ -101,9 +107,11 @@ export default function ShowWorkOrder({ order }: { order: Order }) {
                     {can('manufacturing.workorder.manage') && (
                         <div className="flex gap-2">
                             {order.status === 'draft' && (
-                                <Button onClick={issue}>
-                                    <PackageMinus className="size-4" /> Maal
-                                    Istemaal Karein
+                                <Button onClick={issue} disabled={issuing}>
+                                    <PackageMinus className="size-4" />{' '}
+                                    {issuing
+                                        ? 'Ho raha hai…'
+                                        : 'Maal Istemaal Karein'}
                                 </Button>
                             )}
                             {order.status === 'in_progress' && (

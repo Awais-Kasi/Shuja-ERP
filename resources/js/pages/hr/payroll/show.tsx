@@ -6,11 +6,16 @@ import {
     CheckCircle2,
     FileText,
     HandCoins,
+    Trash2,
     Undo2,
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
+import {
+    MoneyAccountPicker,
+    type MoneyAccount,
+} from '@/components/money-account-picker';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,13 +27,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { usePage } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/use-permissions';
 import { money, moneyOrDash } from '@/lib/format';
@@ -84,7 +82,6 @@ type Run = {
     payslips: Payslip[];
     payments: Payment[];
 };
-type Option = { id: number; code: string; name: string };
 
 const gradient = (from: string, to: string) => ({
     backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
@@ -104,7 +101,7 @@ export default function PayrollShow({
     today,
 }: {
     run: Run;
-    payAccounts: Option[];
+    payAccounts: MoneyAccount[];
     today: string;
 }) {
     const { can } = usePermissions();
@@ -119,6 +116,9 @@ export default function PayrollShow({
     const isReversed = run.status === 'reversed';
     const canPay = !isDraft && !isReversed && outstanding > 0.005;
     const canReverseAccrual = run.status === 'posted';
+    // Voucher links only for logins that may open vouchers (else a 403 page).
+    const canViewVouchers = can('accounting.journal.view');
+    const [busy, setBusy] = useState(false);
 
     const tiles = [
         {
@@ -149,7 +149,30 @@ export default function PayrollShow({
 
     const confirm = useConfirm();
     const postAccrual = () =>
-        router.post(`/hr/payroll/${run.id}/post`, {}, { preserveScroll: true });
+        router.post(
+            `/hr/payroll/${run.id}/post`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+            },
+        );
+    const deleteDraft = async () => {
+        if (
+            await confirm({
+                title: 'Kachi tankhwa mita dein?',
+                body: 'Yeh draft aur is ki saari payslips mit jayengi. Phir yeh mahina aaj ki tankhwa aur hazri ke saath dobara banaya ja sakta hai.',
+                confirmLabel: 'Haan, mita dein',
+                destructive: true,
+            })
+        ) {
+            router.delete(`/hr/payroll/${run.id}`, {
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+            });
+        }
+    };
     const reverseAccrual = async () => {
         if (
             await confirm({
@@ -220,7 +243,7 @@ export default function PayrollShow({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            {run.journal_id && (
+                            {canViewVouchers && run.journal_id && (
                                 <Button
                                     asChild
                                     variant="secondary"
@@ -234,7 +257,7 @@ export default function PayrollShow({
                                     </Link>
                                 </Button>
                             )}
-                            {run.reversal_journal_id && (
+                            {canViewVouchers && run.reversal_journal_id && (
                                 <Button
                                     asChild
                                     variant="secondary"
@@ -251,10 +274,21 @@ export default function PayrollShow({
                             {isDraft && can('hr.payroll.run') && (
                                 <Button
                                     onClick={postAccrual}
+                                    disabled={busy}
                                     className="bg-white text-indigo-700 hover:bg-white/90"
                                 >
                                     <CheckCircle2 className="size-4" /> Tankhwa
                                     Pakka Karein
+                                </Button>
+                            )}
+                            {isDraft && can('hr.payroll.run') && (
+                                <Button
+                                    onClick={deleteDraft}
+                                    disabled={busy}
+                                    variant="secondary"
+                                    className="bg-white/15 text-white hover:bg-white/25"
+                                >
+                                    <Trash2 className="size-4" /> Mita dein
                                 </Button>
                             )}
                             {canPay && can('hr.payroll.pay') && (
@@ -325,13 +359,13 @@ export default function PayrollShow({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Mulazim</th>
-                                <th className="text-right">Gross</th>
+                                <th className="text-right">Kul Tankhwa</th>
                                 <th className="text-right">Ghair Hazri</th>
-                                <th className="text-right">Income Tax</th>
+                                <th className="text-right">Tax</th>
                                 <th className="text-right">EOBI</th>
                                 <th className="text-right">PF</th>
                                 <th className="text-right">Deegar</th>
-                                <th className="text-right">Net Pay</th>
+                                <th className="text-right">Haath mein</th>
                                 <th className="text-right">Diya</th>
                                 <th className="text-left">Halat</th>
                                 <th className="w-16"></th>
@@ -439,7 +473,7 @@ export default function PayrollShow({
                             <table className="w-full min-w-[640px] text-sm">
                                 <thead className="bg-muted/50 text-muted-foreground">
                                     <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                        <th className="text-left">Number</th>
+                                        <th className="text-left">Number #</th>
                                         <th className="text-left">Tareekh</th>
                                         <th className="text-left">
                                             Kahan se diya
@@ -477,26 +511,30 @@ export default function PayrollShow({
                                                 </Badge>
                                             </td>
                                             <td className="text-xs">
-                                                {p.journal_id && (
-                                                    <Link
-                                                        href={`/accounting/journals/${p.journal_id}`}
-                                                        className="text-indigo-600 hover:underline dark:text-indigo-400"
-                                                    >
-                                                        {p.journal}
-                                                    </Link>
-                                                )}
-                                                {p.reversal_journal_id && (
-                                                    <>
-                                                        {' '}
-                                                        ·{' '}
+                                                {canViewVouchers &&
+                                                    p.journal_id && (
                                                         <Link
-                                                            href={`/accounting/journals/${p.reversal_journal_id}`}
-                                                            className="text-rose-600 hover:underline dark:text-rose-400"
+                                                            href={`/accounting/journals/${p.journal_id}`}
+                                                            className="text-indigo-600 hover:underline dark:text-indigo-400"
                                                         >
-                                                            {p.reversal_journal}
+                                                            {p.journal}
                                                         </Link>
-                                                    </>
-                                                )}
+                                                    )}
+                                                {canViewVouchers &&
+                                                    p.reversal_journal_id && (
+                                                        <>
+                                                            {' '}
+                                                            ·{' '}
+                                                            <Link
+                                                                href={`/accounting/journals/${p.reversal_journal_id}`}
+                                                                className="text-rose-600 hover:underline dark:text-rose-400"
+                                                            >
+                                                                {
+                                                                    p.reversal_journal
+                                                                }
+                                                            </Link>
+                                                        </>
+                                                    )}
                                             </td>
                                             <td className="text-right">
                                                 {p.status === 'posted' &&
@@ -525,11 +563,12 @@ export default function PayrollShow({
                 )}
 
                 <p className="text-muted-foreground text-xs">
-                    Accrual: Dr Salaries &amp; Wages + employer EOBI/PF; Cr har
-                    mulazim ka Wages Payable, tax, EOBI, PF aur deegar
-                    katotiyan. Payment har mulazim ka payable cash/bank se
-                    khatam karti hai. Wapas karne par ulta (mirror) voucher
-                    lagta hai — asal record audit ke liye rehta hai.
+                    Pakka karne par tankhwa ka kharcha (aur malik ka EOBI/PF
+                    hissa) likha jata hai aur har mulazim ka &quot;dena
+                    hai&quot; ban jata hai; tax, EOBI aur PF alag jama hote
+                    hain. Adaigi Cash/Bank se woh &quot;dena hai&quot; khatam
+                    karti hai. Wapas karne par ulta voucher lagta hai — asal
+                    record hisaab ke liye rehta hai.
                 </p>
             </div>
         </>
@@ -544,13 +583,15 @@ function PayDialog({
     onDone,
 }: {
     runId: number;
-    payAccounts: Option[];
+    payAccounts: MoneyAccount[];
     today: string;
     outstanding: number;
     onDone: () => void;
 }) {
     const form = useForm({
-        paid_from_account_id: '',
+        paid_from_account_id: String(
+            payAccounts.find((a) => a.control_type === 'cash')?.id ?? '',
+        ),
         payment_date: today,
         memo: '',
     });
@@ -579,31 +620,14 @@ function PayDialog({
                         {money(outstanding)}
                     </span>
                 </div>
-                <div className="grid gap-1.5">
-                    <Label>Kahan se denge</Label>
-                    <Select
-                        value={form.data.paid_from_account_id}
-                        onValueChange={(v) =>
-                            form.setData('paid_from_account_id', v)
-                        }
-                    >
-                        <SelectTrigger>
-                            <SelectValue placeholder="Cash / bank khaata" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {payAccounts.map((a) => (
-                                <SelectItem key={a.id} value={String(a.id)}>
-                                    {a.code} — {a.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    {form.errors.paid_from_account_id && (
-                        <p className="text-destructive text-xs">
-                            {form.errors.paid_from_account_id}
-                        </p>
-                    )}
-                </div>
+                <MoneyAccountPicker
+                    accounts={payAccounts}
+                    value={form.data.paid_from_account_id}
+                    onChange={(v) => form.setData('paid_from_account_id', v)}
+                    label="Kahan se denge"
+                    id="paid_from_account_id"
+                    error={form.errors.paid_from_account_id}
+                />
                 <div className="grid gap-1.5">
                     <Label htmlFor="pd">Adaigi ki tareekh</Label>
                     <Input
@@ -628,7 +652,19 @@ function PayDialog({
                         onChange={(e) => form.setData('memo', e.target.value)}
                         placeholder="Marzi se"
                     />
+                    {form.errors.memo && (
+                        <p className="text-destructive text-xs">
+                            {form.errors.memo}
+                        </p>
+                    )}
                 </div>
+                {/* A refusal from the server (e.g. a locked month) — shown here,
+                    not only behind this open dialog. */}
+                {(form.errors as Record<string, string>).payment && (
+                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
+                        {(form.errors as Record<string, string>).payment}
+                    </div>
+                )}
                 <DialogFooter>
                     <Button type="submit" disabled={form.processing}>
                         {money(outstanding)} Dein

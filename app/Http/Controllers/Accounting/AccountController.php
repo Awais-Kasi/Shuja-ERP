@@ -51,6 +51,6 @@ class AccountController extends Controller
 
         Account::create($validated);
 
-        return back()->with('success', "Account {$validated['code']} created.");
+        return back()->with('success', "Khata {$validated['code']} ban gaya.");
     }
 }

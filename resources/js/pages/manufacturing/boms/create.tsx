@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent } from 'react';
+import AlertError from '@/components/alert-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,12 +29,14 @@ export default function CreateBom({ items }: { items: Item[] }) {
         name: '',
         item_id: '',
         output_qty: '1',
-        lines: [emptyLine(), emptyLine()],
+        lines: [emptyLine()],
     });
     const lines = form.data.lines;
     const setLines = (n: Line[]) => form.setData('lines', n);
     const update = (i: number, f: keyof Line, v: string) =>
         setLines(lines.map((l, idx) => (idx === i ? { ...l, [f]: v } : l)));
+
+    const errors = Object.values(form.errors).filter(Boolean) as string[];
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -55,6 +58,9 @@ export default function CreateBom({ items }: { items: Item[] }) {
                         BOM Banayein
                     </Button>
                 </div>
+                {errors.length > 0 && (
+                    <AlertError title="Yeh theek karein" errors={errors} />
+                )}
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
                         <Label htmlFor="code">Code</Label>

@@ -31,11 +31,11 @@ class UomController extends Controller
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:40', Rule::unique('uoms', 'code')->where('company_id', $tenant->id())],
             'name' => ['required', 'string', 'max:255'],
-        ]);
+        ], [], ['code' => 'Code', 'name' => 'Naam']);
 
         // company_id is stamped automatically by the BelongsToCompany trait.
         Uom::create($validated);
 
-        return back()->with('success', "Unit {$validated['code']} created.");
+        return back()->with('success', "Nayi unit {$validated['code']} ban gayi.");
     }
 }

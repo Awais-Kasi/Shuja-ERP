@@ -36,36 +36,36 @@ class PayrollPaymentService
     public function pay(PayrollRun $run, int $paidFromAccountId, string $paymentDate, ?string $memo = null): PayrollPayment
     {
         if ($run->status === 'draft') {
-            throw new HrException('Post the payroll run before recording a payment.');
+            throw new HrException('Pehle tankhwa pakki karein, phir adaigi darj karein.');
         }
         if ($run->isReversed()) {
-            throw new HrException('This payroll run has been reversed and cannot be paid.');
+            throw new HrException('Yeh tankhwa wapas ho chuki hai — is ki adaigi nahi ho sakti.');
         }
         if (! in_array($run->status, self::PAYABLE_STATUSES, true)) {
-            throw new HrException('This payroll run is not in a payable state.');
+            throw new HrException('Is tankhwa ki adaigi abhi nahi ho sakti.');
         }
 
         $run->load('payslips.employee');
 
         $paidFrom = Account::find($paidFromAccountId);
         if (! $paidFrom) {
-            throw new HrException('The paying account does not exist.');
+            throw new HrException('Jis khate se paisa dena hai woh nahi mila.');
         }
         if (! $paidFrom->isPostable()) {
-            throw new HrException("Account {$paidFrom->code} cannot be paid from.");
+            throw new HrException("Khata {$paidFrom->code} — {$paidFrom->name} band ya group khata hai, is se paisa nahi diya ja sakta.");
         }
         if (! in_array($paidFrom->control_type, ['cash', 'bank'], true)) {
-            throw new HrException("Account {$paidFrom->code} — {$paidFrom->name} is not a cash or bank account.");
+            throw new HrException("Khata {$paidFrom->code} — {$paidFrom->name} Cash ya Bank ka khata nahi.");
         }
 
         $wagesPayable = Account::where('control_type', 'wages_payable')->first();
         if (! $wagesPayable) {
-            throw new HrException('No Wages & Salaries Payable control account is configured.');
+            throw new HrException('"Wages & Salaries Payable" (2140) khata nahi mila — admin se rabta karein.');
         }
 
         $payable = $run->payslips->filter(fn ($slip) => $slip->outstanding() > self::EPSILON);
         if ($payable->isEmpty()) {
-            throw new HrException('This run has no outstanding net pay to disburse.');
+            throw new HrException('Is tankhwa mein dene ke liye kuch baqi nahi.');
         }
 
         return DB::transaction(function () use ($run, $paidFrom, $wagesPayable, $payable, $paymentDate, $memo) {
@@ -73,7 +73,7 @@ class PayrollPaymentService
             // locked row so a double-submit cannot post two payments for one run.
             $locked = PayrollRun::whereKey($run->id)->lockForUpdate()->first();
             if (! $locked || ! in_array($locked->status, self::PAYABLE_STATUSES, true)) {
-                throw new HrException('This payroll run is not in a payable state.');
+                throw new HrException('Is tankhwa ki adaigi abhi nahi ho sakti.');
             }
 
             $number = $this->allocateNumber();
@@ -155,10 +155,10 @@ class PayrollPaymentService
     public function reverse(PayrollPayment $payment): PayrollPayment
     {
         if ($payment->status !== 'posted') {
-            throw new HrException('Only a posted payroll payment can be reversed.');
+            throw new HrException('Sirf pakki adaigi wapas ho sakti hai.');
         }
         if (! $payment->journal_id) {
-            throw new HrException('This payment has no journal to reverse.');
+            throw new HrException('Is adaigi ka voucher nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($payment) {
@@ -166,7 +166,7 @@ class PayrollPaymentService
             // row and aborts, so the mirror journal and paid_amount are touched once.
             $locked = PayrollPayment::whereKey($payment->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new HrException('This payment has already been reversed.');
+                throw new HrException('Yeh adaigi pehle hi wapas ho chuki hai.');
             }
 
             $payment->load('lines.payslip', 'payrollRun');

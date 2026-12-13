@@ -93,16 +93,26 @@ export default function CreateReceipt({
         (s, l) => s + (parseFloat(l.quantity) || 0) * (parseFloat(l.rate) || 0),
         0,
     );
-    const postingError = (form.errors as Record<string, string>).posting;
+    // Supplier / Godown show their own line; everything else goes in the red box.
+    const boxErrors = Object.entries(form.errors as Record<string, string>)
+        .filter(
+            ([key, msg]) =>
+                msg && key !== 'supplier_id' && key !== 'warehouse_id',
+        )
+        .map(([, msg]) => msg);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // transform() returns nothing — call it on its own, then post.
         form.transform((data) => ({
             ...data,
-            lines: data.lines.map((l) => ({
-                ...l,
-                purchase_order_line_id: l.purchase_order_line_id || null,
-            })),
+            // Rows left empty (no maal or no tadaad) are not sent.
+            lines: data.lines
+                .filter((l) => l.item_id && (parseFloat(l.quantity) || 0) > 0)
+                .map((l) => ({
+                    ...l,
+                    purchase_order_line_id: l.purchase_order_line_id || null,
+                })),
         }));
         form.post('/purchase/receipts');
     };
@@ -122,9 +132,13 @@ export default function CreateReceipt({
                         Rasid Pakka Karein
                     </Button>
                 </div>
-                {postingError && (
+                {boxErrors.length > 0 && (
                     <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {boxErrors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
                     </div>
                 )}
                 {prefill && (
@@ -259,10 +273,14 @@ export default function CreateReceipt({
                                         className="align-top [&>td]:px-3 [&>td]:py-1.5"
                                     >
                                         <td>
+                                            {/* An order line keeps its order's maal. */}
                                             <Select
                                                 value={line.item_id}
                                                 onValueChange={(v) =>
                                                     update(i, 'item_id', v)
+                                                }
+                                                disabled={
+                                                    !!line.purchase_order_line_id
                                                 }
                                             >
                                                 <SelectTrigger className="w-full">

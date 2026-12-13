@@ -240,6 +240,7 @@ function AddDialog({
                             }
                             placeholder="Marzi se"
                         />
+                        {err('legal_name')}
                     </div>
                     <div className="grid gap-1.5">
                         <Label>Currency</Label>
@@ -281,6 +282,7 @@ function AddDialog({
                                 ))}
                             </SelectContent>
                         </Select>
+                        {err('fiscal_start_month')}
                     </div>
                     <div className="grid gap-1.5">
                         <Label>Mulk</Label>
@@ -294,6 +296,7 @@ function AddDialog({
                             }
                             maxLength={2}
                         />
+                        {err('country')}
                     </div>
                     <div className="grid gap-1.5">
                         <Label>Timezone</Label>
@@ -303,6 +306,7 @@ function AddDialog({
                                 form.setData('timezone', e.target.value)
                             }
                         />
+                        {err('timezone')}
                     </div>
                 </div>
                 <p className="text-muted-foreground text-xs">
@@ -342,6 +346,10 @@ function EditDialog({
             onSuccess: onClose,
         });
     };
+    const err = (k: keyof typeof form.data) =>
+        form.errors[k] && (
+            <p className="text-destructive text-xs">{form.errors[k]}</p>
+        );
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="sm:max-w-lg">
@@ -358,6 +366,7 @@ function EditDialog({
                                     form.setData('name', e.target.value)
                                 }
                             />
+                            {err('name')}
                         </div>
                         <div className="grid gap-1.5">
                             <Label>Qanooni naam</Label>
@@ -367,6 +376,7 @@ function EditDialog({
                                     form.setData('legal_name', e.target.value)
                                 }
                             />
+                            {err('legal_name')}
                         </div>
                         <div className="grid gap-1.5">
                             <Label>Mulk</Label>
@@ -380,6 +390,7 @@ function EditDialog({
                                 }
                                 maxLength={2}
                             />
+                            {err('country')}
                         </div>
                         <div className="grid gap-1.5">
                             <Label>Timezone</Label>
@@ -389,6 +400,7 @@ function EditDialog({
                                     form.setData('timezone', e.target.value)
                                 }
                             />
+                            {err('timezone')}
                         </div>
                         <div className="grid gap-1.5 sm:col-span-2">
                             <Label>Tax registration (NTN/STRN)</Label>
@@ -401,6 +413,7 @@ function EditDialog({
                                     )
                                 }
                             />
+                            {err('tax_registration_no')}
                         </div>
                         <div className="grid gap-1.5 sm:col-span-2">
                             <Label>Pata</Label>
@@ -410,6 +423,7 @@ function EditDialog({
                                     form.setData('address', e.target.value)
                                 }
                             />
+                            {err('address')}
                         </div>
                     </div>
                     <label className="flex items-center gap-2 text-sm">
@@ -422,6 +436,7 @@ function EditDialog({
                         />{' '}
                         Chaalu
                     </label>
+                    {err('is_active')}
                     <DialogFooter>
                         <Button type="submit" disabled={form.processing}>
                             Save karein

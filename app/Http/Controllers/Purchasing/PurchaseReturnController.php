@@ -35,8 +35,9 @@ class PurchaseReturnController extends Controller
         return Inertia::render('purchase/returns/index', ['returns' => $returns]);
     }
 
-    public function create(): Response
+    public function create(TenantManager $tenant): Response
     {
+        $base = $tenant->get()->base_currency;
         $bills = PurchaseBill::where('status', 'posted')->whereNotNull('goods_receipt_id')
             ->with(['lines' => fn ($q) => $q->whereNotNull('item_id')->whereColumn('returned_qty', '<', 'quantity'), 'goodsReceipt:id,warehouse_id'])
             ->orderByDesc('bill_date')->get()
@@ -44,8 +45,11 @@ class PurchaseReturnController extends Controller
             ->map(fn (PurchaseBill $b) => [
                 'id' => $b->id, 'supplier_id' => $b->supplier_id, 'number' => $b->number,
                 'warehouse_id' => $b->goodsReceipt?->warehouse_id,
+                // A rupee bill's lines come off the Khata at the bill's own price.
+                'priced' => ! $b->currency || $b->currency === $base,
                 'lines' => $b->lines->map(fn ($l) => [
-                    'id' => $l->id, 'item_id' => $l->item_id, 'remaining' => round((float) $l->quantity - (float) $l->returned_qty, 4), 'rate' => (float) $l->rate,
+                    'id' => $l->id, 'item_id' => $l->item_id, 'remaining' => round((float) $l->quantity - (float) $l->returned_qty, 4),
+                    'rate' => (float) $l->quantity > 0 ? round((float) $l->amount / (float) $l->quantity, 4) : (float) $l->rate,
                 ])->values(),
             ])->values();
 
@@ -97,9 +101,22 @@ class PurchaseReturnController extends Controller
             }
         }
         $lineIds = collect($validated['lines'])->pluck('purchase_bill_line_id')->filter()->unique();
-        if ($lineIds->isNotEmpty()
-            && (! $billId || PurchaseBillLine::where('purchase_bill_id', $billId)->whereIn('id', $lineIds)->count() !== $lineIds->count())) {
+        if ($lineIds->isNotEmpty() && ! $billId) {
             return back()->withErrors(['lines' => 'Wapsi ki koi cheez is bill ki nahi — screen dobara khol kar bharein.'])->withInput();
+        }
+        if ($billId) {
+            // With a bill chosen, every line is one of ITS lines and keeps that line's
+            // maal — so a return is never bigger than what the bill had.
+            $billLines = PurchaseBillLine::where('purchase_bill_id', $billId)->whereIn('id', $lineIds)->get()->keyBy('id');
+            foreach ($validated['lines'] as $line) {
+                $lineId = $line['purchase_bill_line_id'] ?? null;
+                if (! $lineId) {
+                    return back()->withErrors(['lines' => 'Bill chuna hai to har cheez usi bill se chunein. Bill se bahar ka maal "Bina bill ke" alag wapsi mein likhein.'])->withInput();
+                }
+                if (! $billLines->has($lineId) || (int) $billLines[$lineId]->item_id !== (int) $line['item_id']) {
+                    return back()->withErrors(['lines' => 'Wapsi ki koi cheez is bill ki nahi — screen dobara khol kar bharein.'])->withInput();
+                }
+            }
         }
 
         try {

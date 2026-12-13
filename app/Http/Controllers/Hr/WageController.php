@@ -50,6 +50,9 @@ class WageController extends Controller
             'cnic' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:30'],
             'rate_per_kg' => ['nullable', 'numeric', 'gte:0'],
+        ], [
+            'code.unique' => 'Yeh code pehle se kisi mazdoor ka hai.',
+            'rate_per_kg.*' => 'Rate number mein likhein (zero ya zyada).',
         ]);
 
         WageWorker::create($validated);
@@ -146,7 +149,7 @@ class WageController extends Controller
             'balance' => $balance,
             'today' => now()->toDateString(),
             'accounts' => Account::whereIn('control_type', ['cash', 'bank'])->where('is_active', true)
-                ->orderBy('code')->get(['id', 'code', 'name']),
+                ->where('is_group', false)->orderBy('code')->get(['id', 'code', 'name', 'control_type']),
         ]);
     }
 
@@ -157,6 +160,10 @@ class WageController extends Controller
             'quantity' => ['required', 'numeric', 'gt:0'],
             'rate' => ['required', 'numeric', 'gte:0'],
             'description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'entry_date.*' => 'Tareekh likhein.',
+            'quantity.*' => 'Kitna kaam hua (KG) — zero se zyada likhein.',
+            'rate.*' => 'Rate likhein (zero ya zyada).',
         ]);
 
         try {
@@ -201,14 +208,28 @@ class WageController extends Controller
         $validated = $request->validate([
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
+            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
+                ->whereIn('control_type', ['cash', 'bank'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
             'reference' => ['nullable', 'string', 'max:255'],
+        ], [
+            'payment_date.*' => 'Tareekh likhein.',
+            'amount.*' => 'Raqam zero se zyada likhein.',
+            'account_id.*' => 'Cash ya Bank chunein — kahan se paisa diya.',
         ]);
+
+        $owed = $worker->walletBalance();
 
         try {
             $service->pay($worker, $validated);
         } catch (WageException|PostingException $e) {
             return back()->withErrors(['pay' => $e->getMessage()]);
+        }
+
+        // Paying more than is owed is allowed — the extra is an advance (peshgi)
+        // that the next work entries use up. Say so, so it is never a surprise.
+        $extra = round((float) $validated['amount'] - max(0.0, $owed), 2);
+        if ($extra > 0.004) {
+            return back()->with('success', 'Paisa de diya — Rs '.number_format($extra, 0).' peshgi (advance) mein gaya; agle kaam se kat jayega.');
         }
 
         return back()->with('success', 'Paisa de diya — mazdoor ka baqi kam ho gaya.');

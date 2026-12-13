@@ -67,6 +67,7 @@ export default function InvoiceDocument({
     const words = amountInWords(invoice.total, cur === 'PKR' ? 'Rupees' : cur);
     // A "Sales Tax Invoice" only when the business is tax-registered AND charged tax.
     const taxInvoice = Boolean(company.tax_no) && invoice.tax_amount > 0;
+    const cancelled = invoice.status === 'cancelled';
     const backHref = invoice.id
         ? `/sales/invoices/${invoice.id}`
         : '/sales/invoices';
@@ -95,7 +96,23 @@ export default function InvoiceDocument({
             </div>
 
             {/* A4 document */}
-            <div className="mx-auto max-w-[820px] bg-white p-6 shadow-lg sm:p-10 print:max-w-none print:p-0 print:shadow-none">
+            <div className="relative mx-auto max-w-[820px] bg-white p-6 shadow-lg sm:p-10 print:max-w-none print:p-0 print:shadow-none">
+                {cancelled && (
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+                    >
+                        <span className="-rotate-30 rounded-xl border-8 border-rose-500/30 px-10 py-4 text-8xl font-black tracking-widest text-rose-500/25 uppercase">
+                            Cancel
+                        </span>
+                    </div>
+                )}
+                {cancelled && (
+                    <div className="mb-5 rounded-lg border-2 border-rose-500 px-4 py-2 text-center text-sm font-bold text-rose-700">
+                        CANCEL — yeh bill cancel ho chuka hai. Is par koi raqam
+                        baqi nahi.
+                    </div>
+                )}
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-5">
                     <div>
@@ -120,10 +137,17 @@ export default function InvoiceDocument({
                     </div>
                     <div className="text-right">
                         <div className="text-lg font-bold tracking-widest text-indigo-700 uppercase">
-                            {taxInvoice ? 'Sales Tax Invoice' : 'Bill / Cash Memo'}
+                            {taxInvoice
+                                ? 'Sales Tax Invoice'
+                                : 'Bill / Cash Memo'}
                         </div>
                         <div className="mt-1 font-mono text-sm text-slate-700">
                             {invoice.number ?? '—'}
+                            {cancelled && (
+                                <span className="ml-2 font-sans font-bold text-rose-600">
+                                    (CANCEL)
+                                </span>
+                            )}
                         </div>
                         <div className="text-xs text-slate-500">
                             Tareekh / Date: {invoice.date}

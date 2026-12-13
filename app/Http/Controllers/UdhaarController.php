@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Supplier;
 use App\Support\Tenancy\TenantManager;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -18,13 +19,17 @@ use Inertia\Response;
  */
 class UdhaarController extends Controller
 {
-    public function index(TenantManager $tenant): Response
+    public function index(Request $request, TenantManager $tenant): Response
     {
         $companyId = $tenant->id();
+        // "Dena hai" is purchase data: only for a login that may see suppliers' money.
+        $user = $request->user();
+        $seesPayables = $user && ($user->can('purchase.payment.manage') || $user->can('purchase.order.manage'));
 
         return Inertia::render('udhaar/index', [
             'receivables' => $this->balances($companyId, 'ar', Customer::class, 'customers', false),
-            'payables' => $this->balances($companyId, 'ap', Supplier::class, 'suppliers', true),
+            'payables' => $seesPayables ? $this->balances($companyId, 'ap', Supplier::class, 'suppliers', true) : [],
+            'showPayables' => $seesPayables,
         ]);
     }
 

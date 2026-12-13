@@ -57,8 +57,9 @@ class SalesReturnController extends Controller
             'customers' => Customer::where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $billCustomers))
                 ->orderBy('code')->get(['id', 'code', 'name']),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
-            'items' => Item::where('tracks_inventory', true)
-                ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $billItems))
+            // Stock maal, plus whatever (even a service) is on a bill that can be returned against.
+            'items' => Item::where(fn ($q) => $q->where(fn ($s) => $s->where('tracks_inventory', true)->where('is_active', true))
+                ->orWhereIn('id', $billItems))
                 ->orderBy('code')->get(['id', 'code', 'name']),
             'invoices' => $invoices,
             'today' => now()->toDateString(),

@@ -20,6 +20,9 @@ type Bill = {
     subtotal: number;
     tax_amount: number;
     total: number;
+    supplier_id?: number;
+    amount_paid?: number;
+    balance?: number;
     journal_id: number | null;
     can_cancel?: boolean;
     cancelled_at?: string | null;
@@ -32,7 +35,12 @@ type Bill = {
         amount: number;
         only_this_bill: boolean;
     }[];
-    receipt?: { id: number; number: string; status: string } | null;
+    receipt?: {
+        id: number;
+        number: string;
+        status: string;
+        goods_in_stock?: boolean;
+    } | null;
     lines: Line[];
 };
 
@@ -52,8 +60,11 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                   {
                       key: 'cancel_receipt',
                       label: `Maal-aamad ${receipt.number} bhi cancel karein (maal wapas)`,
-                      hint: 'Jab maal supplier ko wapas chala gaya ho, ya khareed hi galti thi. Maal stock se nikal jayega.',
-                      defaultChecked: true,
+                      hint: receipt.goods_in_stock
+                          ? 'Jab maal supplier ko wapas chala gaya ho, ya khareed hi galti thi. Maal stock se nikal jayega.'
+                          : 'Is maal mein se kuch istemal ya farokht ho chuka hai — yeh nishan lagaya to cancel nahi hoga. Sirf bill cancel karne ke liye khaali chhorein.',
+                      // Only ticked when all of it is still in the godown.
+                      defaultChecked: receipt.goods_in_stock ?? false,
                   },
               ]
             : []),
@@ -218,6 +229,51 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                         </tbody>
                     </table>
                 </div>
+                {bill.status === 'posted' && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <div className="rounded-xl border p-3">
+                            <div className="text-muted-foreground text-xs">
+                                Kul bill
+                            </div>
+                            <div className="font-mono text-lg font-semibold tabular-nums">
+                                Rs {money(bill.total)}
+                            </div>
+                        </div>
+                        <div className="rounded-xl border p-3">
+                            <div className="text-muted-foreground text-xs">
+                                Diya ja chuka
+                            </div>
+                            <div className="font-mono text-lg font-semibold text-emerald-600 tabular-nums">
+                                Rs {money(bill.amount_paid ?? 0)}
+                            </div>
+                        </div>
+                        <div className="col-span-2 rounded-xl border p-3 sm:col-span-1">
+                            <div className="text-muted-foreground text-xs">
+                                Baqi (dena hai)
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-mono text-lg font-semibold text-rose-600 tabular-nums">
+                                    Rs {money(bill.balance ?? 0)}
+                                </span>
+                                {(bill.balance ?? 0) > 0.005 &&
+                                    bill.supplier_id &&
+                                    can('purchase.payment.manage') && (
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            className="h-11 md:h-8"
+                                        >
+                                            <Link
+                                                href={`/purchase/payments/create?party=${bill.supplier_id}`}
+                                            >
+                                                Paisa Dein
+                                            </Link>
+                                        </Button>
+                                    )}
+                            </div>
+                        </div>
+                    </div>
+                )}
                 <div className="flex flex-col items-end gap-1.5 text-sm">
                     <div className="flex w-full max-w-64 justify-between">
                         <span className="text-muted-foreground">Raqam</span>

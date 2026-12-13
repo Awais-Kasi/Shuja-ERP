@@ -9,6 +9,7 @@ use App\Ledger\PostingEngine;
 use App\Models\Account;
 use App\Models\AccountingPeriod;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\FiscalYear;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,7 +64,12 @@ class FinancialStatementTest extends TestCase
     private function seedLedger(): void
     {
         $this->entry([LedgerLine::debit($this->acct('1102'), 100000), LedgerLine::credit($this->acct('3100'), 100000)]); // capital
-        $this->entry([LedgerLine::debit($this->acct('1110'), 50000), LedgerLine::credit($this->acct('4100'), 50000)]);   // sale on credit
+        // sale on credit — a receivable line names its customer (PostingEngine rule)
+        $customer = Customer::create(['company_id' => $this->company->id, 'code' => 'C1', 'name' => 'Credit Customer']);
+        $this->entry([
+            new LedgerLine($this->acct('1110'), debit: 50000, partyType: $customer->getMorphClass(), partyId: $customer->id),
+            LedgerLine::credit($this->acct('4100'), 50000),
+        ]);
         $this->entry([LedgerLine::debit($this->acct('5100'), 30000), LedgerLine::credit($this->acct('1102'), 30000)]);   // cogs paid
         $this->entry([LedgerLine::debit($this->acct('6200'), 5000), LedgerLine::credit($this->acct('1102'), 5000)]);     // rent paid
         $this->entry([LedgerLine::debit($this->acct('1510'), 20000), LedgerLine::credit($this->acct('1102'), 20000)]);   // buy asset

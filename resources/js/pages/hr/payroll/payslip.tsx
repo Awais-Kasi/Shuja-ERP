@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { amountInWords, money } from '@/lib/format';
+import { employmentTypeLabel, statusLabel } from '@/lib/labels';
 
 type Company = {
     name: string | null;
@@ -101,7 +102,9 @@ export default function PayslipDocument({
 
     return (
         <div className="min-h-screen bg-slate-100 py-8 text-slate-900 print:bg-white print:py-0">
-            <Head title={`Payslip (Tankhwa parchi) ${employee.code} — ${run.period}`} />
+            <Head
+                title={`Payslip (Tankhwa parchi) ${employee.code} — ${run.period}`}
+            />
             <style>{`@media print { @page { size: A4; margin: 14mm; } .no-print { display: none !important; } body { background: #fff; } }`}</style>
 
             {/* Toolbar (screen only) */}
@@ -123,6 +126,13 @@ export default function PayslipDocument({
 
             {/* A4 document */}
             <div className="mx-auto max-w-[820px] bg-white p-10 shadow-lg print:max-w-none print:p-0 print:shadow-none">
+                {(run.status === 'draft' || run.status === 'reversed') && (
+                    <div className="mb-5 rounded-lg border-2 border-dashed border-rose-400 px-4 py-2 text-center text-sm font-bold tracking-wide text-rose-600 uppercase">
+                        {run.status === 'draft'
+                            ? 'Kachi (Draft) — abhi pakki nahi hui, yeh parchi asal nahi'
+                            : 'Wapas (Reversed) — yeh tankhwa radd ho chuki hai'}
+                    </div>
+                )}
                 {/* Header */}
                 <div className="flex items-start justify-between border-b-2 border-slate-800 pb-5">
                     <div>
@@ -180,7 +190,7 @@ export default function PayslipDocument({
                             value={employee.department ?? '—'}
                         />
                         <Field
-                            label="Cost Center"
+                            label="Shoba (Cost Center)"
                             value={employee.cost_center ?? '—'}
                         />
                         <Field label="CNIC" value={employee.cnic ?? '—'} />
@@ -190,8 +200,9 @@ export default function PayslipDocument({
                         />
                         <Field
                             label="Qism"
-                            value={employee.employment_type}
-                            className="capitalize"
+                            value={employmentTypeLabel(
+                                employee.employment_type,
+                            )}
                         />
                         <Field
                             label="Adaigi ka tareeqa"
@@ -305,7 +316,7 @@ export default function PayslipDocument({
                     <div className="flex items-center justify-between px-6 py-4">
                         <div>
                             <div className="text-xs font-medium tracking-widest text-indigo-200 uppercase">
-                                Net Pay
+                                Haath mein (Net Pay)
                             </div>
                             <div className="mt-0.5 text-xs text-indigo-100/90">
                                 {amountInWords(
@@ -347,8 +358,8 @@ export default function PayslipDocument({
                 <div className="mt-8 flex items-end justify-between border-t pt-4 text-xs text-slate-400">
                     <div>
                         Adaigi ki halat:{' '}
-                        <span className="font-medium text-slate-600 capitalize">
-                            {payslip.status}
+                        <span className="font-medium text-slate-600">
+                            {statusLabel(payslip.status)}
                         </span>
                         {payslip.paid_amount > 0 && (
                             <>

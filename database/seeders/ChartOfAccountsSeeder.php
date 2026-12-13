@@ -76,6 +76,9 @@ class ChartOfAccountsSeeder extends Seeder
         ['6510', 'Sales Commission', 'expense', false, null, '6000'],
         ['6600', 'Depreciation', 'expense', false, null, '6000'],
         ['6700', 'Bank Charges', 'expense', false, null, '6000'],
+        ['6800', 'Factory Expenses', 'expense', false, null, '6000'],
+        ['6810', 'Machinery Repair & Maintenance', 'expense', false, null, '6000'],
+        ['6820', 'Kitchen & Staff Food', 'expense', false, null, '6000'],
         ['6900', 'Miscellaneous Expense', 'expense', false, null, '6000'],
     ];
 

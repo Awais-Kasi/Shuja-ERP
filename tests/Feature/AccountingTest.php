@@ -129,7 +129,21 @@ class AccountingTest extends TestCase
 
     public function test_posting_outside_any_period_is_rejected(): void
     {
+        // Before the first year: no period, and the calendar never invents one.
         $this->expectExceptionMessage('hisaab ka saal system mein nahi');
+
+        $this->engine()->post(new LedgerEntry(
+            entryDate: Carbon::now()->subYears(5)->toDateString(),
+            lines: [
+                LedgerLine::debit($this->acc['cash']->id, 100),
+                LedgerLine::credit($this->acc['capital']->id, 100),
+            ],
+        ));
+    }
+
+    public function test_a_date_far_ahead_of_today_is_refused_in_urdu(): void
+    {
+        $this->expectExceptionMessage('Tareekh aage ki hai');
 
         $this->engine()->post(new LedgerEntry(
             entryDate: Carbon::now()->addYears(5)->toDateString(),

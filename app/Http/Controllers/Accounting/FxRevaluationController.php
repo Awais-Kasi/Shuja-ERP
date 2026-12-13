@@ -21,7 +21,8 @@ class FxRevaluationController extends Controller
     public function index(Request $request, FxRevaluationService $service, TenantManager $tenant): Response
     {
         $base = $tenant->get()->base_currency;
-        $date = $request->date('date')?->toDateString() ?? now()->toDateString();
+        // A hand-edited link with an unreadable date just shows today (no 500).
+        $date = rescue(fn () => $request->date('date')?->toDateString(), null, false) ?? now()->toDateString();
 
         $foreignCurrencies = Currency::where('is_active', true)->where('code', '!=', $base)->orderBy('code')->get(['code', 'name']);
 
@@ -59,7 +60,7 @@ class FxRevaluationController extends Controller
             ['rate' => $validated['rate'], 'source' => 'manual'],
         );
 
-        return back()->with('success', 'Exchange rate saved.');
+        return back()->with('success', 'Currency ka rate save ho gaya.');
     }
 
     public function run(Request $request, FxRevaluationService $service): RedirectResponse
@@ -72,7 +73,7 @@ class FxRevaluationController extends Controller
             return back()->withErrors(['run' => $e->getMessage()]);
         }
 
-        return redirect()->route('accounting.fx.show', $revaluation)->with('success', 'FX revaluation posted.');
+        return redirect()->route('accounting.fx.show', $revaluation)->with('success', 'Currency revaluation pakki ho gayi.');
     }
 
     public function show(FxRevaluation $revaluation): Response

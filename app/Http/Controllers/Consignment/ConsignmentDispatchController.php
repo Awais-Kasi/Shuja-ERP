@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Consignment;
 
 use App\Consignment\ConsignmentDispatchService;
 use App\Consignment\ConsignmentException;
+use App\Consignment\ConsignmentExpenseService;
 use App\Http\Controllers\Controller;
 use App\Inventory\InventoryException;
 use App\Ledger\PostingException;
@@ -68,43 +69,52 @@ class ConsignmentDispatchController extends Controller
             'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'from_warehouse_id.different' => 'Jahan se bhej rahe hain aur jahan bhej rahe hain, dono godown alag hone chahiye.',
+        ], [
+            'from_warehouse_id' => 'Kahan se',
+            'to_warehouse_id' => 'Agent ka godown',
+            'agent_customer_id' => 'Agent',
+            'commission_percent' => 'Commission %',
+            'dispatch_date' => 'Tareekh',
+            'lines' => 'Maal ki lines',
+            'lines.*.item_id' => 'Maal',
+            'lines.*.quantity' => 'Tadaad',
         ]);
 
-        $dispatch = DB::transaction(function () use ($validated, $tenant) {
-            $dispatch = ConsignmentDispatch::create([
-                'company_id' => $tenant->id(),
-                'from_warehouse_id' => $validated['from_warehouse_id'],
-                'to_warehouse_id' => $validated['to_warehouse_id'],
-                'agent_customer_id' => $validated['agent_customer_id'] ?? null,
-                'commission_rate' => ($validated['commission_percent'] ?? 0) / 100,
-                'via_transit' => $validated['via_transit'] ?? false,
-                'dispatch_date' => $validated['dispatch_date'],
-                'memo' => $validated['memo'] ?? null,
-                'status' => 'draft',
-            ]);
-            foreach ($validated['lines'] as $line) {
-                $dispatch->lines()->create([
-                    'company_id' => $tenant->id(),
-                    'item_id' => $line['item_id'],
-                    'quantity' => $line['quantity'],
-                    'description' => $line['description'] ?? null,
-                ]);
-            }
-
-            return $dispatch;
-        });
-
+        // Draft + posting in one transaction: a failure leaves nothing half-saved.
         try {
-            $service->post($dispatch);
-        } catch (ConsignmentException|InventoryException|PostingException $e) {
-            $dispatch->delete();
+            $dispatch = DB::transaction(function () use ($validated, $tenant, $service) {
+                $dispatch = ConsignmentDispatch::create([
+                    'company_id' => $tenant->id(),
+                    'from_warehouse_id' => $validated['from_warehouse_id'],
+                    'to_warehouse_id' => $validated['to_warehouse_id'],
+                    'agent_customer_id' => $validated['agent_customer_id'] ?? null,
+                    'commission_rate' => ($validated['commission_percent'] ?? 0) / 100,
+                    'via_transit' => $validated['via_transit'] ?? false,
+                    'dispatch_date' => $validated['dispatch_date'],
+                    'memo' => $validated['memo'] ?? null,
+                    'status' => 'draft',
+                ]);
+                foreach ($validated['lines'] as $line) {
+                    $dispatch->lines()->create([
+                        'company_id' => $tenant->id(),
+                        'item_id' => $line['item_id'],
+                        'quantity' => $line['quantity'],
+                        'description' => $line['description'] ?? null,
+                    ]);
+                }
+                $service->post($dispatch);
 
+                return $dispatch;
+            });
+        } catch (ConsignmentException|InventoryException|PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        $verb = $dispatch->refresh()->status === 'in_transit' ? 'shipped (in transit)' : 'posted';
+        $verb = $dispatch->refresh()->status === 'in_transit' ? 'raaste mein hai (truck par)' : 'agent ke godown mein pohanch gaya';
 
-        return redirect()->route('consignment.dispatches.show', $dispatch)->with('success', "Dispatch {$dispatch->number} {$verb}.");
+        return redirect()->route('consignment.dispatches.show', $dispatch)->with('success', "Dispatch {$dispatch->number} — maal {$verb}.");
     }
 
     public function receive(ConsignmentDispatch $dispatch, ConsignmentDispatchService $service): RedirectResponse
@@ -115,7 +125,7 @@ class ConsignmentDispatchController extends Controller
             return back()->withErrors(['receive' => $e->getMessage()]);
         }
 
-        return redirect()->route('consignment.dispatches.show', $dispatch)->with('success', "Dispatch {$dispatch->number} received onto consignment.");
+        return redirect()->route('consignment.dispatches.show', $dispatch)->with('success', "Dispatch {$dispatch->number} ka maal agent ke godown mein wasool ho gaya.");
     }
 
     public function reverse(ConsignmentDispatch $dispatch, ConsignmentDispatchService $service): RedirectResponse
@@ -126,10 +136,10 @@ class ConsignmentDispatchController extends Controller
             return back()->withErrors(['reversal' => $e->getMessage()]);
         }
 
-        return redirect()->route('consignment.dispatches.show', $dispatch)->with('success', "Dispatch {$dispatch->number} reversed.");
+        return redirect()->route('consignment.dispatches.show', $dispatch)->with('success', "Dispatch {$dispatch->number} wapas ho gaya — maal apne godown mein aa gaya.");
     }
 
-    public function show(ConsignmentDispatch $dispatch): Response
+    public function show(ConsignmentDispatch $dispatch, ConsignmentDispatchService $service, ConsignmentExpenseService $expenses): Response
     {
         $dispatch->load([
             'fromWarehouse:id,code,name', 'toWarehouse:id,code,name', 'agentCustomer:id,code,name',
@@ -138,10 +148,10 @@ class ConsignmentDispatchController extends Controller
             'expenses.lines', 'expenses.reversalJournal:id,number',
         ]);
 
-        $hasPostedSettlement = $dispatch->settlements()->where('status', 'posted')->exists();
+        // Same rules the services enforce: reversed settlements / expenses don't block.
         $canReverse = in_array($dispatch->status, ['posted', 'in_transit'], true)
-            && ! $dispatch->settlements()->exists()
-            && ! $dispatch->expenses()->where('status', 'posted')->exists();
+            && ! $service->hasPostedSettlements($dispatch)
+            && ! $service->hasPostedExpenses($dispatch);
         $canReceive = $dispatch->status === 'in_transit';
 
         return Inertia::render('consignment/dispatches/show', [
@@ -178,7 +188,7 @@ class ConsignmentDispatchController extends Controller
                     'journal_id' => $e->journal_id,
                     'reversal_journal' => $e->reversalJournal?->number,
                     'reversal_journal_id' => $e->reversal_journal_id,
-                    'can_reverse' => $e->status === 'posted' && ! $dispatch->isReversed() && ! $hasPostedSettlement,
+                    'can_reverse' => $expenses->reversalBlocker($e) === null,
                 ]),
             ],
         ]);

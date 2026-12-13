@@ -17,6 +17,15 @@ type Report = {
     as_of: string;
 };
 
+/** Account type in plain words, with the accountant's term in brackets. */
+const TYPE_LABELS: Record<string, string> = {
+    asset: 'Asaase (Asset)',
+    liability: 'Wajibaat (Liability)',
+    equity: 'Sarmaya (Equity)',
+    income: 'Aamdani (Income)',
+    expense: 'Kharcha (Expense)',
+};
+
 export default function TrialBalance({ report }: { report: Report }) {
     const balanced =
         Math.abs(report.totals.debit - report.totals.credit) < 0.005;
@@ -62,7 +71,7 @@ export default function TrialBalance({ report }: { report: Report }) {
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="w-28 text-left">Code</th>
                                 <th className="text-left">Khaata</th>
-                                <th className="w-32 text-left">Qism</th>
+                                <th className="w-44 text-left">Qism</th>
                                 <th className="w-40 text-right">Debit</th>
                                 <th className="w-40 text-right">Credit</th>
                             </tr>
@@ -92,8 +101,8 @@ export default function TrialBalance({ report }: { report: Report }) {
                                         {r.code}
                                     </td>
                                     <td className="px-4 py-2">{r.name}</td>
-                                    <td className="text-muted-foreground px-4 py-2 capitalize">
-                                        {r.type}
+                                    <td className="text-muted-foreground px-4 py-2">
+                                        {TYPE_LABELS[r.type] ?? r.type}
                                     </td>
                                     <td className="px-4 py-2 text-right font-mono tabular-nums">
                                         {r.debit ? money(r.debit) : ''}

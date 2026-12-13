@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Ledger\JournalFilters;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\Employee;
@@ -27,18 +28,29 @@ class DashboardController extends Controller
     {
         $company = $tenant->get();
         $companyId = $company?->id;
+        $user = $request->user();
+        $date = Carbon::today()->toDateString();
 
+        // Money figures (cash, bank, Lena/Dena, today's sales, the trend) are for
+        // whoever may open the reports; a store keeper sees stock and counts only.
+        $seeMoney = $user->can('accounting.report.view');
+
+        // The year we are in today; the latest one only when none covers today
+        // (next year is opened a month early, so "latest" is often next year).
         $fiscalYear = $company
-            ? FiscalYear::query()->orderByDesc('starts_on')->first()
+            ? (FiscalYear::query()->whereDate('starts_on', '<=', $date)->whereDate('ends_on', '>=', $date)->first()
+                ?? FiscalYear::query()->orderByDesc('starts_on')->first())
             : null;
 
-        // Net movement per control account across posted journals (debit positive).
-        $byControl = $companyId
+        // Net movement per control account across posted journals up to today
+        // (debit positive) — a voucher dated next week is not money in hand yet.
+        $byControl = $companyId && $seeMoney
             ? DB::table('journal_lines as l')
                 ->join('journals as j', 'j.id', '=', 'l.journal_id')
                 ->join('accounts as a', 'a.id', '=', 'l.account_id')
                 ->where('j.company_id', $companyId)
                 ->where('j.status', 'posted')
+                ->whereDate('j.entry_date', '<=', $date)
                 ->whereNotNull('a.control_type')
                 ->groupBy('a.control_type')
                 ->select('a.control_type', DB::raw('SUM(l.base_debit - l.base_credit) as net'))
@@ -47,17 +59,17 @@ class DashboardController extends Controller
 
         $net = fn (string $key) => round((float) ($byControl[$key] ?? 0), 2);
 
-        $inventoryValue = $companyId ? round((float) StockBalance::sum('value'), 2) : 0.0;
+        $inventoryValue = $companyId && $seeMoney ? round((float) StockBalance::sum('value'), 2) : 0.0;
 
         return Inertia::render('dashboard', [
-            'kpis' => [
+            'kpis' => $seeMoney ? [
                 'cash' => $net('cash'),
                 'bank' => $net('bank'),
                 'receivables' => $net('ar'),
                 'payables' => -$net('ap'),           // payables carry a credit balance
                 'inventory' => $inventoryValue,
                 'input_tax' => $net('tax'),
-            ],
+            ] : null,
             'stats' => [
                 'members' => $company ? $company->users()->count() : 0,
                 'currencies' => Currency::where('is_active', true)->count(),
@@ -70,15 +82,15 @@ class DashboardController extends Controller
                 'items' => $companyId ? Item::count() : 0,
                 'employees' => $companyId ? Employee::where('is_active', true)->count() : 0,
             ],
-            'today' => $this->todaySummary($companyId),
-            'trend' => $this->revenueExpenseTrend($companyId),
-            'recent' => $this->recentJournals($companyId, $request->user()),
-            'topItems' => $this->topItems($companyId),
+            'today' => $seeMoney ? $this->todaySummary($companyId) : null,
+            'trend' => $seeMoney ? $this->revenueExpenseTrend($companyId) : [],
+            'recent' => $seeMoney || $user->can('accounting.journal.view') ? $this->recentJournals($companyId, $user) : [],
+            'topItems' => $seeMoney || $user->can('inventory.valuation.view') ? $this->topItems($companyId) : [],
             'lowStock' => $this->lowStockItems($companyId),
-            'receivables' => $this->partyBalances($companyId, 'ar', Customer::class, 'customers', false),
-            'payables' => $this->partyBalances($companyId, 'ap', Supplier::class, 'suppliers', true),
-            'payroll' => $this->payrollSummary($companyId),
-            'tankhwa' => $this->tankhwaThisMonth($companyId),
+            'receivables' => $seeMoney || $user->can('sales.order.manage') ? $this->partyBalances($companyId, 'ar', Customer::class, 'customers', false) : [],
+            'payables' => $seeMoney || $user->can('purchase.order.manage') ? $this->partyBalances($companyId, 'ap', Supplier::class, 'suppliers', true) : [],
+            'payroll' => $seeMoney || $user->can('hr.payroll.run') ? $this->payrollSummary($companyId) : null,
+            'tankhwa' => $seeMoney || $user->can('hr.payroll.pay') ? $this->tankhwaThisMonth($companyId) : null,
             // "Record mehfooz hai?" — only for whoever manages the logins.
             'backup' => $request->user()->can('user.manage') ? $this->backupStatus() : null,
             'fiscalYear' => $fiscalYear ? [
@@ -122,39 +134,43 @@ class DashboardController extends Controller
     /**
      * Today's headline figures for the dashboard "Aaj" strip — the owner's main
      * daily question answered on the home screen: sales, money in, and expenses.
+     * Bikri is sales revenue only (4100…), not other income such as a gain on a
+     * sold machine; "Maal ki laagat" (cost of the goods sold, 5xxx) is shown on
+     * its own so a busy sales day does not look like a day of heavy Kharcha.
      *
-     * @return array{sales:float,cash_in:float,expenses:float}
+     * @return array{sales:float,cogs:float,cash_in:float,expenses:float}
      */
     private function todaySummary(?int $companyId): array
     {
         if (! $companyId) {
-            return ['sales' => 0.0, 'cash_in' => 0.0, 'expenses' => 0.0];
+            return ['sales' => 0.0, 'cogs' => 0.0, 'cash_in' => 0.0, 'expenses' => 0.0];
         }
 
         $date = Carbon::today()->toDateString();
+        $today = function () use ($companyId, $date) {
+            $q = DB::table('journal_lines as l')
+                ->join('journals as j', 'j.id', '=', 'l.journal_id')
+                ->join('accounts as a', 'a.id', '=', 'l.account_id')
+                ->where('j.company_id', $companyId)->where('j.status', 'posted')
+                ->whereDate('j.entry_date', $date);
 
-        $byType = DB::table('journal_lines as l')
-            ->join('journals as j', 'j.id', '=', 'l.journal_id')
-            ->join('accounts as a', 'a.id', '=', 'l.account_id')
-            ->where('j.company_id', $companyId)->where('j.status', 'posted')
-            ->whereDate('j.entry_date', $date)
-            ->whereIn('a.type', ['income', 'expense'])
-            ->groupBy('a.type')
-            ->select('a.type', DB::raw('SUM(l.base_credit - l.base_debit) as net'))
-            ->pluck('net', 'a.type');
+            // No year-end close, and no mistake entered and undone today.
+            return JournalFilters::withoutSameDayReversals(JournalFilters::withoutYearEndClose($q), $date);
+        };
 
-        $cashIn = DB::table('journal_lines as l')
-            ->join('journals as j', 'j.id', '=', 'l.journal_id')
-            ->join('accounts as a', 'a.id', '=', 'l.account_id')
-            ->where('j.company_id', $companyId)->where('j.status', 'posted')
-            ->whereDate('j.entry_date', $date)
-            ->whereIn('a.control_type', ['cash', 'bank'])
-            ->sum('l.base_debit');
+        $sales = $today()->where('a.type', 'income')->where('a.code', 'like', '41%')
+            ->sum(DB::raw('l.base_credit - l.base_debit'));
+        $cogs = $today()->where('a.type', 'expense')->where('a.code', 'like', '5%')
+            ->sum(DB::raw('l.base_debit - l.base_credit'));
+        $expenses = $today()->where('a.type', 'expense')->where('a.code', 'not like', '5%')
+            ->sum(DB::raw('l.base_debit - l.base_credit'));
+        $cashIn = $today()->whereIn('a.control_type', ['cash', 'bank'])->sum('l.base_debit');
 
         return [
-            'sales' => round((float) ($byType['income'] ?? 0), 2),
+            'sales' => round((float) $sales, 2),
+            'cogs' => round((float) $cogs, 2),
             'cash_in' => round((float) $cashIn, 2),
-            'expenses' => round(-(float) ($byType['expense'] ?? 0), 2),
+            'expenses' => round((float) $expenses, 2),
         ];
     }
 
@@ -175,11 +191,11 @@ class DashboardController extends Controller
         };
 
         $rows = $companyId
-            ? DB::table('journal_lines as l')
+            ? JournalFilters::withoutYearEndClose(DB::table('journal_lines as l')
                 ->join('journals as j', 'j.id', '=', 'l.journal_id')
                 ->join('accounts as a', 'a.id', '=', 'l.account_id')
                 ->where('j.company_id', $companyId)
-                ->where('j.status', 'posted')
+                ->where('j.status', 'posted'))
                 ->whereIn('a.type', ['income', 'expense'])
                 ->whereDate('j.entry_date', '>=', $start->toDateString())
                 ->groupBy(DB::raw($ym), 'a.type')
@@ -302,6 +318,7 @@ class DashboardController extends Controller
             ->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->join("{$table} as t", 't.id', '=', 'l.party_id')
             ->where('j.company_id', $companyId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '<=', Carbon::today()->toDateString())   // same "up to today" as the tiles
             ->where('a.control_type', $control)
             ->where('l.party_type', $morph)
             ->groupBy('t.id', 't.name')
@@ -355,8 +372,11 @@ class DashboardController extends Controller
             return [];
         }
 
+        // Only our own godowns count: maal with an agent (consignment) or on a truck
+        // (transit) can't be used or sold from here, so it must not hide a shortage.
         return DB::table('items as i')
-            ->leftJoin('stock_balances as s', 's.item_id', '=', 'i.id')
+            ->leftJoin('stock_balances as s', fn ($join) => $join->on('s.item_id', '=', 'i.id')
+                ->whereNotIn('s.warehouse_id', fn ($q) => $q->select('id')->from('warehouses')->whereIn('type', ['consignment', 'transit'])))
             ->where('i.company_id', $companyId)
             ->where('i.is_active', true)
             ->where('i.tracks_inventory', true)

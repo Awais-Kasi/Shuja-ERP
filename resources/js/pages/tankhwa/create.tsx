@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { List, TriangleAlert, Wallet } from 'lucide-react';
 import { ScreenHelp } from '@/components/screen-help';
+import { MoneyAccountPicker } from '@/components/money-account-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -184,25 +185,12 @@ export default function TankhwaCreate({
                             }
                         />
                     </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="account_id">Kahan se di?</Label>
-                        <select
-                            id="account_id"
-                            className={selectClass}
-                            value={form.data.account_id}
-                            onChange={(e) =>
-                                form.setData('account_id', e.target.value)
-                            }
-                        >
-                            {accounts.map((a) => (
-                                <option key={a.id} value={String(a.id)}>
-                                    {a.control_type === 'cash'
-                                        ? 'Cash (Naqdi)'
-                                        : a.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                    <MoneyAccountPicker
+                        accounts={accounts}
+                        value={form.data.account_id}
+                        onChange={(v) => form.setData('account_id', v)}
+                        label="Kahan se di?"
+                    />
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">

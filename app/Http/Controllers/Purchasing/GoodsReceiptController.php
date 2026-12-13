@@ -9,6 +9,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\PurchaseBill;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderLine;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Purchasing\GoodsReceiptService;
@@ -17,6 +18,7 @@ use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -81,20 +83,50 @@ class GoodsReceiptController extends Controller
 
     public function store(Request $request, GoodsReceiptService $service, TenantManager $tenant): RedirectResponse
     {
+        // Every id must be one of THIS company's records.
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
-            'supplier_id' => ['required', 'integer'],
-            'warehouse_id' => ['required', 'integer'],
-            'purchase_order_id' => ['nullable', 'integer'],
+            'supplier_id' => ['required', 'integer', $scoped('suppliers')],
+            'warehouse_id' => ['required', 'integer', $scoped('warehouses')],
+            'purchase_order_id' => ['nullable', 'integer', $scoped('purchase_orders')],
             'receipt_date' => ['required', 'date'],
             'supplier_dn_no' => ['nullable', 'string', 'max:100'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.purchase_order_line_id' => ['nullable', 'integer'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'supplier_id' => 'Supplier',
+            'warehouse_id' => 'Godown',
+            'purchase_order_id' => 'Kharidari order',
+            'receipt_date' => 'Tareekh',
+            'lines' => 'Maal',
+            'lines.*.item_id' => 'Maal',
+            'lines.*.quantity' => 'Tadaad',
+            'lines.*.rate' => 'Rate',
         ]);
+
+        // An order line can only be ticked off by its own order and its own item
+        // (changing the Maal on an order line must not mark the order received).
+        $poId = $validated['purchase_order_id'] ?? null;
+        if ($poId && (int) PurchaseOrder::whereKey($poId)->value('supplier_id') !== (int) $validated['supplier_id']) {
+            return back()->withErrors(['purchase_order_id' => 'Yeh kharidari order is supplier ka nahi — sahi order chunein.'])->withInput();
+        }
+        $poLineIds = collect($validated['lines'])->pluck('purchase_order_line_id')->filter()->unique();
+        if ($poLineIds->isNotEmpty()) {
+            $poLines = $poId
+                ? PurchaseOrderLine::where('purchase_order_id', $poId)->whereIn('id', $poLineIds)->get()->keyBy('id')
+                : collect();
+            foreach ($validated['lines'] as $line) {
+                $lineId = $line['purchase_order_line_id'] ?? null;
+                if ($lineId && (! $poLines->has($lineId) || (int) $poLines[$lineId]->item_id !== (int) $line['item_id'])) {
+                    return back()->withErrors(['lines' => 'Koi cheez is kharidari order ki line se nahi milti — order wali line ka maal na badlein, ya screen dobara kholein.'])->withInput();
+                }
+            }
+        }
 
         $grn = DB::transaction(function () use ($validated, $tenant) {
             $grn = GoodsReceipt::create([
@@ -131,7 +163,7 @@ class GoodsReceiptController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('purchase.receipts.show', $grn)->with('success', "Goods receipt {$grn->number} posted.");
+        return redirect()->route('purchase.receipts.show', $grn)->with('success', "Maal-aamad {$grn->number} pakki ho gayi — maal stock mein aa gaya.");
     }
 
     /** "Galti? Cancel karein" — the goods leave the godown again. */

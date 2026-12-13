@@ -14,6 +14,8 @@ import {
 import { money } from '@/lib/format';
 
 type Option = { id: number; code: string; name: string };
+/** A maal, with its saved sale price (filled in when picked). */
+type ItemOption = Option & { rate?: number };
 type Line = {
     item_id: string;
     quantity: string;
@@ -35,7 +37,7 @@ export default function CreateSalesOrder({
 }: {
     customers: Option[];
     warehouses: Option[];
-    items: Option[];
+    items: ItemOption[];
     today: string;
 }) {
     const form = useForm<{
@@ -61,6 +63,29 @@ export default function CreateSalesOrder({
         (s, l) => s + (parseFloat(l.quantity) || 0) * (parseFloat(l.rate) || 0),
         0,
     );
+    // Every message from the server, so nothing fails silently (line errors
+    // such as "lines.0.quantity" have no field of their own on screen).
+    const errors = [
+        ...new Set(Object.values(form.errors).filter(Boolean) as string[]),
+    ];
+    // Picking a maal fills its saved sale price when the rate is still empty.
+    const pickItem = (i: number, id: string) => {
+        const saved = items.find((it) => String(it.id) === id)?.rate ?? 0;
+        setLines(
+            lines.map((l, idx) =>
+                idx === i
+                    ? {
+                          ...l,
+                          item_id: id,
+                          rate:
+                              l.rate.trim() === '' && saved > 0
+                                  ? String(saved)
+                                  : l.rate,
+                      }
+                    : l,
+            ),
+        );
+    };
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -82,9 +107,18 @@ export default function CreateSalesOrder({
                         Order Banayein
                     </Button>
                 </div>
+                {errors.length > 0 && (
+                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {errors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
-                        <Label>Customer</Label>
+                        <Label>Gahak</Label>
                         <Select
                             value={form.data.customer_id}
                             onValueChange={(v) =>
@@ -177,7 +211,7 @@ export default function CreateSalesOrder({
                                             <Select
                                                 value={line.item_id}
                                                 onValueChange={(v) =>
-                                                    update(i, 'item_id', v)
+                                                    pickItem(i, v)
                                                 }
                                             >
                                                 <SelectTrigger className="w-full">

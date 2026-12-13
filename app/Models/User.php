@@ -31,7 +31,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'default_company_id', 'is_super_admin'])]
+// is_super_admin and email_verified_at are never mass-assigned: set them with
+// forceFill() only, so no request field can ever turn a login into a super admin.
+#[Fillable(['name', 'email', 'password', 'default_company_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
@@ -105,5 +107,27 @@ class User extends Authenticatable implements PasskeyUser
         }
 
         return in_array($ability, $this->permissionNames(), true);
+    }
+
+    /**
+     * Ability slugs the user holds in ONE company (by their role there), not
+     * just the active one. Empty when they are not a member.
+     *
+     * @return array<int, string>
+     */
+    public function permissionNamesIn(int $companyId): array
+    {
+        $roleId = $this->companies()->where('companies.id', $companyId)->first()?->getRelationValue('pivot')?->role_id;
+        if (! $roleId) {
+            return [];
+        }
+
+        return Role::query()->withoutGlobalScopes()->find($roleId)?->permissions()->pluck('name')->all() ?? [];
+    }
+
+    /** Does the user hold $ability in that particular company? (Super admins always do.) */
+    public function hasPermissionIn(int $companyId, string $ability): bool
+    {
+        return $this->is_super_admin || in_array($ability, $this->permissionNamesIn($companyId), true);
     }
 }

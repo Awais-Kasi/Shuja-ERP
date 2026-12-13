@@ -138,13 +138,39 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 {
                     text: 'Upar se kharche ki qism chunein (Kiraya, Bijli, Transport, Mazdoori…).',
                 },
+                {
+                    text: 'Apni qism na mile to "Nayi Qism" dabayein aur naam likhein (maslan "Generator ka diesel") — aage se hamesha nazar aayegi.',
+                },
                 { text: 'Kitna kharcha hua woh Raqam likhein.' },
-                { text: 'Cash ya Bank — jahan se paisa diya woh chunein.' },
+                {
+                    text: 'Cash ya Bank — jahan se paisa diya woh dabayein. Bank dabane par neeche se kaunsa bank account, woh chunein.',
+                },
                 {
                     text: '"Kharcha Pakka Karein" dabayein — "Aaj ka Hisaab" mein khud shamil ho jayega.',
                 },
                 {
                     text: 'Galti ho jaye to "Saare Kharchay" mein us kharche par "Wapas" dabayein.',
+                },
+            ],
+        },
+    },
+    {
+        match: '/bank-accounts',
+        entry: {
+            title: 'Bank aur Cash',
+            intro: 'Aap ke saare bank accounts aur cash — har ek mein kitna paisa hai.',
+            steps: [
+                {
+                    text: '"Naya Bank Account" dabayein aur bank ka naam likhein (maslan HBL, Meezan Bank). Account number zaroori nahi.',
+                },
+                {
+                    text: 'Ab Nai Kharcha, Paisa Aaya / Diya, Nai Bikri, Nai Khareed, Tankhwa aur Dihari par "Bank" dabane se poochha jayega ke kaunsa bank account.',
+                },
+                {
+                    text: 'Pehle se bana "Bank Accounts" khata "Badlein" se apne bank ka naam de dein.',
+                },
+                {
+                    text: 'Jo account band ho gaya ho us ka "Chalu hai" nishan hata dein — lekin pehle us ka paisa doosre khate mein ho.',
                 },
             ],
         },

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -66,8 +67,11 @@ class HandleInertiaRequests extends Middleware
                     : [],
             ],
             'flash' => [
-                'success' => $request->session()->get('success'),
-                'error' => $request->session()->get('error'),
+                'success' => $success = $request->session()->get('success'),
+                'error' => $error = $request->session()->get('error'),
+                // A fresh id per message, so the same text twice in a row (e.g. two
+                // Dihari payments) still shows its toast the second time.
+                'id' => ($success || $error) ? (string) Str::uuid() : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

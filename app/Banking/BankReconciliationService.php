@@ -36,7 +36,7 @@ class BankReconciliationService
     {
         $account = Account::find($bankAccountId);
         if (! $account || ! $account->isPostable() || ! in_array($account->control_type, ['bank', 'cash'], true)) {
-            throw new BankReconciliationException('Choose a valid, active bank or cash account.');
+            throw new BankReconciliationException('Chalu bank ya cash ka khata chunein.');
         }
 
         // Normalise the date so string comparison and storage never see a non-padded
@@ -49,7 +49,7 @@ class BankReconciliationService
             Account::whereKey($account->id)->lockForUpdate()->first();
 
             if (BankReconciliation::where('bank_account_id', $bankAccountId)->where('status', 'draft')->exists()) {
-                throw new BankReconciliationException('A reconciliation for this account is already open. Finish or discard it first.');
+                throw new BankReconciliationException('Is khaate ka ek milaan (reconciliation) pehle se khula hai — pehle usay mukammal karein.');
             }
 
             $previous = BankReconciliation::where('bank_account_id', $bankAccountId)
@@ -58,7 +58,7 @@ class BankReconciliationService
                 ->first();
 
             if ($previous && $statementDate <= $previous->statement_date->toDateString()) {
-                throw new BankReconciliationException('The statement date must be after the last completed reconciliation ('.$previous->statement_date->toDateString().').');
+                throw new BankReconciliationException('Statement ki tareekh pichle mukammal milaan ('.$previous->statement_date->format('d-m-Y').') ke baad ki honi chahiye.');
             }
 
             return BankReconciliation::create([
@@ -81,7 +81,7 @@ class BankReconciliationService
         DB::transaction(function () use ($reconciliation, $journalLineId) {
             $recon = BankReconciliation::whereKey($reconciliation->id)->lockForUpdate()->first();
             if (! $recon || ! $recon->isDraft()) {
-                throw new BankReconciliationException('This reconciliation is not open for editing.');
+                throw new BankReconciliationException('Yeh milaan (reconciliation) band hai — is mein tabdeeli nahi ho sakti.');
             }
 
             $existing = $recon->lines()->where('journal_line_id', $journalLineId)->first();
@@ -96,7 +96,7 @@ class BankReconciliationService
                 ->whereHas('journal', fn ($q) => $q->where('status', 'posted'))
                 ->first();
             if (! $line) {
-                throw new BankReconciliationException('That entry is not a posted line on this bank account.');
+                throw new BankReconciliationException('Yeh entry is bank khaate ki pakki entry nahi.');
             }
 
             // Guard against clearing a line already reconciled elsewhere (the DB unique
@@ -105,7 +105,7 @@ class BankReconciliationService
                 ->where('bank_reconciliation_id', '!=', $recon->id)
                 ->exists();
             if ($reconciledElsewhere) {
-                throw new BankReconciliationException('That entry has already been reconciled in another statement.');
+                throw new BankReconciliationException('Yeh entry pehle hi kisi aur statement mein mila di gayi hai.');
             }
 
             $recon->lines()->create([
@@ -124,25 +124,25 @@ class BankReconciliationService
     public function addAdjustment(BankReconciliation $reconciliation, string $kind, float $amount, int $counterAccountId, string $date, ?string $memo = null): void
     {
         if (! in_array($kind, ['charge', 'credit'], true)) {
-            throw new BankReconciliationException('Unknown adjustment type.');
+            throw new BankReconciliationException('Adjustment ki qism samajh nahi aayi.');
         }
         $amount = round($amount, 4);
         if ($amount <= self::EPSILON) {
-            throw new BankReconciliationException('The adjustment amount must be positive.');
+            throw new BankReconciliationException('Adjustment ki raqam zero se zyada honi chahiye.');
         }
 
         $counter = Account::find($counterAccountId);
         if (! $counter || ! $counter->isPostable()) {
-            throw new BankReconciliationException('Choose a valid contra account for the adjustment.');
+            throw new BankReconciliationException('Adjustment ke liye sahi doosra khata chunein.');
         }
         if ((int) $counterAccountId === (int) $reconciliation->bank_account_id) {
-            throw new BankReconciliationException('The contra account must differ from the bank account.');
+            throw new BankReconciliationException('Doosra khata bank khaate se alag hona chahiye.');
         }
 
         DB::transaction(function () use ($reconciliation, $kind, $amount, $counter, $date, $memo) {
             $recon = BankReconciliation::whereKey($reconciliation->id)->lockForUpdate()->first();
             if (! $recon || ! $recon->isDraft()) {
-                throw new BankReconciliationException('This reconciliation is not open for editing.');
+                throw new BankReconciliationException('Yeh milaan (reconciliation) band hai — is mein tabdeeli nahi ho sakti.');
             }
 
             $label = $memo ?: ($kind === 'charge' ? 'Bank charges' : 'Bank credit');
@@ -179,15 +179,15 @@ class BankReconciliationService
         return DB::transaction(function () use ($reconciliation) {
             $recon = BankReconciliation::whereKey($reconciliation->id)->lockForUpdate()->first();
             if (! $recon) {
-                throw new BankReconciliationException('Reconciliation not found.');
+                throw new BankReconciliationException('Yeh milaan (reconciliation) nahi mila.');
             }
             if (! $recon->isDraft()) {
-                throw new BankReconciliationException('Only a draft reconciliation can be completed.');
+                throw new BankReconciliationException('Sirf khula milaan mukammal ho sakta hai.');
             }
 
             $recon->load('lines');
             if (abs($recon->difference()) > self::EPSILON) {
-                throw new BankReconciliationException('The reconciliation is out of balance by '.number_format($recon->difference(), 2).'. Clear or adjust items until the difference is zero.');
+                throw new BankReconciliationException('Milaan mein '.number_format($recon->difference(), 2).' ka farq hai — entries tick karein ya adjustment daalein jab tak farq zero na ho.');
             }
 
             $recon->update(['status' => 'completed', 'completed_at' => now()]);
@@ -204,7 +204,7 @@ class BankReconciliationService
         return DB::transaction(function () use ($reconciliation) {
             $recon = BankReconciliation::whereKey($reconciliation->id)->lockForUpdate()->first();
             if (! $recon || ! $recon->isCompleted()) {
-                throw new BankReconciliationException('Only a completed reconciliation can be reopened.');
+                throw new BankReconciliationException('Sirf mukammal milaan dobara khul sakta hai.');
             }
 
             // A later reconciliation's opening balance was carried from this one; reopening
@@ -214,7 +214,7 @@ class BankReconciliationService
                 ->where('statement_date', '>=', $recon->statement_date)
                 ->exists();
             if ($later) {
-                throw new BankReconciliationException('A newer reconciliation exists for this account. Reopen that one first.');
+                throw new BankReconciliationException('Is khaate ka naya milaan mojood hai — pehle usay kholein.');
             }
 
             $recon->update(['status' => 'draft', 'completed_at' => null]);

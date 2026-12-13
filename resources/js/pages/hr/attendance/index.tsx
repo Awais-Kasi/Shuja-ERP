@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { CalendarCheck, CalendarX, Plane } from 'lucide-react';
 import { type FormEvent } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -38,14 +39,22 @@ export default function AttendanceIndex({
     date,
     rows,
     statuses,
-    summary,
+    savedCount = 0,
 }: {
     date: string;
     rows: Row[];
     statuses: string[];
-    summary: Summary;
+    summary?: Summary;
+    savedCount?: number;
 }) {
     const form = useForm<{ date: string; rows: Row[] }>({ date, rows });
+    const confirm = useConfirm();
+    // Tiles follow what is on screen right now, not only what was saved.
+    const count = (status: string) =>
+        form.data.rows.filter((r) => r.status === status).length;
+    const errorList = Array.from(
+        new Set(Object.values(form.errors as Record<string, string>)),
+    );
 
     const setStatus = (i: number, status: string) =>
         form.setData(
@@ -61,27 +70,39 @@ export default function AttendanceIndex({
         e.preventDefault();
         form.post('/hr/attendance', { preserveScroll: true });
     };
-    const changeDate = (d: string) =>
+    const changeDate = async (d: string) => {
+        if (
+            form.isDirty &&
+            !(await confirm({
+                title: 'Tabdeeliyan save nahi huin',
+                body: 'Is din ki hazri mein ki gayi tabdeeliyan abhi save nahi huin. Tareekh badalne se woh chali jayengi.',
+                confirmLabel: 'Haan, tareekh badlein',
+                destructive: true,
+            }))
+        ) {
+            return;
+        }
         router.get('/hr/attendance', { date: d }, { preserveState: false });
+    };
 
     const tiles = [
         {
             label: 'Hazir',
-            value: summary.present,
+            value: count('present'),
             icon: CalendarCheck,
             from: '#10b981',
             to: '#0f766e',
         },
         {
             label: 'Chutti',
-            value: summary.leave,
+            value: count('leave'),
             icon: Plane,
             from: '#f59e0b',
             to: '#c2410c',
         },
         {
             label: 'Ghair-hazir',
-            value: summary.absent,
+            value: count('absent'),
             icon: CalendarX,
             from: '#f43f5e',
             to: '#be185d',
@@ -127,7 +148,10 @@ export default function AttendanceIndex({
                             </div>
                             <Button
                                 type="submit"
-                                disabled={form.processing}
+                                disabled={
+                                    form.processing ||
+                                    form.data.rows.length === 0
+                                }
                                 className="bg-white text-emerald-700 hover:bg-white/90"
                             >
                                 Hazri Save Karein
@@ -135,6 +159,35 @@ export default function AttendanceIndex({
                         </div>
                     </div>
                 </div>
+
+                {errorList.length > 0 && (
+                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
+                        {errorList.map((m) => (
+                            <div key={m}>{m}</div>
+                        ))}
+                    </div>
+                )}
+
+                {rows.length > 0 &&
+                    (savedCount === 0 ? (
+                        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-300">
+                            Is din ki hazri abhi <b>save nahi hui</b> — sab
+                            &quot;Hazir&quot; dikh rahe hain. Theek kar ke
+                            &quot;Hazri Save Karein&quot; dabayein.
+                        </div>
+                    ) : savedCount < rows.length ? (
+                        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-300">
+                            {rows.length - savedCount} mulazim ki hazri abhi
+                            save nahi hui — &quot;Hazri Save Karein&quot;
+                            dabayein.
+                        </div>
+                    ) : (
+                        <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
+                            Is din ki hazri save hai.
+                            {form.isDirty &&
+                                ' (Nayi tabdeeliyan abhi save nahi huin.)'}
+                        </div>
+                    ))}
 
                 <div className="grid gap-4 sm:grid-cols-3">
                     {tiles.map((t) => (

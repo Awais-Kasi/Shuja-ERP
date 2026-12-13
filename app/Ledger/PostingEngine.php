@@ -4,9 +4,11 @@ namespace App\Ledger;
 
 use App\Models\Account;
 use App\Models\AccountingPeriod;
+use App\Models\CostCenter;
 use App\Models\Journal;
 use App\Models\NumberSequence;
 use App\Support\Tenancy\TenantManager;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,30 @@ class PostingEngine
 {
     /** Money is compared in integer units of 1/10000 to avoid float drift. */
     private const SCALE = 10000;
+
+    /**
+     * How far after today (in the company's own time zone) an entry may be
+     * dated. Month-end runs (depreciation, payroll) fit; a typed-wrong year
+     * (2027 for 2026) does not.
+     */
+    public const MAX_DAYS_AHEAD = 31;
+
+    /** Khata (party sub-ledger) control accounts: every line on them names its party. */
+    public const PARTY_CONTROLS = ['ar', 'ap'];
+
+    /**
+     * Voucher kinds that may touch a Khata control account without a party:
+     *  - fx_revaluation — restates the whole control balance, not one party;
+     *  - reversal       — an exact mirror of a voucher that was already accepted;
+     *  - closing        — year-end close (never touches ar/ap today; listed for safety);
+     *  - consignment_*  — the consignment screens still allow a settlement / trip /
+     *                     expense without an agent or supplier (open item for that module).
+     */
+    private const PARTYLESS_CONTROL_TYPES = [
+        'fx_revaluation', 'reversal', 'closing',
+        'consignment_settlement', 'consignment_settlement_reversal',
+        'consignment_trip', 'consignment_trip_sale', 'consignment_expense',
+    ];
 
     public function __construct(
         private readonly TenantManager $tenant,
@@ -44,12 +70,20 @@ class PostingEngine
             throw new PostingException('Voucher mein kam az kam do lines honi chahiye.');
         }
 
+        $this->assertNotTooFarAhead($entry->entryDate, $company->timezone);
+
         $period = $this->resolvePeriod($entry->entryDate);
 
         $accounts = Account::query()
             ->whereIn('id', array_map(fn (LedgerLine $l) => $l->accountId, $entry->lines))
             ->get()
             ->keyBy('id');
+
+        // Cost centres must belong to this company (the company scope applies here).
+        $costCenterIds = array_values(array_unique(array_filter(array_map(fn (LedgerLine $l) => $l->costCenterId, $entry->lines))));
+        if ($costCenterIds && CostCenter::query()->whereIn('id', $costCenterIds)->count() !== count($costCenterIds)) {
+            throw new PostingException('Cost center is kaarobar mein nahi mila — dobara chunein.');
+        }
 
         $prepared = [];
         $totalDebit = 0;
@@ -62,6 +96,12 @@ class PostingEngine
             }
             if (! $account->isPostable()) {
                 throw new PostingException("Khata {$account->code} — {$account->name} group ya band khata hai, is mein entry nahi ho sakti.");
+            }
+            if (in_array($account->control_type, self::PARTY_CONTROLS, true)
+                && ($line->partyType === null || $line->partyId === null)
+                && ! in_array($entry->type, self::PARTYLESS_CONTROL_TYPES, true)) {
+                $who = $account->control_type === 'ar' ? 'gahak' : 'supplier';
+                throw new PostingException("Khata {$account->code} — {$account->name} mein entry ke liye {$who} chunein, warna Udhaar aur Khata ghalat ho jayenge.");
             }
 
             $debit = round((float) $line->debit, 4);
@@ -175,6 +215,21 @@ class PostingEngine
 
             return $reversal;
         });
+    }
+
+    /**
+     * Refuse a date more than MAX_DAYS_AHEAD days after today in the company's
+     * time zone — almost always a wrong year typed by hand.
+     */
+    private function assertNotTooFarAhead(string $date, ?string $timezone): void
+    {
+        $tz = $timezone ?: config('app.timezone');
+        $today = rescue(fn () => CarbonImmutable::now($tz), fn () => CarbonImmutable::now(), false)->startOfDay();
+        $target = rescue(fn () => CarbonImmutable::parse($date, $today->getTimezone())->startOfDay(), null, false);
+
+        if ($target && $target->gt($today->addDays(self::MAX_DAYS_AHEAD))) {
+            throw new PostingException("Tareekh aage ki hai — {$target->format('d-m-Y')}. Theek tareekh likhein.");
+        }
     }
 
     private function resolvePeriod(string $date): AccountingPeriod

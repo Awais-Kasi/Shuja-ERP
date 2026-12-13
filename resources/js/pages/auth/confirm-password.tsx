@@ -16,7 +16,7 @@ import PasskeyVerify from '@/components/passkey-verify';
 export default function ConfirmPassword() {
     return (
         <>
-            <Head title="Confirm password" />
+            <Head title="Password dobara likhein" />
 
             {/* @chisel-passkeys */}
             <PasskeyVerify
@@ -24,9 +24,9 @@ export default function ConfirmPassword() {
                     options: confirmOptions(),
                     submit: confirmStore(),
                 }}
-                label="Confirm with passkey"
-                loadingLabel="Confirming..."
-                separator="Or confirm with password"
+                label="Passkey se tasdeeq karein"
+                loadingLabel="Tasdeeq ho rahi hai..."
+                separator="Ya password se tasdeeq karein"
             />
             {/* @end-chisel-passkeys */}
 
@@ -53,7 +53,7 @@ export default function ConfirmPassword() {
                                 data-test="confirm-password-button"
                             >
                                 {processing && <Spinner />}
-                                Confirm password
+                                Tasdeeq karein
                             </Button>
                         </div>
                     </div>
@@ -64,7 +64,7 @@ export default function ConfirmPassword() {
 }
 
 ConfirmPassword.layout = {
-    title: 'Confirm password',
+    title: 'Password dobara likhein',
     description:
-        'This is a secure area of the application. Please confirm your password before continuing.',
+        'Yeh hissa hifazat wala hai. Aagay barhne se pehle apna password dobara likhein.',
 };

@@ -42,7 +42,7 @@ class FixedAssetController extends Controller
             'assets' => $assets,
             'assetAccounts' => Account::where('type', 'asset')->where('is_group', false)->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'expenseAccounts' => Account::where('type', 'expense')->where('is_group', false)->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
-            'fundingAccounts' => Account::where('is_group', false)->where('is_active', true)->whereIn('control_type', ['cash', 'bank', 'ap'])->orderBy('code')->get(['id', 'code', 'name']),
+            'fundingAccounts' => Account::where('is_group', false)->where('is_active', true)->whereIn('control_type', ['cash', 'bank'])->orderBy('code')->get(['id', 'code', 'name']),
             'costCenters' => CostCenter::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'summary' => [
                 'count' => $assets->where('status', '!=', 'disposed')->count(),
@@ -114,7 +114,7 @@ class FixedAssetController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('assets.show', $asset)->with('success', "Asset {$asset->code} capitalised.");
+        return redirect()->route('assets.show', $asset)->with('success', "Asset {$asset->code} khaate mein darj ho gaya.");
     }
 
     public function show(FixedAsset $asset): Response
@@ -172,7 +172,7 @@ class FixedAssetController extends Controller
             return back()->withErrors(['disposal' => $e->getMessage()]);
         }
 
-        return redirect()->route('assets.show', $asset)->with('success', "Asset {$asset->code} disposed.");
+        return redirect()->route('assets.show', $asset)->with('success', "Asset {$asset->code} bech / khatam darj ho gaya.");
     }
 
     public function depreciationIndex(): Response
@@ -208,6 +208,6 @@ class FixedAssetController extends Controller
             return back()->withErrors(['depreciation' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Depreciation posted.');
+        return back()->with('success', 'Ghisaai (depreciation) pakki ho gayi.');
     }
 }

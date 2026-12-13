@@ -8,6 +8,8 @@ type Row = {
     d61_90: number;
     d90_plus: number;
     total: number;
+    /** Paid ahead / not against a bill ("Bina bill"); shown only when present. */
+    on_account?: number;
     currencies?: string;
 };
 type Report = {
@@ -21,8 +23,8 @@ type Report = {
 export default function AgedPayables({ report }: { report: Report }) {
     return (
         <AgingReport
-            title="Aged Payables"
-            subtitle="Outstanding supplier balances by age"
+            title="Supplier ka Purana Udhaar (Aged Payables)"
+            subtitle="Kis supplier ko kitna paisa dena hai, aur kitni der se"
             partyLabel="Supplier"
             report={report}
         />

@@ -23,6 +23,20 @@ type Entry = {
 
 type Filters = { item_id: number | null; warehouse_id: number | null };
 
+/** Plain words for each stock movement; unknown types fall back to the raw name. */
+const ENTRY_LABELS: Record<string, string> = {
+    receipt: 'Maal aaya',
+    issue: 'Maal gaya',
+    opening: 'Shuru ka stock',
+    adjustment: 'Stock durusti',
+    transfer_in: 'Transfer se aaya',
+    transfer_out: 'Transfer mein gaya',
+    landed_cost: 'Kharcha maal par laga',
+    landed_cost_reversal: 'Kharcha maal se hata',
+};
+const entryLabel = (type: string) =>
+    ENTRY_LABELS[type] ?? type.replaceAll('_', ' ');
+
 export default function StockLedger({
     items,
     warehouses,
@@ -157,7 +171,7 @@ export default function StockLedger({
                                             {e.warehouse}
                                         </td>
                                         <td className="px-4 py-2 capitalize">
-                                            {e.entry_type.replace('_', ' ')}
+                                            {entryLabel(e.entry_type)}
                                         </td>
                                         <td className="px-4 py-2 font-mono text-xs">
                                             {e.voucher ?? '—'}

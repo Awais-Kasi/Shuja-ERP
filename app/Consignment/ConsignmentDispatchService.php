@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * issue()+receive() loop; because the two locations resolve to different GL
  * accounts, one reclass journal is posted: Dr Inventory-on-Consignment (1124) /
  * Cr the source inventory account. No sale is recognised — the goods are still
- * owned by the company.
+ * owned by the company. Zero-cost stock moves without a journal (nothing to book).
  */
 class ConsignmentDispatchService
 {
@@ -31,19 +31,22 @@ class ConsignmentDispatchService
     public function post(ConsignmentDispatch $dispatch): ConsignmentDispatch
     {
         if ($dispatch->isPosted()) {
-            throw new ConsignmentException('This dispatch is already posted.');
+            throw new ConsignmentException('Yeh dispatch pehle hi pakka ho chuka hai.');
         }
 
         $dispatch->load('lines.item', 'fromWarehouse', 'toWarehouse');
 
         if ($dispatch->lines->isEmpty()) {
-            throw new ConsignmentException('Add at least one line before posting.');
+            throw new ConsignmentException('Kam az kam ek maal daalein.');
         }
-        if ($dispatch->from_warehouse_id === $dispatch->to_warehouse_id) {
-            throw new ConsignmentException('Source and consignment warehouses must differ.');
+        if ((int) $dispatch->from_warehouse_id === (int) $dispatch->to_warehouse_id) {
+            throw new ConsignmentException('Kahan se aur agent ka godown — dono alag hone chahiye.');
+        }
+        if (! $dispatch->fromWarehouse || ! $dispatch->toWarehouse) {
+            throw new ConsignmentException('Godown theek se chunein.');
         }
         if ($dispatch->toWarehouse->type !== 'consignment') {
-            throw new ConsignmentException('The destination must be a consignment-type warehouse.');
+            throw new ConsignmentException('Maal sirf agent (consignment) wale godown mein bheja ja sakta hai.');
         }
 
         // Optional two-step shipping: issue into Goods-in-Transit now, land on consignment
@@ -56,8 +59,7 @@ class ConsignmentDispatchService
             $date = $dispatch->dispatch_date->toDateString();
             $number = $this->allocateNumber();
 
-            $debit = [];  // consignment account => total
-            $credit = []; // source account => total
+            $net = []; // account => net debit (consignment account up, source account down)
 
             foreach ($dispatch->lines as $line) {
                 $item = $line->item;
@@ -68,50 +70,34 @@ class ConsignmentDispatchService
 
                 $out = $this->inventory->issue($item, $dispatch->fromWarehouse, $qty, [
                     'posting_date' => $date, 'entry_type' => 'issue', 'source' => $dispatch,
-                    'voucher_no' => $number, 'remarks' => 'Consignment dispatch',
+                    'voucher_no' => $number, 'remarks' => 'Agent ko maal bheja',
                 ]);
                 $cost = abs((float) $out->value);
                 $rate = $cost / $qty;
 
                 $this->inventory->receive($item, $dispatch->toWarehouse, $qty, $rate, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $dispatch,
-                    'voucher_no' => $number, 'remarks' => 'Consignment dispatch',
+                    'voucher_no' => $number, 'remarks' => 'Agent ko maal bheja',
                 ]);
 
                 $line->update(['dispatch_rate' => round($rate, 4), 'dispatch_value' => round($cost, 4)]);
 
                 $toAccount = AccountResolver::accountFor($item, $dispatch->toWarehouse);
                 $fromAccount = AccountResolver::accountFor($item, $dispatch->fromWarehouse);
-                $debit[$toAccount] = round(($debit[$toAccount] ?? 0) + $cost, 4);
-                $credit[$fromAccount] = round(($credit[$fromAccount] ?? 0) + $cost, 4);
+                $net[$toAccount] = round(($net[$toAccount] ?? 0) + $cost, 4);
+                $net[$fromAccount] = round(($net[$fromAccount] ?? 0) - $cost, 4);
             }
 
-            $lines = [];
-            foreach ($debit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Goods on consignment');
-                }
+            $journalId = $this->postIfAny($this->netLines($net, 'Agent ke paas maal', 'Godown se agent ko maal'), $date,
+                'consignment_dispatch', $number, $dispatch->memo ?: "Agent ko maal {$number}", $dispatch);
+            if ($journalId) {
+                $this->inventory->stampJournal($dispatch, $journalId);
             }
-            foreach ($credit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Stock dispatched to consignment');
-                }
-            }
-
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_dispatch',
-                reference: $number,
-                memo: $dispatch->memo ?: "Consignment dispatch {$number}",
-                source: $dispatch,
-            ));
-            $this->inventory->stampJournal($dispatch, $journal->id);
 
             $dispatch->update([
                 'number' => $number,
                 'status' => 'posted',
-                'journal_id' => $journal->id,
+                'journal_id' => $journalId,
                 'posted_at' => now(),
             ]);
 
@@ -122,30 +108,30 @@ class ConsignmentDispatchService
     /**
      * Reverse a posted, untouched dispatch: move the goods back from the consignment
      * warehouse to the source and post the mirror reclass (Dr source inventory / Cr
-     * Inventory-on-Consignment). Only a dispatch with no settlements and no capitalised
-     * expenses can be reversed — otherwise its consignment stock/value has been drawn
-     * down or altered and those documents must be unwound first.
+     * Inventory-on-Consignment). Only a dispatch with no POSTED settlements and no
+     * POSTED capitalised expenses can be reversed — reversed ones have already been
+     * undone, so they no longer stand in the way.
      */
     public function reverse(ConsignmentDispatch $dispatch): ConsignmentDispatch
     {
         if ($dispatch->status === 'draft') {
-            throw new ConsignmentException('A draft dispatch has nothing to reverse.');
+            throw new ConsignmentException('Kachcha dispatch — wapas karne ko kuch nahi.');
         }
         if ($dispatch->isReversed()) {
-            throw new ConsignmentException('This dispatch is already reversed.');
+            throw new ConsignmentException('Yeh dispatch pehle hi wapas ho chuka hai.');
         }
         // An in-transit dispatch is reversed by returning the goods from transit to source.
         if ($dispatch->status === 'in_transit') {
             return $this->reverseInTransit($dispatch);
         }
         if ($dispatch->status !== 'posted') {
-            throw new ConsignmentException('This dispatch has been settled; reverse the settlements before reversing the dispatch.');
+            throw new ConsignmentException('Is dispatch ka hisaab (settlement) ho chuka hai — pehle woh hisaab wapas karein.');
         }
-        if ($dispatch->settlements()->exists()) {
-            throw new ConsignmentException('This dispatch has settlements and cannot be reversed.');
+        if ($this->hasPostedSettlements($dispatch)) {
+            throw new ConsignmentException('Is dispatch ka hisaab (settlement) bana hua hai — pehle woh wapas karein.');
         }
-        if ($dispatch->expenses()->exists()) {
-            throw new ConsignmentException('This dispatch has capitalised expenses; those must be reversed before the dispatch (not yet supported).');
+        if ($this->hasPostedExpenses($dispatch)) {
+            throw new ConsignmentException('Is dispatch par kharcha (freight waghera) laga hua hai — pehle woh kharcha wapas karein.');
         }
 
         $dispatch->load('lines.item', 'fromWarehouse', 'toWarehouse');
@@ -157,16 +143,15 @@ class ConsignmentDispatchService
             // between the pre-transaction guard and here.
             $locked = ConsignmentDispatch::whereKey($dispatch->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new ConsignmentException('This dispatch can no longer be reversed.');
+                throw new ConsignmentException('Yeh dispatch ab wapas nahi ho sakta.');
             }
-            if ($dispatch->settlements()->exists() || $dispatch->expenses()->exists()) {
-                throw new ConsignmentException('This dispatch now has settlements or expenses and can no longer be reversed.');
+            if ($this->hasPostedSettlements($dispatch) || $this->hasPostedExpenses($dispatch)) {
+                throw new ConsignmentException('Is dispatch par abhi hisaab ya kharcha lag gaya — ab yeh wapas nahi ho sakta.');
             }
 
             $date = now()->toDateString();
             $sleIds = [];
-            $debit = [];  // source inventory account => total
-            $credit = []; // consignment (1124) account => total
+            $net = []; // source account up, consignment account down
 
             foreach ($dispatch->lines as $line) {
                 $item = $line->item;
@@ -177,7 +162,7 @@ class ConsignmentDispatchService
 
                 $out = $this->inventory->issue($item, $dispatch->toWarehouse, $qty, [
                     'posting_date' => $date, 'entry_type' => 'issue', 'source' => $dispatch,
-                    'voucher_no' => $dispatch->number, 'remarks' => 'Consignment dispatch reversal',
+                    'voucher_no' => $dispatch->number, 'remarks' => 'Agent wala dispatch wapas',
                 ]);
                 $sleIds[] = $out->id;
                 $cost = abs((float) $out->value);
@@ -185,52 +170,45 @@ class ConsignmentDispatchService
 
                 $in = $this->inventory->receive($item, $dispatch->fromWarehouse, $qty, $rate, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $dispatch,
-                    'voucher_no' => $dispatch->number, 'remarks' => 'Consignment dispatch reversal',
+                    'voucher_no' => $dispatch->number, 'remarks' => 'Agent wala dispatch wapas',
                 ]);
                 $sleIds[] = $in->id;
 
                 $fromAccount = AccountResolver::accountFor($item, $dispatch->fromWarehouse);
                 $toAccount = AccountResolver::accountFor($item, $dispatch->toWarehouse);
-                $debit[$fromAccount] = round(($debit[$fromAccount] ?? 0) + $cost, 4);
-                $credit[$toAccount] = round(($credit[$toAccount] ?? 0) + $cost, 4);
+                $net[$fromAccount] = round(($net[$fromAccount] ?? 0) + $cost, 4);
+                $net[$toAccount] = round(($net[$toAccount] ?? 0) - $cost, 4);
             }
 
-            $lines = [];
-            foreach ($debit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Consignment dispatch reversed');
-                }
-            }
-            foreach ($credit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Consignment stock returned to source');
-                }
-            }
-            if (count($lines) < 2) {
-                throw new ConsignmentException('This dispatch has no stock to reverse.');
-            }
-
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_dispatch_reversal',
-                reference: $dispatch->number,
-                memo: "Reversal of consignment dispatch {$dispatch->number}",
-                source: $dispatch,
-            ));
+            $journalId = $this->postIfAny($this->netLines($net, 'Agent se maal wapas godown mein', 'Agent ke paas maal wapas'), $date,
+                'consignment_dispatch_reversal', (string) $dispatch->number, "Dispatch {$dispatch->number} wapas", $dispatch);
 
             // Stamp ONLY the reversal's own stock entries — stampJournal() would re-point
             // the original dispatch entries too, since it matches by source.
-            StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journal->id]);
+            if ($journalId) {
+                StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journalId]);
+            }
 
             $dispatch->update([
                 'status' => 'reversed',
-                'reversal_journal_id' => $journal->id,
+                'reversal_journal_id' => $journalId,
                 'reversed_at' => now(),
             ]);
 
             return $dispatch->load('journal', 'reversalJournal', 'lines.item');
         });
+    }
+
+    /** Settlements that still count (a reversed one has been undone). */
+    public function hasPostedSettlements(ConsignmentDispatch $dispatch): bool
+    {
+        return $dispatch->settlements()->where('status', 'posted')->exists();
+    }
+
+    /** Capitalised expenses that still count (a reversed one has been undone). */
+    public function hasPostedExpenses(ConsignmentDispatch $dispatch): bool
+    {
+        return $dispatch->expenses()->where('status', 'posted')->exists();
     }
 
     /**
@@ -245,8 +223,7 @@ class ConsignmentDispatchService
             $date = $dispatch->dispatch_date->toDateString();
             $number = $this->allocateNumber();
 
-            $credit = []; // source account => total
-            $transitDebit = 0.0;
+            $net = []; // transit up, source account down
 
             foreach ($dispatch->lines as $line) {
                 $item = $line->item;
@@ -257,43 +234,26 @@ class ConsignmentDispatchService
 
                 $out = $this->inventory->issue($item, $dispatch->fromWarehouse, $qty, [
                     'posting_date' => $date, 'entry_type' => 'issue', 'source' => $dispatch,
-                    'voucher_no' => $number, 'remarks' => 'Consignment dispatch (to transit)',
+                    'voucher_no' => $number, 'remarks' => 'Agent ko maal (raaste mein)',
                 ]);
                 $cost = abs((float) $out->value);
                 $line->update(['dispatch_rate' => round($cost / $qty, 4), 'dispatch_value' => round($cost, 4)]);
 
                 $fromAccount = AccountResolver::accountFor($item, $dispatch->fromWarehouse);
-                $credit[$fromAccount] = round(($credit[$fromAccount] ?? 0) + $cost, 4);
-                $transitDebit = round($transitDebit + $cost, 4);
+                $net[$transit->id] = round(($net[$transit->id] ?? 0) + $cost, 4);
+                $net[$fromAccount] = round(($net[$fromAccount] ?? 0) - $cost, 4);
             }
 
-            $lines = [];
-            if ($transitDebit > 1e-9) {
-                $lines[] = LedgerLine::debit($transit->id, $transitDebit, 'Goods in transit to consignment');
+            $journalId = $this->postIfAny($this->netLines($net, 'Maal raaste mein (truck par)', 'Godown se maal raaste mein'), $date,
+                'consignment_dispatch', $number, $dispatch->memo ?: "Agent ko maal {$number} (raaste mein)", $dispatch);
+            if ($journalId) {
+                $this->inventory->stampJournal($dispatch, $journalId);
             }
-            foreach ($credit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Stock dispatched (in transit)');
-                }
-            }
-            if (count($lines) < 2) {
-                throw new ConsignmentException('This dispatch has no stock to send.');
-            }
-
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_dispatch',
-                reference: $number,
-                memo: $dispatch->memo ?: "Consignment dispatch {$number}",
-                source: $dispatch,
-            ));
-            $this->inventory->stampJournal($dispatch, $journal->id);
 
             $dispatch->update([
                 'number' => $number,
                 'status' => 'in_transit',
-                'journal_id' => $journal->id,
+                'journal_id' => $journalId,
                 'posted_at' => now(),
             ]);
 
@@ -309,7 +269,7 @@ class ConsignmentDispatchService
     public function receive(ConsignmentDispatch $dispatch): ConsignmentDispatch
     {
         if ($dispatch->status !== 'in_transit') {
-            throw new ConsignmentException('Only an in-transit dispatch can be received.');
+            throw new ConsignmentException('Sirf raaste wala (in-transit) dispatch wasool ho sakta hai.');
         }
 
         $dispatch->load('lines.item', 'toWarehouse');
@@ -318,13 +278,12 @@ class ConsignmentDispatchService
         return DB::transaction(function () use ($dispatch, $transit) {
             $locked = ConsignmentDispatch::whereKey($dispatch->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'in_transit') {
-                throw new ConsignmentException('This dispatch is no longer in transit.');
+                throw new ConsignmentException('Yeh dispatch ab raaste mein nahi — pehle hi wasool ho chuka hai.');
             }
 
             $date = now()->toDateString();
             $sleIds = [];
-            $debit = []; // consignment (1124) => total
-            $transitCredit = 0.0;
+            $net = []; // consignment up, transit down
 
             foreach ($dispatch->lines as $line) {
                 $item = $line->item;
@@ -336,37 +295,20 @@ class ConsignmentDispatchService
                 $cost = round((float) $line->dispatch_value, 4);
                 $in = $this->inventory->receive($item, $dispatch->toWarehouse, $qty, $cost / $qty, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $dispatch,
-                    'voucher_no' => $dispatch->number, 'remarks' => 'Consignment receipt',
+                    'voucher_no' => $dispatch->number, 'remarks' => 'Agent ke godown mein maal pahuncha',
                 ]);
                 $sleIds[] = $in->id;
 
                 $toAccount = AccountResolver::accountFor($item, $dispatch->toWarehouse);
-                $debit[$toAccount] = round(($debit[$toAccount] ?? 0) + $cost, 4);
-                $transitCredit = round($transitCredit + $cost, 4);
+                $net[$toAccount] = round(($net[$toAccount] ?? 0) + $cost, 4);
+                $net[$transit->id] = round(($net[$transit->id] ?? 0) - $cost, 4);
             }
 
-            $lines = [];
-            foreach ($debit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Goods received on consignment');
-                }
+            $journalId = $this->postIfAny($this->netLines($net, 'Agent ke paas maal pahuncha', 'Raaste wala maal pahuncha'), $date,
+                'consignment_receipt', (string) $dispatch->number, "Dispatch {$dispatch->number} agent tak pahuncha", $dispatch);
+            if ($journalId) {
+                StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journalId]);
             }
-            if ($transitCredit > 1e-9) {
-                $lines[] = LedgerLine::credit($transit->id, $transitCredit, 'Goods in transit received');
-            }
-            if (count($lines) < 2) {
-                throw new ConsignmentException('Nothing to receive.');
-            }
-
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_receipt',
-                reference: $dispatch->number,
-                memo: "Consignment receipt {$dispatch->number}",
-                source: $dispatch,
-            ));
-            StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journal->id]);
 
             $dispatch->update(['status' => 'posted', 'received_at' => now()]);
 
@@ -386,13 +328,12 @@ class ConsignmentDispatchService
         return DB::transaction(function () use ($dispatch, $transit) {
             $locked = ConsignmentDispatch::whereKey($dispatch->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'in_transit') {
-                throw new ConsignmentException('This dispatch can no longer be reversed.');
+                throw new ConsignmentException('Yeh dispatch ab wapas nahi ho sakta.');
             }
 
             $date = now()->toDateString();
             $sleIds = [];
-            $debit = []; // source inventory => total
-            $transitCredit = 0.0;
+            $net = []; // source up, transit down
 
             foreach ($dispatch->lines as $line) {
                 $item = $line->item;
@@ -404,41 +345,24 @@ class ConsignmentDispatchService
                 $cost = round((float) $line->dispatch_value, 4);
                 $in = $this->inventory->receive($item, $dispatch->fromWarehouse, $qty, $cost / $qty, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $dispatch,
-                    'voucher_no' => $dispatch->number, 'remarks' => 'Consignment transit reversal',
+                    'voucher_no' => $dispatch->number, 'remarks' => 'Raaste wala maal wapas godown mein',
                 ]);
                 $sleIds[] = $in->id;
 
                 $fromAccount = AccountResolver::accountFor($item, $dispatch->fromWarehouse);
-                $debit[$fromAccount] = round(($debit[$fromAccount] ?? 0) + $cost, 4);
-                $transitCredit = round($transitCredit + $cost, 4);
+                $net[$fromAccount] = round(($net[$fromAccount] ?? 0) + $cost, 4);
+                $net[$transit->id] = round(($net[$transit->id] ?? 0) - $cost, 4);
             }
 
-            $lines = [];
-            foreach ($debit as $accountId => $amount) {
-                if ($amount > 1e-9) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Transit stock returned to source');
-                }
+            $journalId = $this->postIfAny($this->netLines($net, 'Raaste wala maal wapas godown mein', 'Raaste wala maal wapas'), $date,
+                'consignment_dispatch_reversal', (string) $dispatch->number, "Dispatch {$dispatch->number} wapas", $dispatch);
+            if ($journalId) {
+                StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journalId]);
             }
-            if ($transitCredit > 1e-9) {
-                $lines[] = LedgerLine::credit($transit->id, $transitCredit, 'Goods in transit reversed');
-            }
-            if (count($lines) < 2) {
-                throw new ConsignmentException('This dispatch has no stock to reverse.');
-            }
-
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_dispatch_reversal',
-                reference: $dispatch->number,
-                memo: "Reversal of consignment dispatch {$dispatch->number}",
-                source: $dispatch,
-            ));
-            StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journal->id]);
 
             $dispatch->update([
                 'status' => 'reversed',
-                'reversal_journal_id' => $journal->id,
+                'reversal_journal_id' => $journalId,
                 'reversed_at' => now(),
             ]);
 
@@ -446,11 +370,54 @@ class ConsignmentDispatchService
         });
     }
 
+    /**
+     * Ledger lines from per-account nets (debit positive); accounts that net to zero
+     * (e.g. both godowns on the same account) drop out.
+     *
+     * @param  array<int|string, float>  $net
+     * @return list<LedgerLine>
+     */
+    private function netLines(array $net, string $debitText, string $creditText): array
+    {
+        $lines = [];
+        foreach ($net as $accountId => $amount) {
+            if ($amount > 0.00005) {
+                $lines[] = LedgerLine::debit((int) $accountId, $amount, $debitText);
+            } elseif ($amount < -0.00005) {
+                $lines[] = LedgerLine::credit((int) $accountId, -$amount, $creditText);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Post the journal when there is something to book; zero-cost stock moves
+     * without one. Returns the journal id or null.
+     *
+     * @param  list<LedgerLine>  $lines
+     */
+    private function postIfAny(array $lines, string $date, string $type, string $reference, string $memo, ConsignmentDispatch $source): ?int
+    {
+        if (count($lines) < 2) {
+            return null;
+        }
+
+        return $this->posting->post(new LedgerEntry(
+            entryDate: $date,
+            lines: $lines,
+            type: $type,
+            reference: $reference,
+            memo: $memo,
+            source: $source,
+        ))->id;
+    }
+
     private function transitAccount(): Account
     {
         $transit = Account::where('code', '1140')->first();
         if (! $transit || ! $transit->isPostable()) {
-            throw new ConsignmentException('No Goods in Transit account (1140) is configured.');
+            throw new ConsignmentException('"Goods in Transit" (1140) ka khata nahi mila — admin se rabta karein.');
         }
 
         return $transit;

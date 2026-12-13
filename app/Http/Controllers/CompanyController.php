@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,16 @@ class CompanyController extends Controller
         $companyId = (int) $validated['company_id'];
 
         if ($user->is_super_admin || $user->belongsToCompany($companyId)) {
+            // A switched-off kaarobar cannot be opened — saying "badal gaya" and
+            // then silently landing somewhere else would only confuse.
+            $company = Company::query()->find($companyId);
+            if (! $company) {
+                return back()->with('error', 'Yeh kaarobar nahi mila.');
+            }
+            if (! $company->is_active) {
+                return back()->with('error', "Kaarobar \"{$company->name}\" band (switch off) hai — pehle Admin se chalu karwaein.");
+            }
+
             $request->session()->put('current_company_id', $companyId);
 
             return back()->with('success', 'Kaarobar badal gaya.');

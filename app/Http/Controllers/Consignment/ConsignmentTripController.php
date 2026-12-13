@@ -81,13 +81,22 @@ class ConsignmentTripController extends Controller
         ]);
 
         if ($validated['source'] === 'purchase' && (float) ($validated['goods_rate'] ?? 0) <= 0) {
-            return back()->withErrors(['goods_rate' => 'Enter the purchase rate for the goods.'])->withInput();
+            return back()->withErrors(['goods_rate' => 'Maal ka khareed rate likhein.'])->withInput();
+        }
+        // A purchase on credit (payable) must name the supplier, or the udhaar lands in no khata.
+        if ($validated['source'] === 'purchase' && empty($validated['supplier_id'])) {
+            $credit = ! empty($validated['goods_credit_account_id'])
+                ? Account::whereKey($validated['goods_credit_account_id'])->value('control_type')
+                : 'ap';
+            if ($credit === 'ap') {
+                return back()->withErrors(['supplier_id' => 'Supplier chunein — maal udhaar par liya hai to udhaar kis ka hai?'])->withInput();
+            }
         }
 
         $trip = $service->create($validated);
 
         return redirect()->route('consignment.trips.show', $trip)
-            ->with('success', "Trip {$trip->number} created. Review the journey, then post it to capitalise the costs.");
+            ->with('success', "Trip {$trip->number} ban gaya. Safar ke kharche dekh lein, phir pakka karein.");
     }
 
     public function post(ConsignmentTrip $trip, ConsignmentTripService $service): RedirectResponse
@@ -99,7 +108,7 @@ class ConsignmentTripController extends Controller
         }
 
         return redirect()->route('consignment.trips.show', $trip)
-            ->with('success', "Trip {$trip->number} posted. The journey costs are now capitalised onto the goods.");
+            ->with('success', "Trip {$trip->number} pakka ho gaya — safar ke kharche maal ki laagat mein shamil ho gaye.");
     }
 
     public function settle(Request $request, ConsignmentTrip $trip, ConsignmentTripService $service, TenantManager $tenant): RedirectResponse
@@ -120,10 +129,10 @@ class ConsignmentTripController extends Controller
         }
 
         $trip->refresh();
-        $pl = (float) $trip->profit >= 0 ? 'profit' : 'loss';
+        $pl = (float) $trip->profit >= 0 ? 'Munafa' : 'Nuqsan';
 
         return redirect()->route('consignment.trips.show', $trip)
-            ->with('success', "Trip {$trip->number} settled — ".ucfirst($pl).' of '.number_format(abs((float) $trip->profit), 2).'.');
+            ->with('success', "Trip {$trip->number} ka hisaab ho gaya — {$pl} ".number_format(abs((float) $trip->profit), 2).'.');
     }
 
     public function show(ConsignmentTrip $trip): Response

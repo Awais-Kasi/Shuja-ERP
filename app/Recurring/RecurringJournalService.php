@@ -10,6 +10,7 @@ use App\Models\Account;
 use App\Models\Journal;
 use App\Models\RecurringJournal;
 use App\Support\Tenancy\TenantManager;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -41,7 +42,7 @@ class RecurringJournalService
         $this->assertBalanced($lines);
 
         if (! in_array($data['frequency'], self::FREQUENCIES, true)) {
-            throw new RecurringJournalException('Unknown frequency.');
+            throw new RecurringJournalException('Kitni baar lagay — yeh samajh nahi aaya.');
         }
         $interval = max(1, (int) ($data['interval'] ?? 1));
 
@@ -113,7 +114,7 @@ class RecurringJournalService
     {
         $asOf = $asOf ?: now()->toDateString();
         if (! $template->isActive()) {
-            throw new RecurringJournalException('Only an active template can be generated.');
+            throw new RecurringJournalException('Sirf chalu template se entry ban sakti hai.');
         }
         [$count, $error] = $this->catchUp($template, $asOf);
 
@@ -155,7 +156,7 @@ class RecurringJournalService
 
                     $dueRef = $due;
                     $this->generate($fresh, $due);
-                    $next = $this->advance($fresh->next_run_date, $fresh->frequency, (int) $fresh->interval);
+                    $next = $this->nextRunAfter($fresh, $fresh->next_run_date);
                     $status = ($fresh->end_date && $next->gt($fresh->end_date)) ? 'ended' : 'active';
                     $fresh->update([
                         'next_run_date' => $next->toDateString(),
@@ -204,7 +205,7 @@ class RecurringJournalService
     public function pause(RecurringJournal $template): void
     {
         if ($template->status === 'ended') {
-            throw new RecurringJournalException('An ended template cannot be paused.');
+            throw new RecurringJournalException('Khatam template roka nahi ja sakta.');
         }
         $template->update(['status' => 'paused']);
     }
@@ -212,19 +213,38 @@ class RecurringJournalService
     public function resume(RecurringJournal $template): void
     {
         if ($template->status !== 'paused') {
-            throw new RecurringJournalException('Only a paused template can be resumed.');
+            throw new RecurringJournalException('Sirf ruka hua template dobara chal sakta hai.');
         }
         $template->update(['status' => 'active']);
     }
 
-    private function advance(CarbonInterface $date, string $frequency, int $interval): CarbonInterface
+    /**
+     * The first run date strictly after $due, counted from the template's start
+     * date rather than from the previous run. Stepping from the previous run let a
+     * short month shrink the day for good (31st -> 30th -> 30th ...); anchoring on
+     * the start keeps "every month on the 31st" on the last day of each month.
+     */
+    private function nextRunAfter(RecurringJournal $template, CarbonInterface $due): CarbonInterface
     {
-        return match ($frequency) {
-            'weekly' => $date->addWeeks($interval),
-            'quarterly' => $date->addMonthsNoOverflow(3 * $interval),
-            'yearly' => $date->addYearsNoOverflow($interval),
-            default => $date->addMonthsNoOverflow($interval),
-        };
+        $start = CarbonImmutable::parse($template->start_date->toDateString());
+        $due = CarbonImmutable::parse($due->toDateString());
+        $interval = max(1, (int) $template->interval);
+
+        if ($template->frequency === 'weekly') {
+            $step = 7 * $interval;
+            $days = max(0, (int) $start->diffInDays($due, true));
+
+            return $start->addDays((intdiv($days, $step) + 1) * $step);
+        }
+
+        $step = match ($template->frequency) {
+            'quarterly' => 3,
+            'yearly' => 12,
+            default => 1,
+        } * $interval;
+        $months = max(0, ($due->year - $start->year) * 12 + ($due->month - $start->month));
+
+        return $start->addMonthsNoOverflow((intdiv($months, $step) + 1) * $step);
     }
 
     /**
@@ -233,7 +253,7 @@ class RecurringJournalService
     private function assertBalanced(array $lines): void
     {
         if (count($lines) < 2) {
-            throw new RecurringJournalException('A recurring journal needs at least two lines.');
+            throw new RecurringJournalException('Template mein kam az kam do lines honi chahiye.');
         }
 
         $accountIds = array_map(fn ($l) => (int) $l['account_id'], $lines);
@@ -244,22 +264,27 @@ class RecurringJournalService
         foreach ($lines as $l) {
             $account = $postable->get((int) $l['account_id']);
             if (! $account || ! $account->isPostable()) {
-                throw new RecurringJournalException('Every line must target a postable account.');
+                throw new RecurringJournalException('Har line mein chalu (ghair-group) khata chunein.');
+            }
+            if (in_array($account->control_type, PostingEngine::PARTY_CONTROLS, true)) {
+                // A template carries no gahak / supplier, so a line on the receivable
+                // or payable control would leave Udhaar out of step with the Khata.
+                throw new RecurringJournalException("Khata {$account->code} — {$account->name} (Udhaar) template mein nahi lag sakta — gahak / supplier ki entry Wasooli ya Adaigi se karein.");
             }
             $debit = round((float) ($l['debit'] ?? 0), 4);
             $credit = round((float) ($l['credit'] ?? 0), 4);
             if (($debit > 0) === ($credit > 0)) {
-                throw new RecurringJournalException('Each line must carry exactly one of a debit or a credit amount.');
+                throw new RecurringJournalException('Har line mein ya Debit ho ya Credit — ek hi raqam likhein.');
             }
             $totalDebit += (int) round($debit * self::SCALE);
             $totalCredit += (int) round($credit * self::SCALE);
         }
 
         if ($totalDebit !== $totalCredit) {
-            throw new RecurringJournalException('The template is out of balance: debits must equal credits.');
+            throw new RecurringJournalException('Template barabar nahi — Debit aur Credit ek jaise hone chahiye.');
         }
         if ($totalDebit === 0) {
-            throw new RecurringJournalException('The template amount cannot be zero.');
+            throw new RecurringJournalException('Template ki raqam zero nahi ho sakti.');
         }
     }
 }

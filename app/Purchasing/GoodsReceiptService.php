@@ -2,6 +2,7 @@
 
 namespace App\Purchasing;
 
+use App\Consignment\AccountResolver;
 use App\Inventory\InventoryService;
 use App\Ledger\LedgerEntry;
 use App\Ledger\LedgerLine;
@@ -53,7 +54,9 @@ class GoodsReceiptService
 
             foreach ($grn->lines as $line) {
                 $item = $line->item;
-                if (! $item->inventory_account_id) {
+                // The godown's own stock khata wins (agent / transit godowns).
+                $invAccount = AccountResolver::find($item, $grn->warehouse);
+                if (! $invAccount) {
                     throw new PurchasingException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
@@ -66,7 +69,7 @@ class GoodsReceiptService
                 ]);
 
                 $value = round((float) $line->quantity * (float) $line->rate, 4);
-                $inventoryNet[$item->inventory_account_id] = round(($inventoryNet[$item->inventory_account_id] ?? 0) + $value, 4);
+                $inventoryNet[$invAccount] = round(($inventoryNet[$invAccount] ?? 0) + $value, 4);
                 $total = round($total + $value, 4);
 
                 if ($line->purchase_order_line_id) {
@@ -74,29 +77,35 @@ class GoodsReceiptService
                 }
             }
 
-            $lines = [];
-            foreach ($inventoryNet as $accountId => $value) {
-                if ($value > 0.005) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $value, 'Goods received');
+            // Free goods (bonus maal, samples — every rate 0) only move stock: there
+            // is no money to book, so no voucher.
+            $journalId = null;
+            if ($total > 0.00005) {
+                $lines = [];
+                foreach ($inventoryNet as $accountId => $value) {
+                    if ($value > 0.00005) {
+                        $lines[] = LedgerLine::debit((int) $accountId, $value, 'Goods received');
+                    }
                 }
+                $lines[] = LedgerLine::credit($grni->id, $total, 'Goods received not invoiced');
+
+                $journal = $this->posting->post(new LedgerEntry(
+                    entryDate: $date,
+                    lines: $lines,
+                    type: 'goods_receipt',
+                    reference: $number,
+                    memo: $grn->memo ?: "Maal aaya {$number}",
+                    source: $grn,
+                ));
+                $journalId = $journal->id;
+
+                $this->inventory->stampJournal($grn, $journalId);
             }
-            $lines[] = LedgerLine::credit($grni->id, $total, 'Goods received not invoiced');
-
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'goods_receipt',
-                reference: $number,
-                memo: $grn->memo ?: "Maal aaya {$number}",
-                source: $grn,
-            ));
-
-            $this->inventory->stampJournal($grn, $journal->id);
 
             $grn->update([
                 'number' => $number,
                 'status' => 'posted',
-                'journal_id' => $journal->id,
+                'journal_id' => $journalId,
                 'total_value' => $total,
                 'posted_at' => now(),
             ]);
@@ -158,7 +167,7 @@ class GoodsReceiptService
                 ]);
                 array_push($newIds, ...array_map(fn ($e) => $e->id, $out['entries']));
                 $value = $out['value'];
-                $accountId = $line->item->inventory_account_id;
+                $accountId = AccountResolver::find($line->item, $locked->warehouse) ?? $line->item->inventory_account_id;
                 $inventoryOut[$accountId] = round(($inventoryOut[$accountId] ?? 0) + $value, 4);
                 $issued = round($issued + $value, 4);
 

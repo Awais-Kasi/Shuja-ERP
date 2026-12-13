@@ -67,7 +67,7 @@ class BankReconciliationController extends Controller
             return back()->withErrors(['bank_account_id' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('banking.show', $recon)->with('success', 'Reconciliation started.');
+        return redirect()->route('banking.show', $recon)->with('success', 'Bank milaan shuru ho gaya.');
     }
 
     public function show(BankReconciliation $reconciliation): Response
@@ -160,7 +160,7 @@ class BankReconciliationController extends Controller
             return back()->withErrors(['adjust' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Adjustment posted.');
+        return back()->with('success', 'Adjustment pakki ho gayi.');
     }
 
     public function complete(BankReconciliation $reconciliation, BankReconciliationService $service): RedirectResponse
@@ -171,7 +171,7 @@ class BankReconciliationController extends Controller
             return back()->withErrors(['complete' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Reconciliation completed.');
+        return back()->with('success', 'Bank milaan mukammal ho gaya.');
     }
 
     public function reopen(BankReconciliation $reconciliation, BankReconciliationService $service): RedirectResponse
@@ -182,7 +182,7 @@ class BankReconciliationController extends Controller
             return back()->withErrors(['reopen' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Reconciliation reopened.');
+        return back()->with('success', 'Bank milaan dobara khul gaya.');
     }
 
     /**

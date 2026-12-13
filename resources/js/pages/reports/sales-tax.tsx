@@ -29,6 +29,19 @@ type Report = {
     input: Line[];
 };
 
+/** Plain words for the register's document kinds (the server sends fixed keys). */
+const TYPE_LABEL: Record<string, string> = {
+    Invoice: 'Bikri bill',
+    'Invoice cancelled': 'Bikri bill cancel',
+    'Credit note': 'Gahak se wapsi',
+    'Credit note cancelled': 'Gahak wapsi cancel',
+    Consignment: 'Consignment',
+    Bill: 'Khareed bill',
+    'Bill cancelled': 'Khareed bill cancel',
+    'Debit note': 'Supplier ko wapsi',
+    'Debit note cancelled': 'Supplier wapsi cancel',
+};
+
 const gradient = (from: string, to: string) => ({
     backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
 });
@@ -67,7 +80,7 @@ function Register({ title, lines }: { title: string; lines: Line[] }) {
                         {lines.map((l, i) => (
                             <tr key={i} className="[&>td]:px-4 [&>td]:py-2">
                                 <td className="text-muted-foreground text-xs">
-                                    {l.type}
+                                    {TYPE_LABEL[l.type] ?? l.type}
                                 </td>
                                 <td className="font-mono text-xs">
                                     {l.number}
@@ -125,7 +138,7 @@ export default function SalesTax({
 
     return (
         <>
-            <Head title="Sales Tax Return" />
+            <Head title="Sales Tax ka Hisaab" />
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <div
                     className="relative overflow-hidden rounded-2xl p-6 text-white shadow-lg"
@@ -137,11 +150,13 @@ export default function SalesTax({
                                 Tax
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Sales Tax Return
+                                Sales Tax ka Hisaab
                             </h1>
                             <p className="mt-1 text-sm text-teal-50/80">
                                 Bikri ka tax minus khareed ka tax, {report.from}{' '}
-                                → {report.to}.
+                                → {report.to}. Baad mein cancel hua bill apne
+                                mahine mein rehta hai aur cancel ki tareekh par
+                                minus mein aata hai.
                             </p>
                         </div>
                         <div className="flex gap-3">

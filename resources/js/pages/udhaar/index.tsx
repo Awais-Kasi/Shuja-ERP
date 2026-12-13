@@ -25,11 +25,17 @@ type Party = {
 type Props = {
     receivables: Party[];
     payables: Party[];
+    /** False for a login without purchase rights: no "Dena hai" card at all. */
+    showPayables?: boolean;
 };
 
 type Tab = 'lena' | 'dena';
 
-export default function Udhaar({ receivables, payables }: Props) {
+export default function Udhaar({
+    receivables,
+    payables,
+    showPayables = true,
+}: Props) {
     const [tab, setTab] = useState<Tab>('lena');
     const { can } = usePermissions();
     const company =
@@ -44,7 +50,9 @@ export default function Udhaar({ receivables, payables }: Props) {
     const canPay = can(
         isLena ? 'sales.receipt.manage' : 'purchase.payment.manage',
     );
-    const canKhata = can(isLena ? 'sales.order.manage' : 'purchase.order.manage');
+    const canKhata = can(
+        isLena ? 'sales.order.manage' : 'purchase.order.manage',
+    );
 
     const payHref = (p: Party) =>
         isLena
@@ -147,23 +155,25 @@ export default function Udhaar({ receivables, payables }: Props) {
                             {receivables.length} gahak
                         </div>
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => setTab('dena')}
-                        aria-pressed={!isLena}
-                        className={`rounded-2xl border p-5 text-left shadow-sm transition-all ${!isLena ? 'ring-2 ring-rose-500' : 'hover:-translate-y-0.5 hover:shadow-md'}`}
-                    >
-                        <div className="flex items-center gap-2 text-sm font-medium text-rose-600 dark:text-rose-400">
-                            <ArrowUpRight className="size-4" /> Dena hai
-                            (Supplier)
-                        </div>
-                        <div className="mt-2 font-mono text-2xl font-bold text-rose-700 tabular-nums dark:text-rose-300">
-                            {rupees(denaTotal)}
-                        </div>
-                        <div className="text-muted-foreground mt-1 text-xs">
-                            {payables.length} supplier
-                        </div>
-                    </button>
+                    {showPayables && (
+                        <button
+                            type="button"
+                            onClick={() => setTab('dena')}
+                            aria-pressed={!isLena}
+                            className={`rounded-2xl border p-5 text-left shadow-sm transition-all ${!isLena ? 'ring-2 ring-rose-500' : 'hover:-translate-y-0.5 hover:shadow-md'}`}
+                        >
+                            <div className="flex items-center gap-2 text-sm font-medium text-rose-600 dark:text-rose-400">
+                                <ArrowUpRight className="size-4" /> Dena hai
+                                (Supplier)
+                            </div>
+                            <div className="mt-2 font-mono text-2xl font-bold text-rose-700 tabular-nums dark:text-rose-300">
+                                {rupees(denaTotal)}
+                            </div>
+                            <div className="text-muted-foreground mt-1 text-xs">
+                                {payables.length} supplier
+                            </div>
+                        </button>
+                    )}
                 </div>
 
                 {/* Phone: one card per party */}
@@ -249,7 +259,10 @@ export default function Udhaar({ receivables, payables }: Props) {
                                     </tr>
                                 )}
                                 {rows.map((p) => (
-                                    <tr key={p.id} className="hover:bg-muted/40">
+                                    <tr
+                                        key={p.id}
+                                        className="hover:bg-muted/40"
+                                    >
                                         <td className="px-4 py-3">
                                             <div className="font-medium">
                                                 {p.name}

@@ -6,6 +6,7 @@ use App\Ledger\FiscalCalendar;
 use App\Models\Account;
 use App\Models\Company;
 use App\Models\CostCenter;
+use App\Models\Customer;
 use App\Models\NumberSequence;
 use App\Models\Permission;
 use App\Models\Role;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Stands up a brand-new company tenant: fiscal calendar, number sequences, a standard
- * chart of accounts + cost centres, an Owner role with every permission, and the
+ * chart of accounts + cost centres, the "Cash Walk-in" gahak, an Owner role with every permission, and the
  * creating user attached as owner. Everything a company needs to start transacting.
  */
 class CompanyProvisioner
@@ -61,6 +62,7 @@ class CompanyProvisioner
                 $this->seedChartOfAccounts($company);
                 $this->seedCostCenters($company);
                 $this->seedUnitsOfMeasure($company);
+                $this->seedWalkInCustomer($company);
                 $owner = $this->seedOwnerRole($company);
 
                 $creator->companies()->syncWithoutDetaching([
@@ -117,6 +119,15 @@ class CompanyProvisioner
         foreach (self::DEFAULT_UOMS as [$code, $name]) {
             Uom::create(['company_id' => $company->id, 'code' => $code, 'name' => $name, 'is_active' => true]);
         }
+    }
+
+    /**
+     * The built-in "Cash Walk-in (Phutkar)" gahak that Nai Bikri pre-selects for a
+     * plain cash memo (found by its code 'CASH').
+     */
+    private function seedWalkInCustomer(Company $company): void
+    {
+        Customer::create(['company_id' => $company->id, 'code' => 'CASH', 'name' => 'Cash Walk-in (Phutkar)', 'is_active' => true]);
     }
 
     private function seedOwnerRole(Company $company): Role

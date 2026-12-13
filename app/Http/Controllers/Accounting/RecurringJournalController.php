@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Ledger\PostingEngine;
 use App\Models\Account;
 use App\Models\CostCenter;
 use App\Models\RecurringJournal;
@@ -43,7 +44,9 @@ class RecurringJournalController extends Controller
     public function create(TenantManager $tenant): Response
     {
         return Inertia::render('accounting/recurring/create', [
-            'accounts' => Account::where('is_group', false)->where('is_active', true)->orderBy('code')
+            'accounts' => Account::where('is_group', false)->where('is_active', true)
+                ->where(fn ($q) => $q->whereNull('control_type')->orWhereNotIn('control_type', PostingEngine::PARTY_CONTROLS))
+                ->orderBy('code')
                 ->get(['id', 'code', 'name', 'type'])->map(fn (Account $a) => ['id' => $a->id, 'code' => $a->code, 'name' => $a->name, 'type' => $a->type->value]),
             'costCenters' => CostCenter::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'frequencies' => RecurringJournalService::FREQUENCIES,
@@ -52,8 +55,9 @@ class RecurringJournalController extends Controller
         ]);
     }
 
-    public function store(Request $request, RecurringJournalService $service): RedirectResponse
+    public function store(Request $request, RecurringJournalService $service, TenantManager $tenant): RedirectResponse
     {
+        $companyId = $tenant->id();
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'reference' => ['nullable', 'string', 'max:255'],
@@ -63,11 +67,16 @@ class RecurringJournalController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'lines' => ['required', 'array', 'min:2'],
-            'lines.*.account_id' => ['required', 'integer'],
+            'lines.*.account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $companyId)],
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
-            'lines.*.cost_center_id' => ['nullable', 'integer'],
+            'lines.*.cost_center_id' => ['nullable', 'integer', Rule::exists('cost_centers', 'id')->where('company_id', $companyId)],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'lines.*.account_id.required' => 'Khata chunein.',
+            'lines.*.account_id.exists' => 'Yeh khata is kaarobar mein nahi mila.',
+            'lines.*.cost_center_id.exists' => 'Yeh cost center is kaarobar mein nahi mila.',
+            'lines.min' => 'Template mein kam az kam do lines honi chahiye.',
         ]);
 
         try {
@@ -76,7 +85,7 @@ class RecurringJournalController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('accounting.recurring.show', $template)->with('success', 'Recurring journal created.');
+        return redirect()->route('accounting.recurring.show', $template)->with('success', 'Baar baar wali entry ka template ban gaya.');
     }
 
     public function show(RecurringJournal $recurring): Response
@@ -137,7 +146,7 @@ class RecurringJournalController extends Controller
             return back()->withErrors(['status' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Template paused.');
+        return back()->with('success', 'Template rok diya.');
     }
 
     public function resume(RecurringJournal $recurring, RecurringJournalService $service): RedirectResponse
@@ -148,7 +157,7 @@ class RecurringJournalController extends Controller
             return back()->withErrors(['status' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Template resumed.');
+        return back()->with('success', 'Template dobara chalu.');
     }
 
     public function destroy(RecurringJournal $recurring): RedirectResponse
@@ -156,7 +165,7 @@ class RecurringJournalController extends Controller
         $recurring->lines()->delete();
         $recurring->delete();
 
-        return redirect()->route('accounting.recurring.index')->with('success', 'Template deleted.');
+        return redirect()->route('accounting.recurring.index')->with('success', 'Template mita diya.');
     }
 
     /**
@@ -167,10 +176,10 @@ class RecurringJournalController extends Controller
         if ($result['errors']) {
             $first = $result['errors'][0];
 
-            return back()->with('success', "Generated {$result['generated']} journal(s).")
+            return back()->with('success', "{$result['generated']} entry ban gayi.")
                 ->withErrors(['run' => "{$first['template']} ({$first['date']}): {$first['message']}"]);
         }
 
-        return back()->with('success', "Generated {$result['generated']} journal(s).");
+        return back()->with('success', "{$result['generated']} entry ban gayi.");
     }
 }

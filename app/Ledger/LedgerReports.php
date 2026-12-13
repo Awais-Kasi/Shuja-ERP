@@ -3,6 +3,7 @@
 namespace App\Ledger;
 
 use App\Models\Account;
+use App\Models\FixedAsset;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,7 @@ class LedgerReports
      *
      * @return Collection<int, object>
      */
-    private function balances(?string $from, string $to)
+    private function balances(?string $from, string $to, bool $withoutYearEndClose = false)
     {
         $q = DB::table('journal_lines as jl')
             ->join('journals as j', 'j.id', '=', 'jl.journal_id')
@@ -84,6 +85,12 @@ class LedgerReports
             ->whereDate('j.entry_date', '<=', $to);
         if ($from) {
             $q->whereDate('j.entry_date', '>=', $from);
+        }
+        if ($withoutYearEndClose) {
+            // The year-end close is bookkeeping, not business: counted as activity it
+            // zeroes the closed year's income and expense (and moves the profit into
+            // Retained Earnings / financing on the cash flow).
+            JournalFilters::withoutYearEndClose($q);
         }
 
         return $q->groupBy('a.id', 'a.code', 'a.name', 'a.type', 'a.control_type')
@@ -96,7 +103,7 @@ class LedgerReports
      */
     public function incomeStatement(string $from, string $to): array
     {
-        $rows = $this->balances($from, $to);
+        $rows = $this->balances($from, $to, withoutYearEndClose: true);
         $section = fn (array $r) => ['rows' => $r, 'total' => round(array_sum(array_column($r, 'amount')), 2)];
 
         $revenue = $otherIncome = $cogs = $opex = $otherExp = [];
@@ -176,7 +183,7 @@ class LedgerReports
             }
         }
         if (abs($earningsRaw) >= 0.005) {
-            $equity[] = ['code' => '—', 'name' => 'Undistributed earnings', 'amount' => round($earningsRaw, 2)];
+            $equity[] = ['code' => '—', 'name' => 'Jama shuda munafa (Undistributed earnings)', 'amount' => round($earningsRaw, 2)];
         }
 
         $assetsT = round($assetsRaw, 2);
@@ -205,6 +212,11 @@ class LedgerReports
     public function cashFlow(string $from, string $to): array
     {
         $cashIds = Account::whereIn('control_type', ['cash', 'bank'])->pluck('id')->all();
+        // Accumulated depreciation is a non-cash contra-asset: its movement is the
+        // add-back of the depreciation charge, so it belongs with Operating — not
+        // with Investing (where its 15xx code would otherwise put it).
+        $accumIds = FixedAsset::query()->whereNotNull('accum_account_id')->distinct()->pluck('accum_account_id')
+            ->map(fn ($id) => (int) $id)->all();
 
         $opening = 0.0;
         if ($cashIds) {
@@ -216,7 +228,7 @@ class LedgerReports
         }
 
         $operating = $investing = $financing = [];
-        foreach ($this->balances($from, $to) as $r) {
+        foreach ($this->balances($from, $to, withoutYearEndClose: true) as $r) {
             if (in_array($r->id, $cashIds)) {
                 continue;
             }
@@ -226,7 +238,7 @@ class LedgerReports
             }
             $line = ['code' => $r->code, 'name' => $r->name, 'amount' => $contribution];
             $code = (string) $r->code;
-            if ($r->type === 'asset' && str_starts_with($code, '15')) {
+            if ($r->type === 'asset' && str_starts_with($code, '15') && ! in_array((int) $r->id, $accumIds, true)) {
                 $investing[] = $line;
             } elseif ($r->type === 'equity' || ($r->type === 'liability' && str_starts_with($code, '25'))) {
                 $financing[] = $line;

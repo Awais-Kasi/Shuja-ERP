@@ -2,6 +2,7 @@
 
 namespace App\Budgeting;
 
+use App\Ledger\JournalFilters;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\BudgetLine;
@@ -23,11 +24,11 @@ class BudgetService
     {
         $fy = FiscalYear::find($fiscalYearId);
         if (! $fy) {
-            throw new BudgetException('Choose a valid fiscal year.');
+            throw new BudgetException('Sahi hisaab ka saal chunein.');
         }
 
         if (Budget::where('fiscal_year_id', $fiscalYearId)->where('name', $name)->exists()) {
-            throw new BudgetException('A budget with that name already exists for this fiscal year.');
+            throw new BudgetException('Is saal ke liye is naam ka budget pehle se hai.');
         }
 
         return Budget::create([
@@ -46,7 +47,7 @@ class BudgetService
     {
         $account = Account::find($accountId);
         if (! $account || ! $account->isPostable() || ! in_array($account->type->value, ['income', 'expense'], true)) {
-            throw new BudgetException('Budgets can only target postable income or expense accounts.');
+            throw new BudgetException('Budget sirf aamdani ya kharche ke (chalu, ghair-group) khaate ka ban sakta hai.');
         }
 
         // Serialise writes to a budget on its own row so a concurrent save of the same
@@ -90,12 +91,14 @@ class BudgetService
         $byAccount = [];
         $byAccountCc = [];
         if ($accountIds) {
-            $base = DB::table('journal_lines as l')
+            // Actuals are the year's business — the year-end close (and its undo)
+            // would otherwise wipe them to zero once the year is closed.
+            $base = JournalFilters::withoutYearEndClose(DB::table('journal_lines as l')
                 ->join('journals as j', 'j.id', '=', 'l.journal_id')
                 ->where('j.status', 'posted')
                 ->whereIn('l.account_id', $accountIds)
                 ->whereDate('j.entry_date', '>=', $start)
-                ->whereDate('j.entry_date', '<=', $cutoff);
+                ->whereDate('j.entry_date', '<=', $cutoff));
 
             foreach ((clone $base)->groupBy('l.account_id')->select('l.account_id', DB::raw('SUM(l.base_debit - l.base_credit) as bal'))->get() as $r) {
                 $byAccount[(int) $r->account_id] = (float) $r->bal;

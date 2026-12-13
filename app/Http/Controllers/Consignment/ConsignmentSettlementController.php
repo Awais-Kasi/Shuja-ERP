@@ -79,52 +79,74 @@ class ConsignmentSettlementController extends Controller
                 ->whereIn('control_type', ['cash', 'bank', 'ap'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.consignment_dispatch_line_id' => ['nullable', 'integer'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.consignment_dispatch_line_id' => ['nullable', 'integer', $scoped('consignment_dispatch_lines')],
+            'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.sold_qty' => ['nullable', 'numeric', 'min:0'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0'],
             'lines.*.returned_qty' => ['nullable', 'numeric', 'min:0'],
+        ], [], [
+            'consignment_dispatch_id' => 'Dispatch',
+            'consignment_warehouse_id' => 'Agent ka godown',
+            'agent_customer_id' => 'Agent',
+            'return_warehouse_id' => 'Wapsi ka godown',
+            'settlement_date' => 'Tareekh',
+            'tax_amount' => 'Sales tax',
+            'return_freight' => 'Wapsi ka kiraya',
+            'return_freight_account_id' => 'Kiraya kis khate se',
+            'lines' => 'Maal ki lines',
+            'lines.*.consignment_dispatch_line_id' => 'Dispatch line',
+            'lines.*.item_id' => 'Maal',
+            'lines.*.sold_qty' => 'Bika',
+            'lines.*.rate' => 'Rate',
+            'lines.*.returned_qty' => 'Wapas aaya',
         ]);
 
-        $settlement = DB::transaction(function () use ($validated, $tenant) {
-            $settlement = ConsignmentSettlement::create([
-                'company_id' => $tenant->id(),
-                'consignment_dispatch_id' => $validated['consignment_dispatch_id'],
-                'consignment_warehouse_id' => $validated['consignment_warehouse_id'],
-                'agent_customer_id' => $validated['agent_customer_id'] ?? null,
-                'return_warehouse_id' => $validated['return_warehouse_id'] ?? null,
-                'settlement_date' => $validated['settlement_date'],
-                'tax_amount' => $validated['tax_amount'] ?? 0,
-                'return_freight' => $validated['return_freight'] ?? 0,
-                'return_freight_account_id' => $validated['return_freight_account_id'] ?? null,
-                'status' => 'draft',
-            ]);
-            foreach ($validated['lines'] as $line) {
-                if (($line['sold_qty'] ?? 0) <= 0 && ($line['returned_qty'] ?? 0) <= 0) {
-                    continue;
-                }
-                $settlement->lines()->create([
-                    'company_id' => $tenant->id(),
-                    'consignment_dispatch_line_id' => $line['consignment_dispatch_line_id'] ?? null,
-                    'item_id' => $line['item_id'],
-                    'sold_qty' => $line['sold_qty'] ?? 0,
-                    'rate' => $line['rate'] ?? 0,
-                    'returned_qty' => $line['returned_qty'] ?? 0,
-                ]);
-            }
-
-            return $settlement;
-        });
-
+        // Draft + posting in one transaction: a failure leaves nothing half-saved.
         try {
-            $service->post($settlement);
-        } catch (ConsignmentException|PostingException $e) {
-            $settlement->delete();
+            $settlement = DB::transaction(function () use ($validated, $tenant, $service) {
+                $settlement = $this->draft($validated, $tenant);
+                $service->post($settlement);
 
+                return $settlement;
+            });
+        } catch (ConsignmentException|InventoryException|PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('consignment.settlements.show', $settlement)->with('success', "Settlement {$settlement->number} posted.");
+        return redirect()->route('consignment.settlements.show', $settlement)->with('success', "Agent ka hisaab {$settlement->number} pakka ho gaya.");
+    }
+
+    /** @param  array<string, mixed>  $validated */
+    private function draft(array $validated, TenantManager $tenant): ConsignmentSettlement
+    {
+        $settlement = ConsignmentSettlement::create([
+            'company_id' => $tenant->id(),
+            'consignment_dispatch_id' => $validated['consignment_dispatch_id'],
+            'consignment_warehouse_id' => $validated['consignment_warehouse_id'],
+            'agent_customer_id' => $validated['agent_customer_id'] ?? null,
+            'return_warehouse_id' => $validated['return_warehouse_id'] ?? null,
+            'settlement_date' => $validated['settlement_date'],
+            'tax_amount' => $validated['tax_amount'] ?? 0,
+            'return_freight' => $validated['return_freight'] ?? 0,
+            'return_freight_account_id' => $validated['return_freight_account_id'] ?? null,
+            'memo' => $validated['memo'] ?? null,
+            'status' => 'draft',
+        ]);
+        foreach ($validated['lines'] as $line) {
+            if (($line['sold_qty'] ?? 0) <= 0 && ($line['returned_qty'] ?? 0) <= 0) {
+                continue;
+            }
+            $settlement->lines()->create([
+                'company_id' => $tenant->id(),
+                'consignment_dispatch_line_id' => $line['consignment_dispatch_line_id'] ?? null,
+                'item_id' => $line['item_id'],
+                'sold_qty' => $line['sold_qty'] ?? 0,
+                'rate' => $line['rate'] ?? 0,
+                'returned_qty' => $line['returned_qty'] ?? 0,
+            ]);
+        }
+
+        return $settlement;
     }
 
     public function reverse(ConsignmentSettlement $settlement, ConsignmentSettlementService $service): RedirectResponse
@@ -135,7 +157,7 @@ class ConsignmentSettlementController extends Controller
             return back()->withErrors(['reversal' => $e->getMessage()]);
         }
 
-        return redirect()->route('consignment.settlements.show', $settlement)->with('success', "Settlement {$settlement->number} reversed.");
+        return redirect()->route('consignment.settlements.show', $settlement)->with('success', "Agent ka hisaab {$settlement->number} wapas ho gaya.");
     }
 
     public function show(ConsignmentSettlement $settlement): Response

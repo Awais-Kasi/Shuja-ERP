@@ -57,7 +57,7 @@ export default function SalesOrdersIndex({
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-32">Number</th>
                                 <th className="w-28">Tareekh</th>
-                                <th>Customer</th>
+                                <th>Gahak</th>
                                 <th className="w-36 text-right">Raqam</th>
                                 <th className="w-24">Halat</th>
                             </tr>

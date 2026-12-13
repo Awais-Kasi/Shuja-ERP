@@ -51,17 +51,25 @@ class PayrollSettingController extends Controller
             'slabs.*.lower_bound' => ['required', 'numeric', 'gte:0'],
             'slabs.*.base_tax' => ['required', 'numeric', 'gte:0'],
             'slabs.*.rate' => ['required', 'numeric', 'gte:0', 'lte:1'],
+        ], [
+            'slabs.required' => 'Kam az kam ek tax slab chahiye.',
+            'slabs.min' => 'Kam az kam ek tax slab chahiye.',
+            'slabs.*.lower_bound.*' => 'Slab ki saalana aamdani 0 ya zyada honi chahiye.',
+            'slabs.*.base_tax.*' => 'Slab ka fixed tax 0 ya zyada hona chahiye.',
+            'slabs.*.rate.*' => 'Slab ka rate 0% se 100% ke darmiyan hona chahiye.',
+            '*_rate.*' => 'Rate 0% se 100% ke darmiyan hona chahiye.',
+            'eobi_wage_base.*' => 'EOBI ki tankhwa-had 0 ya zyada honi chahiye.',
         ]);
 
         // Slabs must start at 0 and ascend, so the calculator's "last band whose lower
         // bound is below the income" walk is well-defined.
         $slabs = collect($validated['slabs'])->sortBy('lower_bound')->values();
         if ((float) $slabs->first()['lower_bound'] > 0) {
-            return back()->withErrors(['slabs' => 'The first tax slab must start at a lower bound of 0.'])->withInput();
+            return back()->withErrors(['slabs' => 'Pehla tax slab 0 se shuru hona chahiye.'])->withInput();
         }
         $bounds = $slabs->pluck('lower_bound')->map(fn ($b) => (float) $b);
         if ($bounds->count() !== $bounds->unique()->count()) {
-            return back()->withErrors(['slabs' => 'Tax slab lower bounds must be unique.'])->withInput();
+            return back()->withErrors(['slabs' => 'Do slab ek hi aamdani se shuru nahi ho sakte.'])->withInput();
         }
 
         DB::transaction(function () use ($validated, $slabs, $tenant) {
@@ -86,6 +94,6 @@ class PayrollSettingController extends Controller
             }
         });
 
-        return back()->with('success', 'Payroll configuration saved. It applies to payroll runs created from now on.');
+        return back()->with('success', 'Tankhwa ki settings save ho gayi — yeh ab se banne wali tankhwa par lagengi.');
     }
 }

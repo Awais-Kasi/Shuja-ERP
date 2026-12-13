@@ -15,6 +15,8 @@ import { useAppMode } from '@/hooks/use-app-mode';
 import { money } from '@/lib/format';
 
 type Option = { id: number; code: string; name: string };
+/** A maal, with its saved sale price (filled in when picked). */
+type ItemOption = Option & { rate?: number };
 type PrefillLine = {
     sales_order_line_id: number;
     item_id: number;
@@ -58,7 +60,7 @@ export default function CreateInvoice({
 }: {
     customers: Option[];
     warehouses: Option[];
-    items: Option[];
+    items: ItemOption[];
     openOrders: { id: number; label: string }[];
     prefill: Prefill | null;
     today: string;
@@ -109,7 +111,29 @@ export default function CreateInvoice({
         0,
     );
     const tax = parseFloat(form.data.tax_amount) || 0;
-    const postingError = (form.errors as Record<string, string>).posting;
+    // Every message from the server, so nothing fails silently (line errors
+    // such as "lines.0.quantity" have no field of their own on screen).
+    const errors = [
+        ...new Set(Object.values(form.errors).filter(Boolean) as string[]),
+    ];
+    // Picking a maal fills its saved sale price when the rate is still empty.
+    const pickItem = (i: number, id: string) => {
+        const saved = items.find((it) => String(it.id) === id)?.rate ?? 0;
+        setLines(
+            lines.map((l, idx) =>
+                idx === i
+                    ? {
+                          ...l,
+                          item_id: id,
+                          rate:
+                              l.rate.trim() === '' && saved > 0
+                                  ? String(saved)
+                                  : l.rate,
+                      }
+                    : l,
+            ),
+        );
+    };
 
     // A one-currency business never sees the currency picker or "PKR" noise —
     // and neither does Simple mode: there the bill is always in the base
@@ -160,9 +184,13 @@ export default function CreateInvoice({
                         Bill Pakka Karein
                     </Button>
                 </div>
-                {postingError && (
+                {errors.length > 0 && (
                     <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {errors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
                     </div>
                 )}
                 {prefill && (
@@ -343,7 +371,12 @@ export default function CreateInvoice({
                                             <Select
                                                 value={line.item_id}
                                                 onValueChange={(v) =>
-                                                    update(i, 'item_id', v)
+                                                    pickItem(i, v)
+                                                }
+                                                // An order line keeps the order's maal.
+                                                disabled={
+                                                    line.sales_order_line_id !==
+                                                    ''
                                                 }
                                             >
                                                 <SelectTrigger className="w-full">

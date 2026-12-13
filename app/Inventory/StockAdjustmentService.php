@@ -2,12 +2,15 @@
 
 namespace App\Inventory;
 
+use App\Consignment\AccountResolver;
 use App\Ledger\LedgerEntry;
 use App\Ledger\LedgerLine;
 use App\Ledger\PostingEngine;
+use App\Models\Item;
 use App\Models\NumberSequence;
 use App\Models\StockAdjustment;
 use App\Models\StockLedgerEntry;
+use App\Models\Warehouse;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  */
 class StockAdjustmentService
 {
+    /** Below this a GL line is dropped (PostingEngine keeps 4 decimals). */
+    private const DUST = 0.00005;
+
     public function __construct(
         private readonly InventoryService $inventory,
         private readonly PostingEngine $posting,
@@ -44,16 +50,11 @@ class StockAdjustmentService
             // Number first, so every stock-ledger row carries the ADJ- voucher no.
             $number = $this->allocateNumber();
             $inventoryNet = [];   // account_id => net debit
-            $offsetNet = 0.0;     // net debit on the offset account
 
             foreach ($adjustment->lines as $line) {
                 $item = $line->item;
                 $warehouse = $line->warehouse;
-                $accountId = $item->inventory_account_id;
-
-                if (! $accountId) {
-                    throw new InventoryException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
-                }
+                $accountId = $this->inventoryAccount($item, $warehouse);
 
                 $meta = [
                     'posting_date' => $date,
@@ -69,40 +70,16 @@ class StockAdjustmentService
                     $this->inventory->receive($item, $warehouse, $qty, (float) $line->rate, $meta);
                     $value = round($qty * (float) $line->rate, 4);
                     $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) + $value, 4);
-                    $offsetNet = round($offsetNet - $value, 4);
                 } elseif ($qty < 0) {
                     $sle = $this->inventory->issue($item, $warehouse, abs($qty), $meta);
                     $value = abs((float) $sle->value);
                     $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) - $value, 4);
-                    $offsetNet = round($offsetNet + $value, 4);
                 }
             }
 
-            $lines = [];
-            foreach ($inventoryNet as $accountId => $net) {
-                if ($net > 0.005) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $net, "Stock durusti {$number}");
-                } elseif ($net < -0.005) {
-                    $lines[] = LedgerLine::credit((int) $accountId, -$net, "Stock durusti {$number}");
-                }
-            }
-            if ($offsetNet > 0.005) {
-                $lines[] = LedgerLine::debit($adjustment->offset_account_id, $offsetNet, "Stock durusti {$number}");
-            } elseif ($offsetNet < -0.005) {
-                $lines[] = LedgerLine::credit($adjustment->offset_account_id, -$offsetNet, "Stock durusti {$number}");
-            }
-
-            $journalId = null;
-            if (count($lines) >= 2) {
-                $journal = $this->posting->post(new LedgerEntry(
-                    entryDate: $date,
-                    lines: $lines,
-                    type: 'stock_adjustment',
-                    reference: $number,
-                    memo: $adjustment->memo ?: "Stock durusti {$number}",
-                    source: $adjustment,
-                ));
-                $journalId = $journal->id;
+            $journalId = $this->postJournal($inventoryNet, (int) $adjustment->offset_account_id, $date, 'stock_adjustment', $number,
+                $adjustment->memo ?: "Stock durusti {$number}", "Stock durusti {$number}", $adjustment);
+            if ($journalId) {
                 $this->inventory->stampJournal($adjustment, $journalId);
             }
 
@@ -122,6 +99,8 @@ class StockAdjustmentService
      * (stock that was added goes out at its current cost, stock that was taken
      * out comes back at the cost it left at) and the same "dusra khata" takes the
      * opposite side, so stock and the ledger both return to where they were.
+     * Lines are undone LAST-FIRST, so a durusti that added 10 and then took 3
+     * of the same maal undoes the 3 before taking the 10 back out.
      */
     public function cancel(StockAdjustment $adjustment): StockAdjustment
     {
@@ -143,17 +122,20 @@ class StockAdjustmentService
                 ->get()
                 ->values();
 
-            $today = now()->toDateString();
-            $inventoryNet = [];
-            $offsetNet = 0.0;
+            $moves = [];
             $moved = 0;
-            $newIds = [];
             foreach ($locked->lines as $line) {
-                $qty = (float) $line->quantity;
-                if (abs($qty) < 1e-9) {
+                if (abs((float) $line->quantity) < 1e-9) {
                     continue;
                 }
-                $sle = $original->get($moved++);
+                $moves[] = [$line, $original->get($moved++)];
+            }
+
+            $today = now()->toDateString();
+            $inventoryNet = [];
+            $newIds = [];
+            foreach (array_reverse($moves) as [$line, $sle]) {
+                $qty = (float) $line->quantity;
                 $meta = [
                     'posting_date' => $today,
                     'entry_type' => 'adjustment',
@@ -161,17 +143,16 @@ class StockAdjustmentService
                     'voucher_no' => $locked->number,
                     'remarks' => 'Stock durusti cancel',
                 ];
-                $accountId = $line->item->inventory_account_id;
+                $accountId = $this->inventoryAccount($line->item, $line->warehouse);
 
                 if ($qty > 0) {
                     // It was added — take it out again at the rate it came in at
-                    // (fails if it was already used).
+                    // (fails if it was already used). FIFO draws this line's own layer.
                     $added = $sle ? abs((float) $sle->value) : round($qty * (float) $line->rate, 4);
-                    $out = $this->inventory->issueAtCost($line->item, $line->warehouse, $qty, $added, $meta);
+                    $out = $this->inventory->issueAtCost($line->item, $line->warehouse, $qty, $added,
+                        $sle ? $meta + ['layer_sle_id' => $sle->id] : $meta);
                     array_push($newIds, ...array_map(fn ($e) => $e->id, $out['entries']));
-                    $value = $out['value'];
-                    $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) - $value, 4);
-                    $offsetNet = round($offsetNet + $value, 4);
+                    $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) - $out['value'], 4);
                 } else {
                     // It was taken out — put it back at the cost it left at.
                     $unit = $sle && abs((float) $sle->quantity) > 1e-9
@@ -179,37 +160,13 @@ class StockAdjustmentService
                         : 0.0;
                     $in = $this->inventory->receive($line->item, $line->warehouse, abs($qty), $unit, $meta);
                     $newIds[] = $in->id;
-                    $value = abs((float) $in->value);
-                    $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) + $value, 4);
-                    $offsetNet = round($offsetNet - $value, 4);
+                    $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) + abs((float) $in->value), 4);
                 }
             }
 
-            $lines = [];
-            foreach ($inventoryNet as $accountId => $net) {
-                if ($net > 0.00005) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $net, "Stock durusti {$locked->number} cancel");
-                } elseif ($net < -0.00005) {
-                    $lines[] = LedgerLine::credit((int) $accountId, -$net, "Stock durusti {$locked->number} cancel");
-                }
-            }
-            if ($offsetNet > 0.00005) {
-                $lines[] = LedgerLine::debit($locked->offset_account_id, $offsetNet, "Stock durusti {$locked->number} cancel");
-            } elseif ($offsetNet < -0.00005) {
-                $lines[] = LedgerLine::credit($locked->offset_account_id, -$offsetNet, "Stock durusti {$locked->number} cancel");
-            }
-
-            $journalId = null;
-            if (count($lines) >= 2) {
-                $journal = $this->posting->post(new LedgerEntry(
-                    entryDate: $today,
-                    lines: $lines,
-                    type: 'stock_adjustment_cancel',
-                    reference: $locked->number,
-                    memo: "Stock durusti {$locked->number} cancel",
-                    source: $locked,
-                ));
-                $journalId = $journal->id;
+            $journalId = $this->postJournal($inventoryNet, (int) $locked->offset_account_id, $today, 'stock_adjustment_cancel',
+                (string) $locked->number, "Stock durusti {$locked->number} cancel", "Stock durusti {$locked->number} cancel", $locked);
+            if ($journalId) {
                 StockLedgerEntry::whereIn('id', $newIds)->update(['journal_id' => $journalId]);
             }
 
@@ -218,6 +175,53 @@ class StockAdjustmentService
 
             return $adjustment;
         });
+    }
+
+    /**
+     * One journal: each inventory account's net against the offset account. The
+     * offset is the exact opposite of the lines actually emitted, so a dust-sized
+     * line can never unbalance the voucher. Null when nothing needs booking.
+     *
+     * @param  array<int|string, float>  $inventoryNet  account_id => net debit
+     */
+    private function postJournal(array $inventoryNet, int $offsetAccountId, string $date, string $type, string $reference, string $memo, string $description, StockAdjustment $source): ?int
+    {
+        $lines = [];
+        $emitted = 0.0;
+        foreach ($inventoryNet as $accountId => $net) {
+            if ($net > self::DUST) {
+                $lines[] = LedgerLine::debit((int) $accountId, $net, $description);
+                $emitted = round($emitted + $net, 4);
+            } elseif ($net < -self::DUST) {
+                $lines[] = LedgerLine::credit((int) $accountId, -$net, $description);
+                $emitted = round($emitted + $net, 4);
+            }
+        }
+        if ($emitted > self::DUST) {
+            $lines[] = LedgerLine::credit($offsetAccountId, $emitted, $description);
+        } elseif ($emitted < -self::DUST) {
+            $lines[] = LedgerLine::debit($offsetAccountId, -$emitted, $description);
+        }
+
+        if (count($lines) < 2) {
+            return null;
+        }
+
+        return $this->posting->post(new LedgerEntry(
+            entryDate: $date,
+            lines: $lines,
+            type: $type,
+            reference: $reference,
+            memo: $memo,
+            source: $source,
+        ))->id;
+    }
+
+    /** The GL account this godown's stock of this maal sits on (godown override first). */
+    private function inventoryAccount(Item $item, Warehouse $warehouse): int
+    {
+        return AccountResolver::find($item, $warehouse)
+            ?? throw new InventoryException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
     }
 
     private function allocateNumber(): string

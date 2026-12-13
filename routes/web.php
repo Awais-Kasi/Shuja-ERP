@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Banking\BankReconciliationController;
+use App\Http\Controllers\Banking\MoneyAccountController;
 use App\Http\Controllers\Budgeting\BudgetController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\Consignment\ConsignmentDispatchController;
@@ -110,9 +111,15 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
     // One-screen business expense ("Nai Kharcha") — posts a balanced journal behind the scenes.
     Route::get('expense', [ExpenseController::class, 'create'])->middleware('can:purchase.payment.manage')->name('expense.create');
     Route::post('expense', [ExpenseController::class, 'store'])->middleware('can:purchase.payment.manage')->name('expense.store');
+    Route::post('expense/heads', [ExpenseController::class, 'headStore'])->middleware('can:purchase.payment.manage')->name('expense.heads.store');
     // "Saare Kharchay" — the list of Nai Kharcha entries, each with an undo.
     Route::get('expenses', [ExpenseController::class, 'index'])->middleware('can:purchase.payment.manage')->name('expense.index');
     Route::post('expenses/{journal}/reverse', [ExpenseController::class, 'reverse'])->middleware('can:purchase.payment.manage')->name('expense.reverse');
+    // "Bank aur Cash Khate" — the owner's own bank accounts / cash boxes.
+    Route::get('bank-accounts', [MoneyAccountController::class, 'index'])->middleware('can:accounting.account.view')->name('bank-accounts.index');
+    Route::post('bank-accounts', [MoneyAccountController::class, 'store'])->middleware('can:accounting.account.manage')->name('bank-accounts.store');
+    Route::post('bank-accounts/quick', [MoneyAccountController::class, 'quickStore'])->middleware('can:accounting.account.manage')->name('bank-accounts.quick');
+    Route::put('bank-accounts/{account}', [MoneyAccountController::class, 'update'])->middleware('can:accounting.account.manage')->name('bank-accounts.update');
     Route::get('search', [SearchController::class, 'index'])->name('search');
 
     // Active-company switching
@@ -410,6 +417,7 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
         Route::get('payroll/{run}/payslip/{payslip}', [PayrollRunController::class, 'payslip'])->middleware('can:hr.payroll.run')->name('payroll.payslip');
         Route::post('payroll/{run}/post', [PayrollRunController::class, 'post'])->middleware('can:hr.payroll.run')->name('payroll.post');
         Route::post('payroll/{run}/reverse', [PayrollRunController::class, 'reverse'])->middleware('can:hr.payroll.run')->name('payroll.reverse');
+        Route::delete('payroll/{run}', [PayrollRunController::class, 'destroy'])->middleware('can:hr.payroll.run')->name('payroll.destroy');
         Route::post('payroll/{run}/pay', [PayrollRunController::class, 'pay'])->middleware('can:hr.payroll.pay')->name('payroll.pay');
         Route::post('payroll-payments/{payment}/reverse', [PayrollRunController::class, 'reversePayment'])->middleware('can:hr.payroll.pay')->name('payroll.payments.reverse');
 

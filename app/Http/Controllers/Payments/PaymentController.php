@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\PurchaseBill;
 use App\Models\SalesInvoice;
 use App\Models\Supplier;
+use App\Payments\AdvanceApplier;
 use App\Payments\PaymentException;
 use App\Payments\PaymentService;
 use App\Support\Tenancy\TenantManager;
@@ -275,9 +276,24 @@ class PaymentController extends Controller
             return back()->withErrors(['reversal' => $e->getMessage()]);
         }
 
+        // Bills this money paid are open again — any other advance now pays them.
+        $this->settleParty($payment);
+
         return back()->with('success', $settledBills
             ? 'Entry wapas ho gayi — bills dobara khul gaye.'
             : 'Entry wapas ho gayi.');
+    }
+
+    /** Re-balance the party's open bills against their advances (see AdvanceApplier). */
+    private function settleParty(Payment $payment): void
+    {
+        $party = $payment->party()->first();
+
+        if ($party instanceof Customer) {
+            app(AdvanceApplier::class)->settleCustomer($party);
+        } elseif ($party instanceof Supplier) {
+            app(AdvanceApplier::class)->settleSupplier($party);
+        }
     }
 
     /**

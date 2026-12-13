@@ -12,6 +12,7 @@ use App\Models\AccountingPeriod;
 use App\Models\Company;
 use App\Models\ExchangeRate;
 use App\Models\FiscalYear;
+use App\Models\Supplier;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class FxRevaluationTest extends TestCase
     use RefreshDatabase;
 
     private Company $company;
+
+    private Supplier $supplier;
 
     protected function setUp(): void
     {
@@ -39,6 +42,8 @@ class FxRevaluationTest extends TestCase
         ] as [$code, $name, $type, $control]) {
             Account::create(['company_id' => $this->company->id, 'code' => $code, 'name' => $name, 'type' => $type, 'control_type' => $control]);
         }
+
+        $this->supplier = Supplier::create(['company_id' => $this->company->id, 'code' => 'S1', 'name' => 'USD Supplier']);
     }
 
     private function acct(string $code): int
@@ -57,11 +62,23 @@ class FxRevaluationTest extends TestCase
         app(PostingEngine::class)->post(new LedgerEntry(
             entryDate: $date,
             lines: [
-                new LedgerLine(accountId: $debit, debit: $amount, currency: $ccy, fxRate: $rate),
-                new LedgerLine(accountId: $credit, credit: $amount, currency: $ccy, fxRate: $rate),
+                new LedgerLine(...['accountId' => $debit, 'debit' => $amount, 'currency' => $ccy, 'fxRate' => $rate, ...$this->party($debit)]),
+                new LedgerLine(...['accountId' => $credit, 'credit' => $amount, 'currency' => $ccy, 'fxRate' => $rate, ...$this->party($credit)]),
             ],
             type: 'manual',
         ));
+    }
+
+    /**
+     * A payable (AP) line names its supplier (PostingEngine rule).
+     *
+     * @return array{partyType?: string, partyId?: int}
+     */
+    private function party(int $accountId): array
+    {
+        return $accountId === $this->acct('2110')
+            ? ['partyType' => $this->supplier->getMorphClass(), 'partyId' => $this->supplier->id]
+            : [];
     }
 
     private function gl(string $code): float

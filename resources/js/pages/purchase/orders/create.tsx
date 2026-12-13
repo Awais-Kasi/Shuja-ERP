@@ -62,8 +62,21 @@ export default function CreateOrder({
         0,
     );
 
+    // Supplier shows its own line; everything else goes in the red box.
+    const boxErrors = Object.entries(form.errors as Record<string, string>)
+        .filter(([key, msg]) => msg && key !== 'supplier_id')
+        .map(([, msg]) => msg);
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // transform() returns nothing — call it on its own, then post.
+        form.transform((data) => ({
+            ...data,
+            // Rows left empty (no maal or no tadaad) are not sent.
+            lines: data.lines.filter(
+                (l) => l.item_id && (parseFloat(l.quantity) || 0) > 0,
+            ),
+        }));
         form.post('/purchase/orders');
     };
 
@@ -82,6 +95,15 @@ export default function CreateOrder({
                         Order Banayein
                     </Button>
                 </div>
+                {boxErrors.length > 0 && (
+                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {boxErrors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
                         <Label>Supplier</Label>

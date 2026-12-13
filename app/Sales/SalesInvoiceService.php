@@ -2,6 +2,7 @@
 
 namespace App\Sales;
 
+use App\Consignment\AccountResolver;
 use App\Inventory\InventoryService;
 use App\Ledger\LedgerEntry;
 use App\Ledger\LedgerLine;
@@ -9,6 +10,7 @@ use App\Ledger\PostingEngine;
 use App\Models\Account;
 use App\Models\NumberSequence;
 use App\Models\SalesInvoice;
+use App\Models\SalesOrder;
 use App\Models\SalesOrderLine;
 use App\Models\StockLedgerEntry;
 use App\Payments\AdvanceApplier;
@@ -72,10 +74,37 @@ class SalesInvoiceService
             $subtotal = 0.0;
             $cogsTotal = 0.0;
 
+            $this->checkOrderLines($invoice);
+
             foreach ($invoice->lines as $line) {
                 $item = $line->item;
-                if (! $item->inventory_account_id) {
+                $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
+                if (! $revenueAccount) {
+                    throw new SalesException("{$item->name} ka bikri khata set nahi (ya 4100) — admin se rabta karein.");
+                }
+                $amount = round((float) $line->amount, 4);
+                $subtotal = round($subtotal + $amount, 4);
+                $revenueByAccount[$revenueAccount] = round(($revenueByAccount[$revenueAccount] ?? 0) + $amount, 4);
+
+                if ($line->sales_order_line_id) {
+                    SalesOrderLine::whereKey($line->sales_order_line_id)->increment('delivered_qty', (float) $line->quantity);
+                }
+
+                // A service (kiraya, mazdoori, printing…) has no stock: revenue only.
+                if (! $item->tracks_inventory) {
+                    $line->update(['cost' => 0]);
+
+                    continue;
+                }
+
+                // The godown's own stock khata wins (agent / transit godowns).
+                $invAccount = AccountResolver::find($item, $invoice->warehouse);
+                if (! $invAccount) {
                     throw new SalesException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
+                }
+                $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
+                if (! $cogsAccount) {
+                    throw new SalesException("{$item->name} ka laagat khata set nahi (ya 5100) — admin se rabta karein.");
                 }
 
                 // Relieve stock at valued cost.
@@ -92,21 +121,8 @@ class SalesInvoiceService
                 // COGS and re-stock at exactly the cost that left.
                 $line->update(['cost' => round($cost, 4)]);
 
-                $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
-                $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
-                if (! $revenueAccount || ! $cogsAccount) {
-                    throw new SalesException("{$item->name} ke bikri / laagat ke khate set nahi (ya 4100/5100) — admin se rabta karein.");
-                }
-
-                $amount = round((float) $line->amount, 4);
-                $subtotal = round($subtotal + $amount, 4);
-                $revenueByAccount[$revenueAccount] = round(($revenueByAccount[$revenueAccount] ?? 0) + $amount, 4);
                 $cogsByAccount[$cogsAccount] = round(($cogsByAccount[$cogsAccount] ?? 0) + $cost, 4);
-                $inventoryByAccount[$item->inventory_account_id] = round(($inventoryByAccount[$item->inventory_account_id] ?? 0) + $cost, 4);
-
-                if ($line->sales_order_line_id) {
-                    SalesOrderLine::whereKey($line->sales_order_line_id)->increment('delivered_qty', (float) $line->quantity);
-                }
+                $inventoryByAccount[$invAccount] = round(($inventoryByAccount[$invAccount] ?? 0) + $cost, 4);
             }
 
             $tax = round((float) $invoice->tax_amount, 4);
@@ -156,9 +172,15 @@ class SalesInvoiceService
 
             $this->inventory->stampJournal($invoice, $journal->id);
 
+            // No "Paisa dene ki tareekh" typed: the gahak's own "Udhaar ke din" decide it.
+            $terms = (int) $invoice->customer->payment_terms_days;
+            $dueDate = $invoice->due_date?->toDateString()
+                ?? ($terms > 0 ? $invoice->invoice_date->copy()->addDays($terms)->toDateString() : null);
+
             $invoice->update([
                 'number' => $number,
                 'status' => 'posted',
+                'due_date' => $dueDate,
                 'subtotal' => $subtotal,
                 'tax_amount' => $tax,
                 'total' => $total,
@@ -213,6 +235,14 @@ class SalesInvoiceService
                 if ($qty <= 0) {
                     continue;
                 }
+                if ($line->sales_order_line_id) {
+                    $orderLine = SalesOrderLine::whereKey($line->sales_order_line_id)->lockForUpdate()->first();
+                    $orderLine?->update(['delivered_qty' => round(max(0, (float) $orderLine->delivered_qty - $qty), 4)]);
+                }
+                // A service line moved no stock, so nothing comes back.
+                if (! $line->item->tracks_inventory) {
+                    continue;
+                }
                 // Back into stock at exactly the cost the sale took out.
                 $sleIds[] = $this->inventory->receive($line->item, $locked->warehouse, $qty, round((float) $line->cost / $qty, 6), [
                     'posting_date' => $today,
@@ -221,11 +251,6 @@ class SalesInvoiceService
                     'voucher_no' => $locked->number,
                     'remarks' => 'Bill cancel — maal wapas stock mein',
                 ])->id;
-
-                if ($line->sales_order_line_id) {
-                    $orderLine = SalesOrderLine::whereKey($line->sales_order_line_id)->lockForUpdate()->first();
-                    $orderLine?->update(['delivered_qty' => round(max(0, (float) $orderLine->delivered_qty - $qty), 4)]);
-                }
             }
 
             $reversal = $this->posting->reverse($locked->journal()->firstOrFail(), $today);
@@ -241,6 +266,40 @@ class SalesInvoiceService
 
             return $money;
         });
+    }
+
+    /**
+     * A bill made from a Bikri Order may only tick off THAT order's lines, for
+     * the same maal, and never more than is still to be delivered — otherwise
+     * the order would show goods as delivered that never left.
+     */
+    private function checkOrderLines(SalesInvoice $invoice): void
+    {
+        $order = $invoice->sales_order_id ? SalesOrder::find($invoice->sales_order_id) : null;
+        if ($invoice->sales_order_id && (! $order || (int) $order->customer_id !== (int) $invoice->customer_id)) {
+            throw new SalesException('Yeh bikri order is gahak ka nahi — sahi order chunein.');
+        }
+
+        $taking = [];
+        foreach ($invoice->lines as $line) {
+            if (! $line->sales_order_line_id) {
+                continue;
+            }
+            $orderLine = SalesOrderLine::whereKey($line->sales_order_line_id)->lockForUpdate()->first();
+            if (! $order || ! $orderLine || (int) $orderLine->sales_order_id !== (int) $order->id) {
+                throw new SalesException('Bill ki koi line is bikri order ki nahi — order se bill dobara banayein.');
+            }
+            if ((int) $orderLine->item_id !== (int) $line->item_id) {
+                throw new SalesException("{$line->item->name} is order line ka maal nahi — order wali line ka maal na badlein; doosra maal \"Aur Maal\" se alag line mein daalein.");
+            }
+
+            $taking[$orderLine->id] = round(($taking[$orderLine->id] ?? 0) + (float) $line->quantity, 4);
+            $left = round((float) $orderLine->quantity - (float) $orderLine->delivered_qty, 4);
+            if ($taking[$orderLine->id] - $left > 1e-4) {
+                $shown = rtrim(rtrim(number_format(max(0, $left), 4, '.', ''), '0'), '.');
+                throw new SalesException("{$line->item->name}: order mein sirf {$shown} baqi hai — zyada maal \"Aur Maal\" se alag line mein daalein.");
+            }
+        }
     }
 
     private function syncSalesOrderStatus(SalesInvoice $invoice): void

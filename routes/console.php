@@ -15,3 +15,8 @@ Schedule::command('backup:database')->dailyAt('02:00')->withoutOverlapping();
 // Open the next accounting year a month before it starts (posting also opens it
 // on demand, so this is a convenience, not a requirement).
 Schedule::command('fiscal:open-next-year')->dailyAt('01:30')->withoutOverlapping();
+
+// Post the recurring journals (rent, salaries, ...) that have fallen due, so a
+// template runs by itself even if nobody opens the Recurring screen. After the
+// fiscal-year job, so a new year's first run finds its year open.
+Schedule::command('recurring:run')->dailyAt('01:45')->withoutOverlapping();

@@ -143,15 +143,15 @@ export default function CashFlow({
                     <table className="w-full max-w-3xl text-sm">
                         <tbody className="divide-y divide-transparent">
                             <SectionBlock
-                                title="Operating"
+                                title="Kaarobar se (Operating)"
                                 section={report.operating}
                             />
                             <SectionBlock
-                                title="Investing"
+                                title="Machine / asaase (Investing)"
                                 section={report.investing}
                             />
                             <SectionBlock
-                                title="Financing"
+                                title="Sarmaya aur qarz (Financing)"
                                 section={report.financing}
                             />
                             <tr className="border-t-2 font-bold [&>td]:px-4 [&>td]:py-2.5">

@@ -21,14 +21,14 @@ class OperationalReportController extends Controller
 
     public function agedReceivables(Request $request, AgingReports $reports): Response
     {
-        $asOf = $request->date('as_of')?->toDateString() ?? now()->toDateString();
+        $asOf = $this->dateFilter($request, 'as_of') ?? now()->toDateString();
 
         return Inertia::render('reports/aged-receivables', ['report' => $reports->receivables($asOf)]);
     }
 
     public function agedPayables(Request $request, AgingReports $reports): Response
     {
-        $asOf = $request->date('as_of')?->toDateString() ?? now()->toDateString();
+        $asOf = $this->dateFilter($request, 'as_of') ?? now()->toDateString();
 
         return Inertia::render('reports/aged-payables', ['report' => $reports->payables($asOf)]);
     }
@@ -46,19 +46,33 @@ class OperationalReportController extends Controller
 
     public function stockAging(Request $request, InventoryReports $reports): Response
     {
-        $asOf = $request->date('as_of')?->toDateString() ?? now()->toDateString();
+        $asOf = $this->dateFilter($request, 'as_of') ?? now()->toDateString();
 
         return Inertia::render('reports/stock-aging', ['report' => $reports->aging($asOf)]);
     }
 
     public function salesTax(Request $request, TaxReports $reports): Response
     {
-        $from = $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString();
-        $to = $request->date('to')?->toDateString() ?? now()->endOfMonth()->toDateString();
+        $from = $this->dateFilter($request, 'from') ?? now()->startOfMonth()->toDateString();
+        $to = $this->dateFilter($request, 'to') ?? now()->endOfMonth()->toDateString();
 
         return Inertia::render('reports/sales-tax', [
             'report' => $reports->salesTax($from, $to),
             'filters' => ['from' => $from, 'to' => $to],
         ]);
+    }
+
+    /**
+     * A real Y-m-d date from the query string, or null when missing / garbled — a
+     * typed or half-edited URL must show the report, never a crash page.
+     */
+    private function dateFilter(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+        if (! is_string($value) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return null;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 }

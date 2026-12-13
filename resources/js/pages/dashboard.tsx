@@ -77,7 +77,7 @@ type DashboardProps = {
         payables: number;
         inventory: number;
         input_tax: number;
-    };
+    } | null;
     stats: {
         members: number;
         currencies: number;
@@ -90,7 +90,13 @@ type DashboardProps = {
         items: number;
         employees: number;
     };
-    today: { sales: number; cash_in: number; expenses: number };
+    /** Money figures: null when the user may not open the reports. */
+    today: {
+        sales: number;
+        cogs: number;
+        cash_in: number;
+        expenses: number;
+    } | null;
     trend: Trend[];
     recent: RecentRow[];
     topItems: TopItem[];
@@ -98,7 +104,7 @@ type DashboardProps = {
     receivables: Party[];
     payables: Party[];
     payroll: Payroll;
-    tankhwa: Tankhwa;
+    tankhwa: Tankhwa | null;
     fiscalYear: {
         name: string;
         starts_on: string;
@@ -192,6 +198,8 @@ type Tile = {
     icon: LucideIcon;
     from: string;
     to: string;
+    /** Left out in Aasaan (simple) mode. */
+    poora?: boolean;
 };
 type Module = {
     title: string;
@@ -339,55 +347,61 @@ export default function Dashboard({
 
     // The Tankhwa card replaces the payroll-run card in Aasaan mode (Tankhwa Dein
     // never creates a payroll run), and also whenever no payroll run exists yet.
-    const showTankhwa = simple || !payroll;
+    const showTankhwa = tankhwa !== null && (simple || !payroll);
+    const seeMoney = can('accounting.report.view');
 
-    const tiles: Tile[] = [
-        {
-            label: 'Naqdi (Cash)',
-            value: kpis.cash,
-            icon: Wallet,
-            from: '#10b981',
-            to: '#0f766e',
-        },
-        {
-            label: 'Bank Mein',
-            value: kpis.bank,
-            icon: Landmark,
-            from: '#0ea5e9',
-            to: '#2563eb',
-        },
-        {
-            label: 'Lena Hai',
-            value: kpis.receivables,
-            icon: ArrowDownLeft,
-            from: '#8b5cf6',
-            to: '#6d28d9',
-        },
-        {
-            label: 'Dena Hai',
-            value: kpis.payables,
-            icon: ArrowUpRight,
-            from: '#f43f5e',
-            to: '#be185d',
-        },
-        {
-            label: 'Maal (Stock)',
-            value: kpis.inventory,
-            icon: Boxes,
-            from: '#f59e0b',
-            to: '#c2410c',
-        },
-        {
-            label: 'Net Tax',
-            value: kpis.input_tax,
-            icon: Percent,
-            from: '#06b6d4',
-            to: '#0d9488',
-        },
-    ];
-    const shownTiles = tiles.filter(
-        (t) => !(simple && t.label === 'Net Tax'),
-    );
+    const tiles: Tile[] = !kpis
+        ? []
+        : [
+              {
+                  label: 'Naqdi (Cash)',
+                  value: kpis.cash,
+                  icon: Wallet,
+                  from: '#10b981',
+                  to: '#0f766e',
+              },
+              {
+                  label: 'Bank Mein',
+                  value: kpis.bank,
+                  icon: Landmark,
+                  from: '#0ea5e9',
+                  to: '#2563eb',
+              },
+              {
+                  label: 'Lena Hai',
+                  value: kpis.receivables,
+                  icon: ArrowDownLeft,
+                  from: '#8b5cf6',
+                  to: '#6d28d9',
+              },
+              {
+                  label: 'Dena Hai',
+                  value: kpis.payables,
+                  icon: ArrowUpRight,
+                  from: '#f43f5e',
+                  to: '#be185d',
+              },
+              {
+                  label: 'Maal (Stock)',
+                  value: kpis.inventory,
+                  icon: Boxes,
+                  from: '#f59e0b',
+                  to: '#c2410c',
+              },
+              {
+                  // Input tax less output tax: plus = tax wapas lena, minus = tax dena hai.
+                  label:
+                      kpis.input_tax >= 0
+                          ? 'Tax wapas lena (Net Tax)'
+                          : 'Tax dena hai (Net Tax)',
+                  value: Math.abs(kpis.input_tax),
+                  icon: Percent,
+                  from: '#06b6d4',
+                  to: '#0d9488',
+                  poora: true,
+              },
+          ];
+    const shownTiles = tiles.filter((t) => !(simple && t.poora));
 
     const chips: Chip[] = [
         {
@@ -607,43 +621,51 @@ export default function Dashboard({
                 {/* Aaj — today's headline figures (the owner's main daily question).
                     One row each until there is room for three wide boxes, so a full
                     figure like 3,45,000.00 always fits (phone, or beside the menu). */}
-                <div
-                    className="dash-anim grid gap-2 lg:grid-cols-3 lg:gap-3"
-                    style={{ animation: 'dashRise .5s ease-out .09s both' }}
-                >
-                    {[
-                        {
-                            label: 'Aaj ki Bikri',
-                            value: today.sales,
-                            color: '#10b981',
-                        },
-                        {
-                            label: 'Aaj Paisa Aaya',
-                            value: today.cash_in,
-                            color: '#0ea5e9',
-                        },
-                        {
-                            label: 'Aaj Kharcha',
-                            value: today.expenses,
-                            color: '#f43f5e',
-                        },
-                    ].map((t) => (
-                        <div
-                            key={t.label}
-                            className="bg-card flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-sm lg:block lg:p-4"
-                        >
-                            <div className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                                {t.label}
-                            </div>
+                {today && (
+                    <div
+                        className="dash-anim grid gap-2 lg:grid-cols-2 lg:gap-3 2xl:grid-cols-4"
+                        style={{ animation: 'dashRise .5s ease-out .09s both' }}
+                    >
+                        {[
+                            {
+                                label: 'Aaj ki Bikri',
+                                value: today.sales,
+                                color: '#10b981',
+                            },
+                            {
+                                // Cost of the goods sold today — not Kharcha.
+                                label: 'Maal ki Laagat',
+                                value: today.cogs,
+                                color: '#a855f7',
+                            },
+                            {
+                                label: 'Aaj Paisa Aaya',
+                                value: today.cash_in,
+                                color: '#0ea5e9',
+                            },
+                            {
+                                label: 'Aaj Kharcha',
+                                value: today.expenses,
+                                color: '#f43f5e',
+                            },
+                        ].map((t) => (
                             <div
-                                className="font-mono text-lg font-bold tabular-nums sm:text-xl lg:mt-1 lg:text-2xl"
-                                style={{ color: t.color }}
+                                key={t.label}
+                                className="bg-card flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-sm lg:block lg:p-4"
                             >
-                                {money(t.value)}
+                                <div className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                                    {t.label}
+                                </div>
+                                <div
+                                    className="font-mono text-lg font-bold tabular-nums sm:text-xl lg:mt-1 lg:text-2xl"
+                                    style={{ color: t.color }}
+                                >
+                                    {money(t.value)}
+                                </div>
                             </div>
-                        </div>
-                    ))}
-                </div>
+                        ))}
+                    </div>
+                )}
 
                 {/* Low-stock alert — "ye maal khatam ho raha hai" */}
                 {lowStock.length > 0 && (
@@ -753,187 +775,215 @@ export default function Dashboard({
                     })}
                 </div>
 
-                {/* Chart + net position — Poora mode only */}
-                {!simple && (
-                <div className="grid gap-4 lg:grid-cols-3">
-                    <div
-                        className="dash-anim lg:col-span-2"
-                        style={{ animation: 'dashRise .5s ease-out .25s both' }}
-                    >
-                        <TrendChart data={trend} currency={currency} />
-                    </div>
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .3s both' }}
-                    >
-                        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
-                            <BarChart3 className="size-4 text-indigo-500" /> Net
-                            Position
+                {/* Chart + net position — Poora mode only, for whoever sees the money */}
+                {!simple && kpis && (
+                    <div className="grid gap-4 lg:grid-cols-3">
+                        <div
+                            className="dash-anim lg:col-span-2"
+                            style={{
+                                animation: 'dashRise .5s ease-out .25s both',
+                            }}
+                        >
+                            <TrendChart data={trend} currency={currency} />
                         </div>
-                        <dl className="space-y-3 text-sm">
-                            <PositionRow
-                                label="Liquid (cash + bank)"
-                                value={kpis.cash + kpis.bank}
-                                currency={currency}
-                                accent="#10b981"
-                            />
-                            <PositionRow
-                                label="Inventory on hand"
-                                value={kpis.inventory}
-                                currency={currency}
-                                accent="#f59e0b"
-                            />
-                            <PositionRow
-                                label="Owed by customers"
-                                value={kpis.receivables}
-                                currency={currency}
-                                accent="#8b5cf6"
-                            />
-                            <PositionRow
-                                label="Owed to suppliers"
-                                value={kpis.payables}
-                                currency={currency}
-                                accent="#f43f5e"
-                                negative
-                            />
-                        </dl>
-                        <div className="mt-4 flex items-center justify-between border-t pt-3">
-                            <span className="text-muted-foreground text-sm">
-                                Working capital
-                            </span>
-                            <span className="font-mono text-lg font-bold tabular-nums">
-                                {money(
-                                    kpis.cash +
-                                        kpis.bank +
-                                        kpis.inventory +
-                                        kpis.receivables -
-                                        kpis.payables,
-                                )}
-                            </span>
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .3s both',
+                            }}
+                        >
+                            <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
+                                <BarChart3 className="size-4 text-indigo-500" />{' '}
+                                Net Position
+                            </div>
+                            <dl className="space-y-3 text-sm">
+                                <PositionRow
+                                    label="Liquid (cash + bank)"
+                                    value={kpis.cash + kpis.bank}
+                                    currency={currency}
+                                    accent="#10b981"
+                                />
+                                <PositionRow
+                                    label="Inventory on hand"
+                                    value={kpis.inventory}
+                                    currency={currency}
+                                    accent="#f59e0b"
+                                />
+                                <PositionRow
+                                    label="Owed by customers"
+                                    value={kpis.receivables}
+                                    currency={currency}
+                                    accent="#8b5cf6"
+                                />
+                                <PositionRow
+                                    label="Owed to suppliers"
+                                    value={kpis.payables}
+                                    currency={currency}
+                                    accent="#f43f5e"
+                                    negative
+                                />
+                            </dl>
+                            <div className="mt-4 flex items-center justify-between border-t pt-3">
+                                <span className="text-muted-foreground text-sm">
+                                    Working capital
+                                </span>
+                                <span className="font-mono text-lg font-bold tabular-nums">
+                                    {money(
+                                        kpis.cash +
+                                            kpis.bank +
+                                            kpis.inventory +
+                                            kpis.receivables -
+                                            kpis.payables,
+                                    )}
+                                </span>
+                            </div>
                         </div>
                     </div>
-                </div>
                 )}
 
-                {/* Recent activity + top items */}
+                {/* Recent activity + top items — each for whoever may see the amounts */}
                 <div className="grid gap-4 lg:grid-cols-2">
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .35s both' }}
-                    >
-                        <div className="mb-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-sm font-semibold">
-                                <FileText className="size-4 text-indigo-500" />{' '}
-                                Haal hi ke Kaam
+                    {(seeMoney || can('accounting.journal.view')) && (
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .35s both',
+                            }}
+                        >
+                            <div className="mb-4 flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-sm font-semibold">
+                                    <FileText className="size-4 text-indigo-500" />{' '}
+                                    Haal hi ke Kaam
+                                </div>
+                                {can('accounting.report.view') && (
+                                    <CardLink href="/day-book">
+                                        Sab dekhein
+                                    </CardLink>
+                                )}
                             </div>
-                            {can('accounting.report.view') && (
-                                <CardLink href="/day-book">Sab dekhein</CardLink>
-                            )}
-                        </div>
-                        <div className="divide-y">
-                            {recent.length === 0 && (
-                                <p className="text-muted-foreground py-6 text-center text-sm">
-                                    Abhi koi entry nahi hui.
-                                </p>
-                            )}
-                            {recent.map((r) => {
-                                const href = recentHref(r);
-                                const inner = (
-                                    <>
-                                        <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                                                    {journalTypeLabel(r.type)}
-                                                </span>
-                                                <span className="text-muted-foreground font-mono text-xs">
-                                                    {r.number ?? '—'}
-                                                </span>
+                            <div className="divide-y">
+                                {recent.length === 0 && (
+                                    <p className="text-muted-foreground py-6 text-center text-sm">
+                                        Abhi koi entry nahi hui.
+                                    </p>
+                                )}
+                                {recent.map((r) => {
+                                    const href = recentHref(r);
+                                    const inner = (
+                                        <>
+                                            <div className="min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                                                        {journalTypeLabel(
+                                                            r.type,
+                                                        )}
+                                                    </span>
+                                                    <span className="text-muted-foreground font-mono text-xs">
+                                                        {r.number ?? '—'}
+                                                    </span>
+                                                </div>
+                                                <div className="text-muted-foreground mt-0.5 truncate text-xs">
+                                                    {r.memo ?? '—'} · {r.date}
+                                                </div>
                                             </div>
-                                            <div className="text-muted-foreground mt-0.5 truncate text-xs">
-                                                {r.memo ?? '—'} · {r.date}
-                                            </div>
+                                            <span className="ml-3 flex shrink-0 items-center gap-1 font-mono text-sm font-semibold tabular-nums">
+                                                {money(r.amount)}
+                                                {href && (
+                                                    <ChevronRight className="text-muted-foreground size-4" />
+                                                )}
+                                            </span>
+                                        </>
+                                    );
+                                    return href ? (
+                                        <Link
+                                            key={r.id}
+                                            href={href}
+                                            className="hover:bg-muted/50 -mx-2 flex items-center justify-between rounded-lg px-2 py-2.5"
+                                        >
+                                            {inner}
+                                        </Link>
+                                    ) : (
+                                        <div
+                                            key={r.id}
+                                            className="flex items-center justify-between py-2.5"
+                                        >
+                                            {inner}
                                         </div>
-                                        <span className="ml-3 flex shrink-0 items-center gap-1 font-mono text-sm font-semibold tabular-nums">
-                                            {money(r.amount)}
-                                            {href && (
-                                                <ChevronRight className="text-muted-foreground size-4" />
-                                            )}
-                                        </span>
-                                    </>
-                                );
-                                return href ? (
-                                    <Link
-                                        key={r.id}
-                                        href={href}
-                                        className="hover:bg-muted/50 -mx-2 flex items-center justify-between rounded-lg px-2 py-2.5"
-                                    >
-                                        {inner}
-                                    </Link>
-                                ) : (
-                                    <div
-                                        key={r.id}
-                                        className="flex items-center justify-between py-2.5"
-                                    >
-                                        {inner}
-                                    </div>
-                                );
-                            })}
+                                    );
+                                })}
+                            </div>
                         </div>
-                    </div>
+                    )}
 
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .4s both' }}
-                    >
-                        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
-                            <Trophy className="size-4 text-amber-500" /> Sab se
-                            qeemti Maal
+                    {(seeMoney || can('inventory.valuation.view')) && (
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .4s both',
+                            }}
+                        >
+                            <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
+                                <Trophy className="size-4 text-amber-500" /> Sab
+                                se qeemti Maal
+                            </div>
+                            <TopItems items={topItems} />
                         </div>
-                        <TopItems items={topItems} />
-                    </div>
+                    )}
                 </div>
 
                 {/* Lena / Dena / Tankhwa */}
                 <div className="grid gap-4 lg:grid-cols-3">
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .42s both' }}
-                    >
-                        <div className="mb-3 flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-sm font-semibold">
-                                <ArrowDownLeft className="size-4 text-violet-500" />{' '}
-                                Gahak se Lena
+                    {(seeMoney || can('sales.order.manage')) && (
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .42s both',
+                            }}
+                        >
+                            <div className="mb-3 flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-sm font-semibold">
+                                    <ArrowDownLeft className="size-4 text-violet-500" />{' '}
+                                    Gahak se Lena
+                                </div>
+                                {can('sales.order.manage') && (
+                                    <CardLink href="/udhaar">
+                                        Udhaar dekhein
+                                    </CardLink>
+                                )}
                             </div>
-                            {can('sales.order.manage') && (
-                                <CardLink href="/udhaar">Udhaar dekhein</CardLink>
-                            )}
+                            <PartyList
+                                rows={receivables}
+                                accent="#8b5cf6"
+                                emptyLabel="Kisi gahak se kuch lena baqi nahi."
+                            />
                         </div>
-                        <PartyList
-                            rows={receivables}
-                            accent="#8b5cf6"
-                            emptyLabel="Kisi gahak se kuch lena baqi nahi."
-                        />
-                    </div>
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .46s both' }}
-                    >
-                        <div className="mb-3 flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-sm font-semibold">
-                                <ArrowUpRight className="size-4 text-rose-500" />{' '}
-                                Supplier ko Dena
+                    )}
+                    {(seeMoney || can('purchase.order.manage')) && (
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .46s both',
+                            }}
+                        >
+                            <div className="mb-3 flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-sm font-semibold">
+                                    <ArrowUpRight className="size-4 text-rose-500" />{' '}
+                                    Supplier ko Dena
+                                </div>
+                                {can('sales.order.manage') && (
+                                    <CardLink href="/udhaar">
+                                        Udhaar dekhein
+                                    </CardLink>
+                                )}
                             </div>
-                            {can('sales.order.manage') && (
-                                <CardLink href="/udhaar">Udhaar dekhein</CardLink>
-                            )}
+                            <PartyList
+                                rows={payables}
+                                accent="#f43f5e"
+                                emptyLabel="Kisi supplier ko kuch dena baqi nahi."
+                            />
                         </div>
-                        <PartyList
-                            rows={payables}
-                            accent="#f43f5e"
-                            emptyLabel="Kisi supplier ko kuch dena baqi nahi."
-                        />
-                    </div>
-                    {showTankhwa ? (
+                    )}
+                    {showTankhwa && tankhwa ? (
                         <div
                             className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
                             style={{
@@ -1032,148 +1082,156 @@ export default function Dashboard({
 
                 {/* Modules — Poora mode only */}
                 {!simple && (
-                <div>
-                    <h2 className="text-muted-foreground mb-3 text-sm font-semibold tracking-wide uppercase">
-                        Modules
-                    </h2>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {modules.map((m, i) => {
-                            const allowed = !m.permission || can(m.permission);
-                            const cardClass = `dash-anim group relative flex h-32 w-full flex-col justify-between overflow-hidden rounded-2xl p-4 text-left text-white shadow-md transition-all ${allowed ? 'cursor-pointer hover:-translate-y-1 hover:shadow-xl' : 'opacity-60'}`;
-                            const style = {
-                                ...gradient(m.from, m.to),
-                                animation: `dashRise .5s ease-out ${0.4 + i * 0.05}s both`,
-                            };
-                            const inner = (
-                                <>
-                                    <m.icon className="absolute -right-4 -bottom-4 size-24 opacity-20 transition-transform group-hover:scale-110" />
-                                    <div className="relative flex items-start justify-between">
-                                        <div className="flex size-11 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-                                            <m.icon className="size-6" />
+                    <div>
+                        <h2 className="text-muted-foreground mb-3 text-sm font-semibold tracking-wide uppercase">
+                            Modules
+                        </h2>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {modules.map((m, i) => {
+                                const allowed =
+                                    !m.permission || can(m.permission);
+                                const cardClass = `dash-anim group relative flex h-32 w-full flex-col justify-between overflow-hidden rounded-2xl p-4 text-left text-white shadow-md transition-all ${allowed ? 'cursor-pointer hover:-translate-y-1 hover:shadow-xl' : 'opacity-60'}`;
+                                const style = {
+                                    ...gradient(m.from, m.to),
+                                    animation: `dashRise .5s ease-out ${0.4 + i * 0.05}s both`,
+                                };
+                                const inner = (
+                                    <>
+                                        <m.icon className="absolute -right-4 -bottom-4 size-24 opacity-20 transition-transform group-hover:scale-110" />
+                                        <div className="relative flex items-start justify-between">
+                                            <div className="flex size-11 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+                                                <m.icon className="size-6" />
+                                            </div>
                                         </div>
+                                        <div className="relative">
+                                            <div className="text-lg font-bold">
+                                                {m.title}
+                                            </div>
+                                            <div className="text-xs text-white/80">
+                                                {m.desc}
+                                            </div>
+                                        </div>
+                                    </>
+                                );
+                                return allowed ? (
+                                    <button
+                                        key={m.title}
+                                        type="button"
+                                        onClick={() => router.visit(m.href)}
+                                        style={style}
+                                        className={cardClass}
+                                    >
+                                        {inner}
+                                    </button>
+                                ) : (
+                                    <div
+                                        key={m.title}
+                                        style={style}
+                                        className={cardClass}
+                                    >
+                                        {inner}
                                     </div>
-                                    <div className="relative">
-                                        <div className="text-lg font-bold">
-                                            {m.title}
-                                        </div>
-                                        <div className="text-xs text-white/80">
-                                            {m.desc}
-                                        </div>
-                                    </div>
-                                </>
-                            );
-                            return allowed ? (
-                                <button
-                                    key={m.title}
-                                    type="button"
-                                    onClick={() => router.visit(m.href)}
-                                    style={style}
-                                    className={cardClass}
-                                >
-                                    {inner}
-                                </button>
-                            ) : (
-                                <div
-                                    key={m.title}
-                                    style={style}
-                                    className={cardClass}
-                                >
-                                    {inner}
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
                 )}
 
                 {/* Fiscal + workspace — Poora mode only */}
                 {!simple && (
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .5s both' }}
-                    >
-                        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                            <CalendarRange className="size-4 text-indigo-500" />{' '}
-                            Fiscal Year
-                        </div>
-                        {fiscalYear ? (
-                            <div className="space-y-2 text-sm">
-                                <div className="text-xl font-bold">
-                                    {fiscalYear.name}
-                                </div>
-                                <div className="text-muted-foreground tabular-nums">
-                                    {fiscalYear.starts_on} →{' '}
-                                    {fiscalYear.ends_on}
-                                </div>
-                                <div className="flex gap-4 pt-1">
-                                    <span>
-                                        <span className="text-muted-foreground">
-                                            Status{' '}
-                                        </span>
-                                        <span className="font-medium capitalize">
-                                            {fiscalYear.status}
-                                        </span>
-                                    </span>
-                                    <span>
-                                        <span className="text-muted-foreground">
-                                            Open periods{' '}
-                                        </span>
-                                        <span className="font-medium tabular-nums">
-                                            {stats.openPeriods}/{stats.periods}
-                                        </span>
-                                    </span>
-                                </div>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .5s both',
+                            }}
+                        >
+                            <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                                <CalendarRange className="size-4 text-indigo-500" />{' '}
+                                Fiscal Year
                             </div>
-                        ) : (
-                            <p className="text-muted-foreground text-sm">
-                                No fiscal year configured.
-                            </p>
-                        )}
-                    </div>
+                            {fiscalYear ? (
+                                <div className="space-y-2 text-sm">
+                                    <div className="text-xl font-bold">
+                                        {fiscalYear.name}
+                                    </div>
+                                    <div className="text-muted-foreground tabular-nums">
+                                        {fiscalYear.starts_on} →{' '}
+                                        {fiscalYear.ends_on}
+                                    </div>
+                                    <div className="flex gap-4 pt-1">
+                                        <span>
+                                            <span className="text-muted-foreground">
+                                                Status{' '}
+                                            </span>
+                                            <span className="font-medium capitalize">
+                                                {fiscalYear.status}
+                                            </span>
+                                        </span>
+                                        <span>
+                                            <span className="text-muted-foreground">
+                                                Open periods{' '}
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {stats.openPeriods}/
+                                                {stats.periods}
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-muted-foreground text-sm">
+                                    No fiscal year configured.
+                                </p>
+                            )}
+                        </div>
 
-                    <div
-                        className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
-                        style={{ animation: 'dashRise .5s ease-out .55s both' }}
-                    >
-                        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                            <Building2 className="size-4 text-emerald-500" />{' '}
-                            Workspace
+                        <div
+                            className="dash-anim bg-card rounded-2xl border p-5 shadow-sm"
+                            style={{
+                                animation: 'dashRise .5s ease-out .55s both',
+                            }}
+                        >
+                            <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                                <Building2 className="size-4 text-emerald-500" />{' '}
+                                Workspace
+                            </div>
+                            <dl className="grid grid-cols-2 gap-3 text-sm">
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        Company
+                                    </dt>
+                                    <dd className="font-medium">
+                                        {company?.name ?? '—'}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        Your role
+                                    </dt>
+                                    <dd className="font-medium">
+                                        {role ?? '—'}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        Team members
+                                    </dt>
+                                    <dd className="font-medium tabular-nums">
+                                        {stats.members}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        Currencies
+                                    </dt>
+                                    <dd className="font-medium tabular-nums">
+                                        {stats.currencies}
+                                    </dd>
+                                </div>
+                            </dl>
                         </div>
-                        <dl className="grid grid-cols-2 gap-3 text-sm">
-                            <div>
-                                <dt className="text-muted-foreground text-xs">
-                                    Company
-                                </dt>
-                                <dd className="font-medium">
-                                    {company?.name ?? '—'}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">
-                                    Your role
-                                </dt>
-                                <dd className="font-medium">{role ?? '—'}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">
-                                    Team members
-                                </dt>
-                                <dd className="font-medium tabular-nums">
-                                    {stats.members}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">
-                                    Currencies
-                                </dt>
-                                <dd className="font-medium tabular-nums">
-                                    {stats.currencies}
-                                </dd>
-                            </div>
-                        </dl>
                     </div>
-                </div>
                 )}
             </div>
         </>

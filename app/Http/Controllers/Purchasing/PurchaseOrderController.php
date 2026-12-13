@@ -12,6 +12,7 @@ use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -50,17 +51,28 @@ class PurchaseOrderController extends Controller
 
     public function store(Request $request, TenantManager $tenant): RedirectResponse
     {
+        // Every id must be one of THIS company's records.
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
-            'supplier_id' => ['required', 'integer'],
-            'warehouse_id' => ['nullable', 'integer'],
+            'supplier_id' => ['required', 'integer', $scoped('suppliers')],
+            'warehouse_id' => ['nullable', 'integer', $scoped('warehouses')],
             'order_date' => ['required', 'date'],
             'expected_date' => ['nullable', 'date'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'supplier_id' => 'Supplier',
+            'warehouse_id' => 'Godown',
+            'order_date' => 'Order ki tareekh',
+            'expected_date' => 'Maal aane ki tareekh',
+            'lines' => 'Maal',
+            'lines.*.item_id' => 'Maal',
+            'lines.*.quantity' => 'Tadaad',
+            'lines.*.rate' => 'Rate',
         ]);
 
         $order = DB::transaction(function () use ($validated, $tenant) {
@@ -94,7 +106,7 @@ class PurchaseOrderController extends Controller
             return $order;
         });
 
-        return redirect()->route('purchase.orders.show', $order)->with('success', "Purchase order {$order->number} created.");
+        return redirect()->route('purchase.orders.show', $order)->with('success', "Kharidari order {$order->number} ban gaya.");
     }
 
     /** Print-ready A4 purchase order (browser Print / Save-PDF, no PDF library). */

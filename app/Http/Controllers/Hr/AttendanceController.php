@@ -45,6 +45,9 @@ class AttendanceController extends Controller
                 'absent' => $rows->where('status', 'absent')->count(),
                 'leave' => $rows->where('status', 'leave')->count(),
             ],
+            // How many of today's rows were really saved — a day never saved just
+            // shows everyone as "Hazir" by default, and the page says so.
+            'savedCount' => $rows->filter(fn ($r) => $records->has($r['employee_id']))->count(),
         ]);
     }
 
@@ -56,6 +59,11 @@ class AttendanceController extends Controller
             'rows.*.employee_id' => ['required', 'integer', Rule::exists('employees', 'id')->where('company_id', $tenant->id())],
             'rows.*.status' => ['required', Rule::in(self::STATUSES)],
             'rows.*.remarks' => ['nullable', 'string', 'max:255'],
+        ], [
+            'rows.required' => 'Koi chaalu mulazim nahi — pehle Mulazim shamil karein.',
+            'rows.min' => 'Koi chaalu mulazim nahi — pehle Mulazim shamil karein.',
+            'rows.*.employee_id.exists' => 'Ek mulazim is kaarobar ka nahi mila — page dobara kholein.',
+            'rows.*.remarks.max' => 'Note 255 haroof se lamba nahi ho sakta.',
         ]);
 
         $date = Carbon::parse($validated['date'])->toDateString();
@@ -74,6 +82,6 @@ class AttendanceController extends Controller
             );
         }
 
-        return back()->with('success', "Attendance saved for {$date}.");
+        return back()->with('success', 'Hazri save ho gayi — '.Carbon::parse($date)->format('d-m-Y').'.');
     }
 }

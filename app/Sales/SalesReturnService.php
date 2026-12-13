@@ -2,6 +2,7 @@
 
 namespace App\Sales;
 
+use App\Consignment\AccountResolver;
 use App\Inventory\InventoryService;
 use App\Ledger\LedgerEntry;
 use App\Ledger\LedgerLine;
@@ -12,6 +13,7 @@ use App\Models\SalesInvoiceLine;
 use App\Models\SalesReturn;
 use App\Models\StockBalance;
 use App\Models\StockLedgerEntry;
+use App\Payments\AdvanceApplier;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\DB;
 
@@ -57,7 +59,7 @@ class SalesReturnService
             throw new SalesException('Gahak ke udhaar ka khata (Accounts Receivable) nahi mila — admin se rabta karein.');
         }
 
-        return DB::transaction(function () use ($return, $receivable) {
+        $posted = DB::transaction(function () use ($return, $receivable) {
             $date = $return->return_date->toDateString();
             $number = $this->allocateNumber();
 
@@ -73,15 +75,23 @@ class SalesReturnService
                 if ($qty <= 0) {
                     throw new SalesException('Wapsi ki tadaad zero se zyada honi chahiye.');
                 }
-                if (! $item->inventory_account_id) {
+                $stocked = (bool) $item->tracks_inventory;
+                $invAccount = $stocked ? AccountResolver::find($item, $return->warehouse) : null;
+                if ($stocked && ! $invAccount) {
                     throw new SalesException("{$item->name} ka stock khata (inventory account) set nahi — admin se rabta karein.");
                 }
 
-                // Cap against the invoice line and record the return.
-                $unitCost = $this->unitCost($line, $item, $return->warehouse_id);
+                // Cap against the invoice line and record the return: the same maal,
+                // no more than is left, and never back at more than the bill charged.
                 if ($line->sales_invoice_line_id) {
                     $il = SalesInvoiceLine::whereKey($line->sales_invoice_line_id)->lockForUpdate()->first();
                     if ($il) {
+                        if ((int) $il->item_id !== (int) $item->id) {
+                            throw new SalesException("{$item->name} is bill ki us line ka maal nahi — bill wali line ka maal na badlein.");
+                        }
+                        if ((float) $line->rate - (float) $il->rate > self::EPSILON) {
+                            throw new SalesException("{$item->name}: bill mein rate ".self::plain((float) $il->rate).' tha — wapsi us se zyada rate par nahi ho sakti.');
+                        }
                         $remaining = round((float) $il->quantity - (float) $il->returned_qty, 4);
                         if ($qty - $remaining > self::EPSILON) {
                             throw new SalesException("{$item->name}: is bill se sirf {$remaining} wapas ho sakte hain, aap {$qty} wapas kar rahe hain.");
@@ -90,27 +100,39 @@ class SalesReturnService
                     }
                 }
 
+                $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
+                if (! $revenueAccount) {
+                    throw new SalesException("{$item->name} ka bikri khata set nahi — admin se rabta karein.");
+                }
+                $amount = round($qty * (float) $line->rate, 4);
+                $subtotal = round($subtotal + $amount, 4);
+                $revenueByAccount[$revenueAccount] = round(($revenueByAccount[$revenueAccount] ?? 0) + $amount, 4);
+
+                // A service (kiraya, mazdoori…) has no stock to take back: revenue only.
+                if (! $stocked) {
+                    $line->update(['amount' => $amount, 'cost' => 0]);
+
+                    continue;
+                }
+
+                $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
+                if (! $cogsAccount) {
+                    throw new SalesException("{$item->name} ka laagat khata set nahi — admin se rabta karein.");
+                }
+                $unitCost = $this->unitCost($line, $item, $return->warehouse_id);
                 $cost = round($qty * $unitCost, 4);
                 $this->inventory->receive($item, $return->warehouse, $qty, $unitCost, [
                     'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $return,
                     'voucher_no' => $number, 'remarks' => 'Gahak se wapsi',
                 ]);
 
-                $amount = round($qty * (float) $line->rate, 4);
                 $line->update(['amount' => $amount, 'cost' => $cost]);
-                $subtotal = round($subtotal + $amount, 4);
                 $cogsTotal = round($cogsTotal + $cost, 4);
-
-                $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
-                $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
-                if (! $revenueAccount || ! $cogsAccount) {
-                    throw new SalesException("{$item->name} ke bikri / laagat ke khate set nahi — admin se rabta karein.");
-                }
-                $revenueByAccount[$revenueAccount] = round(($revenueByAccount[$revenueAccount] ?? 0) + $amount, 4);
                 $cogsByAccount[$cogsAccount] = round(($cogsByAccount[$cogsAccount] ?? 0) + $cost, 4);
-                $inventoryByAccount[$item->inventory_account_id] = round(($inventoryByAccount[$item->inventory_account_id] ?? 0) + $cost, 4);
+                $inventoryByAccount[$invAccount] = round(($inventoryByAccount[$invAccount] ?? 0) + $cost, 4);
             }
 
+            $this->checkTax($return);
             $tax = round((float) $return->tax_amount, 4);
             $total = round($subtotal + $tax, 4);
 
@@ -157,6 +179,11 @@ class SalesReturnService
 
             return $return;
         });
+
+        // The credit lowers the Khata: let the bills' "Baqi" follow it.
+        app(AdvanceApplier::class)->settleCustomer($posted->customer);
+
+        return $posted;
     }
 
     public function reverse(SalesReturn $return): SalesReturn
@@ -170,7 +197,7 @@ class SalesReturnService
 
         $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse', 'invoice');
 
-        return DB::transaction(function () use ($return) {
+        $reversed = DB::transaction(function () use ($return) {
             $locked = SalesReturn::whereKey($return->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
                 throw new SalesException('Yeh wapsi ab cancel nahi ho sakti.');
@@ -190,22 +217,25 @@ class SalesReturnService
             foreach ($return->lines as $line) {
                 $item = $line->item;
                 $qty = (float) $line->quantity;
-
-                // Take the restocked goods back out at current cost.
-                $out = $this->inventory->issue($item, $return->warehouse, $qty, [
-                    'posting_date' => $date, 'entry_type' => 'issue', 'source' => $return,
-                    'voucher_no' => $return->number, 'remarks' => 'Gahak se wapsi cancel',
-                ]);
-                $sleIds[] = $out->id;
-                $cost = abs((float) $out->value);
                 $amount = round((float) $line->amount, 4);
                 $subtotal = round($subtotal + $amount, 4);
-
                 $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
-                $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
                 $revenueByAccount[$revenueAccount] = round(($revenueByAccount[$revenueAccount] ?? 0) + $amount, 4);
-                $cogsByAccount[$cogsAccount] = round(($cogsByAccount[$cogsAccount] ?? 0) + $cost, 4);
-                $inventoryByAccount[$item->inventory_account_id] = round(($inventoryByAccount[$item->inventory_account_id] ?? 0) + $cost, 4);
+
+                // A service line took no stock back, so none goes out again.
+                if ($item->tracks_inventory) {
+                    $invAccount = AccountResolver::find($item, $return->warehouse) ?? $item->inventory_account_id;
+                    // Take the restocked goods back out at current cost.
+                    $out = $this->inventory->issue($item, $return->warehouse, $qty, [
+                        'posting_date' => $date, 'entry_type' => 'issue', 'source' => $return,
+                        'voucher_no' => $return->number, 'remarks' => 'Gahak se wapsi cancel',
+                    ]);
+                    $sleIds[] = $out->id;
+                    $cost = abs((float) $out->value);
+                    $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
+                    $cogsByAccount[$cogsAccount] = round(($cogsByAccount[$cogsAccount] ?? 0) + $cost, 4);
+                    $inventoryByAccount[$invAccount] = round(($inventoryByAccount[$invAccount] ?? 0) + $cost, 4);
+                }
 
                 if ($line->sales_invoice_line_id && $line->invoiceLine) {
                     $il = SalesInvoiceLine::whereKey($line->sales_invoice_line_id)->lockForUpdate()->first();
@@ -254,6 +284,11 @@ class SalesReturnService
 
             return $return;
         });
+
+        // The Khata went up again: let the bills' "Baqi" follow it.
+        app(AdvanceApplier::class)->settleCustomer($reversed->customer);
+
+        return $reversed;
     }
 
     /**
@@ -306,7 +341,38 @@ class SalesReturnService
         return $lines;
     }
 
-    /** Per-unit cost to restock at: the invoice line's snapshot, else current WAC, else the sale rate. */
+    /**
+     * Tax given back on a return against a bill can never be more than the tax
+     * that bill charged, less what earlier returns already gave back.
+     */
+    private function checkTax(SalesReturn $return): void
+    {
+        $tax = round((float) $return->tax_amount, 4);
+        if ($tax <= self::EPSILON || ! $return->invoice) {
+            return;
+        }
+
+        $given = (float) SalesReturn::where('sales_invoice_id', $return->invoice->id)
+            ->where('status', 'posted')->whereKeyNot($return->id)->sum('tax_amount');
+        $left = round(max(0, (float) $return->invoice->tax_amount - $given), 4);
+        if ($tax - $left > self::EPSILON) {
+            throw new SalesException($left <= self::EPSILON
+                ? "Bill {$return->invoice->number} par tax nahi laga tha (ya pehle hi wapas ho chuka) — wapsi mein Tax khaali chhorein."
+                : "Bill {$return->invoice->number} par sirf ".self::plain($left).' tax wapas ho sakta hai.');
+        }
+    }
+
+    /** 300.0000 → "300", 12.5 → "12.50" — the way the owner reads a figure. */
+    private static function plain(float $value): string
+    {
+        return abs($value - round($value)) < 0.005 ? number_format($value, 0) : number_format($value, 2);
+    }
+
+    /**
+     * Per-unit cost to restock at: the invoice line's snapshot, else the current
+     * average cost, else the last cost this maal moved at, else its standard cost.
+     * Never the sale rate — that would put profit into the stock value.
+     */
     private function unitCost($line, $item, int $warehouseId): float
     {
         if ($line->sales_invoice_line_id && $line->invoiceLine && (float) $line->invoiceLine->quantity > 0 && (float) $line->invoiceLine->cost > 0) {
@@ -315,6 +381,20 @@ class SalesReturnService
         $wac = (float) (StockBalance::where('item_id', $item->id)->where('warehouse_id', $warehouseId)->first()?->averageRate() ?? 0);
         if ($wac > 0) {
             return round($wac, 6);
+        }
+
+        // Sold out: the cost it last moved at — this godown first, then any.
+        $last = fn (?int $warehouse) => (float) (StockLedgerEntry::where('item_id', $item->id)
+            ->when($warehouse, fn ($q) => $q->where('warehouse_id', $warehouse))
+            ->where('rate', '>', 0)
+            ->orderByDesc('posting_date')->orderByDesc('id')
+            ->value('rate') ?? 0);
+        $lastCost = $last($warehouseId) ?: $last(null);
+        if ($lastCost > 0) {
+            return round($lastCost, 6);
+        }
+        if ((float) $item->standard_cost > 0) {
+            return round((float) $item->standard_cost, 6);
         }
 
         return round((float) $line->rate, 6);

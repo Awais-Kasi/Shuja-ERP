@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ScreenHelp } from '@/components/screen-help';
+import { MoneyAccountPicker } from '@/components/money-account-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -150,10 +151,6 @@ export default function CreatePayment({
             : duplicateNames.has(p.name.trim().toLowerCase())
               ? `${p.name} (${p.code})`
               : p.name) + (p.is_active === false ? ' (band)' : '');
-    const accountLabel = (a: CashAccount) =>
-        simple
-            ? `${a.name} (${a.control_type === 'cash' ? 'Cash' : 'Bank'})`
-            : `${a.code} — ${a.name}`;
 
     const partyDocs = useMemo(
         () =>
@@ -457,29 +454,13 @@ export default function CreatePayment({
                         {fieldError('amount')}
                     </div>
 
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="account_id">{cfg.account}</Label>
-                        <select
-                            id="account_id"
-                            className={selectClass}
-                            value={form.data.account_id}
-                            onChange={(e) =>
-                                form.setData('account_id', e.target.value)
-                            }
-                        >
-                            {accounts.length === 0 && (
-                                <option value="">
-                                    Koi Cash / Bank khata nahi
-                                </option>
-                            )}
-                            {accounts.map((a) => (
-                                <option key={a.id} value={String(a.id)}>
-                                    {accountLabel(a)}
-                                </option>
-                            ))}
-                        </select>
-                        {fieldError('account_id')}
-                    </div>
+                    <MoneyAccountPicker
+                        accounts={accounts}
+                        value={form.data.account_id}
+                        onChange={(v) => form.setData('account_id', v)}
+                        label={cfg.account}
+                        error={errors.account_id}
+                    />
 
                     <div className="grid gap-1.5">
                         <Label htmlFor="payment_date">Tareekh</Label>

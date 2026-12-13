@@ -12,6 +12,7 @@ use App\Models\ConsignmentTripSale;
 use App\Models\ConsignmentTripStep;
 use App\Models\Customer;
 use App\Models\NumberSequence;
+use App\Models\StockBalance;
 use App\Models\StockLedgerEntry;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,9 @@ use Illuminate\Support\Facades\DB;
  * stock value grows as the batch moves. The journey steps are identical whether
  * the goods were PURCHASED (the trip books the receipt: Dr Inventory / Cr Payable)
  * or MANUFACTURED (already in stock from a work order, so the trip only adds leg
- * costs). On settlement the goods are issued at their landed weighted-average cost
+ * costs; their cost is the godown's actual average at posting). On settlement the
+ * goods are relieved at the TRIP's own per-unit cost (total_cost / quantity) — not
+ * the godown's pooled average, which would mix in other stock of the same maal —
  * and sold:
  *     Dr Receivable/Bank   (sale)      Cr Sales Revenue (sale)
  *     Dr COGS (landed cost)            Cr Inventory     (landed cost)
@@ -113,7 +116,7 @@ class ConsignmentTripService
     public function post(ConsignmentTrip $trip): ConsignmentTrip
     {
         if (! $trip->isDraft()) {
-            throw new ConsignmentException('Only a draft trip can be posted.');
+            throw new ConsignmentException('Sirf kacha (draft) trip pakka ho sakta hai.');
         }
 
         $trip->load('steps', 'item', 'warehouse', 'supplier');
@@ -121,45 +124,64 @@ class ConsignmentTripService
         $warehouse = $trip->warehouse;
 
         if (! $item || ! $warehouse) {
-            throw new ConsignmentException('The trip needs a valid item and warehouse.');
+            throw new ConsignmentException('Trip ka maal aur godown theek chunein.');
         }
         if ((float) $trip->quantity <= 0) {
-            throw new ConsignmentException('The trip quantity must be positive.');
+            throw new ConsignmentException('Trip ki tadaad zero se zyada honi chahiye.');
         }
 
         return DB::transaction(function () use ($trip, $item, $warehouse) {
             $locked = ConsignmentTrip::whereKey($trip->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'draft') {
-                throw new ConsignmentException('This trip is no longer a draft.');
+                throw new ConsignmentException('Yeh trip ab kacha (draft) nahi raha.');
             }
 
             $date = $trip->trip_date->toDateString();
             $invAccount = AccountResolver::accountFor($item, $warehouse);
             $lines = [];
+            $qty = round((float) $trip->quantity, 4);
 
             // Step 1 — how the goods enter stock. Purchased goods are received here
             // (Dr Inventory / Cr Payable|Cash). Manufactured goods are already in
             // stock from their work order, so nothing is received — the journey
             // steps below are identical either way.
             $goodsCost = round((float) $trip->goods_cost, 4);
+            if ($trip->source === 'manufacture') {
+                // The batch must really be in the godown, and its cost is what that stock
+                // actually cost to make (the godown's average) — not a typed-in guess — so
+                // the trip's profit is real.
+                $balance = StockBalance::where('item_id', $item->id)->where('warehouse_id', $warehouse->id)->first();
+                $onHand = (float) ($balance->quantity ?? 0);
+                if ($onHand < $qty - 1e-6) {
+                    throw new ConsignmentException(sprintf('%s mein %s ka sirf %s stock hai, trip %s ka hai — pehle maal banayein ya tadaad kam karein.',
+                        $warehouse->name, $item->name, self::plainQty($onHand), self::plainQty($qty)));
+                }
+                $avgRate = $onHand > 0 ? round((float) $balance->value / $onHand, 4) : 0.0;
+                $goodsCost = round($qty * $avgRate, 4);
+                $trip->update(['goods_rate' => $avgRate, 'goods_cost' => $goodsCost]);
+            }
             if ($trip->source === 'purchase' && $goodsCost > 1e-9) {
-                $this->inventory->receive($item, $warehouse, (float) $trip->quantity, (float) $trip->goods_rate, [
-                    'posting_date' => $date, 'source' => $trip, 'voucher_no' => $trip->number,
-                    'entry_type' => 'receipt', 'remarks' => 'Consignment trip goods',
-                ]);
-                $lines[] = LedgerLine::debit($invAccount, $goodsCost, 'Goods purchased');
-
                 $creditId = $trip->goods_credit_account_id ?: $this->accountByControl('ap');
                 if (! $creditId) {
-                    throw new ConsignmentException('Choose an account to credit for the goods purchase.');
+                    throw new ConsignmentException('Maal ki khareed kis khate se hui — khata chunein.');
                 }
-                $isPayable = (int) $creditId === (int) $this->accountByControl('ap');
+                // A payable always belongs to a supplier, so it shows in his khata and can be paid.
+                $isPayable = Account::whereKey($creditId)->value('control_type') === 'ap';
+                if ($isPayable && ! $trip->supplier) {
+                    throw new ConsignmentException('Supplier chunein — maal udhaar par liya hai to udhaar kis ka hai?');
+                }
+
+                $this->inventory->receive($item, $warehouse, $qty, (float) $trip->goods_rate, [
+                    'posting_date' => $date, 'source' => $trip, 'voucher_no' => $trip->number,
+                    'entry_type' => 'receipt', 'remarks' => 'Trip ka maal',
+                ]);
+                $lines[] = LedgerLine::debit($invAccount, $goodsCost, 'Goods purchased');
                 $lines[] = new LedgerLine(
                     accountId: (int) $creditId,
                     credit: $goodsCost,
                     description: 'Goods purchased',
-                    partyType: $isPayable && $trip->supplier ? $trip->supplier->getMorphClass() : null,
-                    partyId: $isPayable && $trip->supplier ? $trip->supplier_id : null,
+                    partyType: $isPayable ? $trip->supplier->getMorphClass() : null,
+                    partyId: $isPayable ? $trip->supplier_id : null,
                 );
             }
 
@@ -178,20 +200,20 @@ class ConsignmentTripService
 
                 $creditId = $step->credit_account_id ?: $this->accountByControl('cash');
                 if (! $creditId) {
-                    throw new ConsignmentException("Choose an account to credit for leg \"{$label}\".");
+                    throw new ConsignmentException("\"{$label}\" ka kharcha kis khate se diya — khata chunein.");
                 }
                 $lines[] = LedgerLine::credit((int) $creditId, $amount, $label);
                 $step->update(['status' => 'done']);
             }
 
             $journalId = null;
-            if (! empty($lines)) {
+            if (count($lines) >= 2) {
                 $journal = $this->posting->post(new LedgerEntry(
                     entryDate: $date,
                     lines: $lines,
                     type: 'consignment_trip',
                     reference: $trip->number,
-                    memo: $trip->memo ?: "Consignment trip {$trip->number}",
+                    memo: $trip->memo ?: "Trip {$trip->number}",
                     source: $trip,
                 ));
                 $this->inventory->stampJournal($trip, $journal->id);
@@ -229,12 +251,12 @@ class ConsignmentTripService
     public function settle(ConsignmentTrip $trip, array $data): ConsignmentTrip
     {
         if (! $trip->isPosted()) {
-            throw new ConsignmentException('Only a posted trip can be settled.');
+            throw new ConsignmentException('Sirf pakka trip hi becha ja sakta hai.');
         }
 
         $saleLines = array_values($data['lines'] ?? []);
         if (empty($saleLines)) {
-            throw new ConsignmentException('Add at least one customer to sell to.');
+            throw new ConsignmentException('Kam az kam ek gahak likhein jise maal becha.');
         }
 
         $trip->load('item', 'warehouse');
@@ -243,30 +265,39 @@ class ConsignmentTripService
 
         $totalQty = round(array_sum(array_map(fn ($l) => (float) $l['quantity'], $saleLines)), 4);
         if ($totalQty <= 0) {
-            throw new ConsignmentException('Total quantity to sell must be more than zero.');
+            throw new ConsignmentException('Bechne wali tadaad zero se zyada honi chahiye.');
         }
         if ($totalQty > (float) $trip->quantity + 1e-6) {
-            throw new ConsignmentException("You are selling {$totalQty} but the trip only has ".rtrim(rtrim(number_format((float) $trip->quantity, 4), '0'), '.').' in stock.');
+            throw new ConsignmentException(sprintf('Aap %s bech rahe hain lekin trip mein sirf %s hai.',
+                self::plainQty($totalQty), self::plainQty((float) $trip->quantity)));
         }
 
         $revenueAccount = $item->income_account_id ?: $this->accountByCode('4100');
         $cogsAccount = $item->cogs_account_id ?: $this->accountByCode('5100');
         $arAccount = $this->accountByControl('ar');
         if (! $revenueAccount || ! $cogsAccount) {
-            throw new ConsignmentException("Item {$item->code} needs revenue and COGS accounts.");
+            throw new ConsignmentException("{$item->name} ka bikri ya laagat (COGS) khata set nahi — admin se rabta karein.");
         }
         if (! $arAccount) {
-            throw new ConsignmentException('No Accounts Receivable control account is configured.');
+            throw new ConsignmentException('Udhaar (Accounts Receivable) ka khata nahi mila — admin se rabta karein.');
         }
 
         return DB::transaction(function () use ($trip, $item, $warehouse, $saleLines, $data, $revenueAccount, $cogsAccount, $arAccount) {
             $locked = ConsignmentTrip::whereKey($trip->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new ConsignmentException('This trip is no longer awaiting settlement.');
+                throw new ConsignmentException('Yeh trip ab bechne ke liye baqi nahi.');
             }
 
             $date = $data['settlement_date'] ?? now()->toDateString();
             $invAccount = AccountResolver::accountFor($item, $warehouse);
+
+            // The batch carries its OWN cost (goods + its legs). The godown may hold other
+            // stock of the same maal at a different cost, so each sale is relieved at the
+            // trip's per-unit cost; any pooled difference goes back onto the other stock.
+            $tripQty = (float) $trip->quantity;
+            $tripCost = round((float) $trip->total_cost, 4);
+            $soldQty = 0.0;
+            $soldCost = 0.0;
 
             $ledger = [];
             $saleRows = [];
@@ -282,25 +313,33 @@ class ConsignmentTripService
                 }
                 $customer = Customer::find($line['customer_id']);
                 if (! $customer) {
-                    throw new ConsignmentException('Choose a valid customer for every sale line.');
+                    throw new ConsignmentException('Har line par sahi gahak chunein.');
                 }
 
-                // Relieve this customer's share at landed WAC (goods + every leg cost).
-                $out = $this->inventory->issue($item, $warehouse, $qty, [
+                $soldQty = round($soldQty + $qty, 4);
+                $target = abs($soldQty - $tripQty) < 1e-6
+                    ? round($tripCost - $soldCost, 4)   // the last units take the rounding remainder
+                    : round($tripCost * $qty / $tripQty, 4);
+                $out = $this->inventory->issueAtCost($item, $warehouse, $qty, max($target, 0.0), [
                     'posting_date' => $date, 'source' => $trip, 'voucher_no' => $trip->number,
-                    'entry_type' => 'issue', 'remarks' => "Trip sale to {$customer->code}",
+                    'entry_type' => 'issue', 'remarks' => "Trip ka maal {$customer->name} ko becha",
                 ]);
-                $cost = round(abs((float) $out->value), 4);
-                $issuedIds[] = $out->id;
+                $cost = round((float) $out['value'], 4);
+                $soldCost = round($soldCost + $cost, 4);
+                foreach ($out['entries'] as $entry) {
+                    $issuedIds[] = $entry->id;
+                }
 
                 // Receivable stamped to this customer -> shows in their khata.
-                $ledger[] = new LedgerLine(
-                    accountId: (int) $arAccount,
-                    debit: $amount,
-                    description: "Trip {$trip->number} sale",
-                    partyType: $customer->getMorphClass(),
-                    partyId: $customer->id,
-                );
+                if ($amount > 1e-9) {
+                    $ledger[] = new LedgerLine(
+                        accountId: (int) $arAccount,
+                        debit: $amount,
+                        description: "Trip {$trip->number} sale",
+                        partyType: $customer->getMorphClass(),
+                        partyId: $customer->id,
+                    );
+                }
 
                 $saleRows[] = [
                     'company_id' => $trip->company_id,
@@ -316,28 +355,34 @@ class ConsignmentTripService
             }
 
             if (empty($saleRows)) {
-                throw new ConsignmentException('Add at least one customer with a quantity to sell.');
+                throw new ConsignmentException('Kam az kam ek gahak aur us ki tadaad likhein.');
             }
 
             // Revenue and COGS aggregated (one line each keeps the journal tidy).
-            $ledger[] = LedgerLine::credit((int) $revenueAccount, $totalSale, "Trip {$trip->number} sales");
+            if ($totalSale > 1e-9) {
+                $ledger[] = LedgerLine::credit((int) $revenueAccount, $totalSale, "Trip {$trip->number} sales");
+            }
             if ($totalCost > 1e-9) {
                 $ledger[] = LedgerLine::debit((int) $cogsAccount, $totalCost, 'Cost of goods sold');
                 $ledger[] = LedgerLine::credit($invAccount, $totalCost, 'Inventory relieved');
             }
 
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $ledger,
-                type: 'consignment_trip_sale',
-                reference: $trip->number,
-                memo: "Consignment trip {$trip->number} settlement",
-                source: $trip,
-            ));
+            // Free maal given away at no cost moves stock without a journal.
+            $journalId = null;
+            if (count($ledger) >= 2) {
+                $journalId = $this->posting->post(new LedgerEntry(
+                    entryDate: $date,
+                    lines: $ledger,
+                    type: 'consignment_trip_sale',
+                    reference: $trip->number,
+                    memo: "Trip {$trip->number} ki bikri",
+                    source: $trip,
+                ))->id;
 
-            // Stamp the issue entries with the settlement journal (earlier
-            // receipt/landed-cost entries keep their posting journal).
-            StockLedgerEntry::whereIn('id', $issuedIds)->update(['journal_id' => $journal->id]);
+                // Stamp the issue entries with the settlement journal (earlier
+                // receipt/landed-cost entries keep their posting journal).
+                StockLedgerEntry::whereIn('id', $issuedIds)->update(['journal_id' => $journalId]);
+            }
 
             foreach ($saleRows as $row) {
                 ConsignmentTripSale::create(array_merge($row, ['consignment_trip_id' => $trip->id]));
@@ -350,7 +395,7 @@ class ConsignmentTripService
                 'sale_amount' => $totalSale,
                 'cogs_total' => $totalCost,
                 'profit' => round($totalSale - $totalCost, 4),
-                'settlement_journal_id' => $journal->id,
+                'settlement_journal_id' => $journalId,
                 'settled_at' => now(),
             ]);
 
@@ -376,5 +421,11 @@ class ConsignmentTripService
     private function accountByCode(string $code): ?int
     {
         return Account::where('code', $code)->value('id');
+    }
+
+    /** A quantity without trailing zeros, for messages (12.5000 -> 12.5). */
+    private static function plainQty(float $qty): string
+    {
+        return rtrim(rtrim(number_format($qty, 4, '.', ''), '0'), '.');
     }
 }

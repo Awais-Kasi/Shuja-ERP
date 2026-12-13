@@ -15,6 +15,7 @@ use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,13 +52,18 @@ class WorkOrderController extends Controller
 
     public function store(Request $request, TenantManager $tenant): RedirectResponse
     {
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
-            'bom_id' => ['required', 'integer'],
+            'bom_id' => ['required', 'integer', $scoped('boms')],
             'quantity' => ['required', 'numeric', 'gt:0'],
-            'source_warehouse_id' => ['required', 'integer'],
-            'target_warehouse_id' => ['required', 'integer'],
+            'source_warehouse_id' => ['required', 'integer', $scoped('warehouses')],
+            'target_warehouse_id' => ['required', 'integer', $scoped('warehouses')],
             'order_date' => ['required', 'date'],
             'memo' => ['nullable', 'string', 'max:500'],
+        ], [], [
+            'bom_id' => 'Nuskha (BOM)',
+            'quantity' => 'Kitna banana hai',
+            'order_date' => 'Tareekh',
         ]);
 
         $bom = Bom::with('lines')->findOrFail($validated['bom_id']);
@@ -88,7 +94,7 @@ class WorkOrderController extends Controller
             return $order;
         });
 
-        return redirect()->route('manufacturing.work-orders.show', $order)->with('success', "Work order {$order->number} created.");
+        return redirect()->route('manufacturing.work-orders.show', $order)->with('success', "Work order {$order->number} ban gaya — ab 'Maal Istemaal Karein' dabayein.");
     }
 
     public function show(WorkOrder $workOrder): Response
@@ -128,14 +134,14 @@ class WorkOrderController extends Controller
             return back()->withErrors(['production' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Materials issued to production.');
+        return back()->with('success', 'Maal production mein istemaal ho gaya.');
     }
 
     public function complete(Request $request, WorkOrder $workOrder, ProductionService $service, TenantManager $tenant): RedirectResponse
     {
         $validated = $request->validate([
             'overhead' => ['nullable', 'numeric', 'min:0'],
-            'overhead_account_id' => ['nullable', 'integer'],
+            'overhead_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())->where('is_group', false)],
         ]);
 
         try {
@@ -144,7 +150,7 @@ class WorkOrderController extends Controller
             return back()->withErrors(['production' => $e->getMessage()]);
         }
 
-        return back()->with('success', "Work order {$workOrder->number} completed.");
+        return back()->with('success', "Work order {$workOrder->number} mukammal — tayyar maal godown mein aa gaya.");
     }
 
     private function allocateNumber(TenantManager $tenant): string

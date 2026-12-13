@@ -34,7 +34,7 @@ class InventoryService
     public function receive(Item $item, Warehouse $warehouse, float $qty, float $rate, array $meta = []): StockLedgerEntry
     {
         if ($qty <= 0) {
-            throw new InventoryException('Receive quantity must be positive.');
+            throw new InventoryException('Aane wali tadaad zero se zyada honi chahiye.');
         }
 
         $method = $item->valuationMethod();
@@ -69,11 +69,12 @@ class InventoryService
      * entry (its `value` is the cost relieved from stock, useful for GL/COGS).
      *
      * @param  array<string, mixed>  $meta
+     * @param  list<int>  $preferLayerIds  FIFO only: layers to draw from first (e.g. the receipt being cancelled)
      */
-    public function issue(Item $item, Warehouse $warehouse, float $qty, array $meta = []): StockLedgerEntry
+    public function issue(Item $item, Warehouse $warehouse, float $qty, array $meta = [], array $preferLayerIds = []): StockLedgerEntry
     {
         if ($qty <= 0) {
-            throw new InventoryException('Issue quantity must be positive.');
+            throw new InventoryException('Nikalne wali tadaad zero se zyada honi chahiye.');
         }
 
         $method = $item->valuationMethod();
@@ -93,7 +94,7 @@ class InventoryService
         }
 
         $value = $method === ValuationMethod::Fifo
-            ? $this->consumeFifo($item, $warehouse, $qty)
+            ? $this->consumeFifo($item, $warehouse, $qty, $preferLayerIds)
             : $this->consumeWeightedAverage($balance, $qty);
 
         $rate = $qty != 0.0 ? round($value / $qty, 4) : 0.0;
@@ -115,12 +116,22 @@ class InventoryService
      * go below zero) the plain issue cost is kept and returned — the caller books
      * the gap to Inventory Variance.
      *
-     * @param  array<string, mixed>  $meta
+     * FIFO items first draw from the document's OWN layers — the layer written by
+     * `$meta['layer_sle_id']` when given, else every receipt layer whose stock-ledger
+     * entry has the same `$meta['source']` — so cancelling a receipt takes back that
+     * receipt's layer and leaves older layers untouched. Weighted average is unchanged.
+     *
+     * @param  array<string, mixed>  $meta  as issue(), plus optional `layer_sle_id`
      * @return array{entries: list<StockLedgerEntry>, value: float}
      */
     public function issueAtCost(Item $item, Warehouse $warehouse, float $qty, float $targetValue, array $meta = []): array
     {
-        $out = $this->issue($item, $warehouse, $qty, $meta);
+        $prefer = $item->valuationMethod() === ValuationMethod::Fifo
+            ? $this->ownLayerIds($item, $warehouse, $meta)
+            : [];
+        unset($meta['layer_sle_id']);
+
+        $out = $this->issue($item, $warehouse, $qty, $meta, $prefer);
         $issued = abs((float) $out->value);
         $gap = round($targetValue - $issued, 4);
         if (abs($gap) < 0.0001) {
@@ -155,13 +166,13 @@ class InventoryService
     {
         $amount = round($amount, 4);
         if ($amount <= 0) {
-            throw new InventoryException('Landed cost amount must be positive.');
+            throw new InventoryException('Kharche ki raqam zero se zyada honi chahiye.');
         }
 
         $method = $item->valuationMethod();
         $balance = $this->lockedBalance($item, $warehouse);
         if ((float) $balance->quantity <= 0) {
-            throw new InventoryException("Cannot capitalise landed cost onto {$item->code} in {$warehouse->code}: no stock on hand.");
+            throw new InventoryException("{$item->name} ka {$warehouse->name} mein koi stock nahi — kharcha kis maal par daalein? Pehle maal godown mein laayein.");
         }
 
         $balance->value = round((float) $balance->value + $amount, 4);
@@ -215,16 +226,16 @@ class InventoryService
     {
         $amount = round($amount, 4);
         if ($amount <= 0) {
-            throw new InventoryException('Landed cost reversal amount must be positive.');
+            throw new InventoryException('Wapas hone wali raqam zero se zyada honi chahiye.');
         }
 
         $method = $item->valuationMethod();
         $balance = $this->lockedBalance($item, $warehouse);
         if ((float) $balance->quantity <= 0) {
-            throw new InventoryException("Cannot reverse landed cost on {$item->code} in {$warehouse->code}: no stock on hand.");
+            throw new InventoryException("{$item->name} ka {$warehouse->name} mein ab koi stock nahi — yeh kharcha wapas nahi ho sakta.");
         }
         if ($amount > (float) $balance->value + 1e-9) {
-            throw new InventoryException("Landed cost reversal exceeds the stock value of {$item->code} in {$warehouse->code}.");
+            throw new InventoryException("{$item->name} ({$warehouse->name}) ki baqi keemat is kharche se kam hai — yeh kharcha wapas nahi ho sakta.");
         }
 
         $balance->value = round((float) $balance->value - $amount, 4);
@@ -275,10 +286,69 @@ class InventoryService
         return round($qty * $rate, 4);
     }
 
-    private function consumeFifo(Item $item, Warehouse $warehouse, float $qty): float
+    /**
+     * The FIFO layers a document itself brought in (see issueAtCost()).
+     *
+     * @param  array<string, mixed>  $meta
+     * @return list<int>
+     */
+    private function ownLayerIds(Item $item, Warehouse $warehouse, array $meta): array
+    {
+        $sleIds = [];
+        if (! empty($meta['layer_sle_id'])) {
+            $sleIds = [(int) $meta['layer_sle_id']];
+        } elseif (isset($meta['source']) && $meta['source'] instanceof Model) {
+            $sleIds = StockLedgerEntry::query()
+                ->where('source_type', $meta['source']->getMorphClass())
+                ->where('source_id', $meta['source']->getKey())
+                ->where('item_id', $item->id)
+                ->where('warehouse_id', $warehouse->id)
+                ->where('quantity', '>', 0)
+                ->pluck('id')->all();
+        }
+        if ($sleIds === []) {
+            return [];
+        }
+
+        return StockFifoLayer::query()
+            ->where('item_id', $item->id)
+            ->where('warehouse_id', $warehouse->id)
+            ->whereIn('sle_id', $sleIds)
+            ->where('remaining_qty', '>', 0)
+            ->orderBy('id')
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** @param  list<int>  $preferLayerIds */
+    private function consumeFifo(Item $item, Warehouse $warehouse, float $qty, array $preferLayerIds = []): float
     {
         $needed = $qty;
         $cost = 0.0;
+
+        // Named layers first (e.g. the receipt being cancelled), then oldest-first.
+        if ($preferLayerIds !== []) {
+            $preferred = StockFifoLayer::query()
+                ->whereIn('id', $preferLayerIds)
+                ->where('item_id', $item->id)
+                ->where('warehouse_id', $warehouse->id)
+                ->where('remaining_qty', '>', 0)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            foreach ($preferred as $layer) {
+                if ($needed <= 1e-9) {
+                    break;
+                }
+                $take = min($needed, (float) $layer->remaining_qty);
+                $cost = round($cost + $take * (float) $layer->rate, 4);
+                $layer->remaining_qty = round((float) $layer->remaining_qty - $take, 4);
+                $layer->save();
+                $needed = round($needed - $take, 4);
+            }
+            if ($needed <= 1e-9) {
+                return $cost;
+            }
+        }
 
         $layers = StockFifoLayer::query()
             ->where('item_id', $item->id)

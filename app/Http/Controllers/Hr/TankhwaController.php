@@ -10,6 +10,7 @@ use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\Employee;
 use App\Models\Journal;
+use App\Models\Payslip;
 use App\Support\MoneyEntries;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
@@ -130,12 +131,66 @@ class TankhwaController extends Controller
             ->get(['id', 'number', 'entry_date']);
     }
 
+    /**
+     * The same month's salary paid some OTHER way: a pakki payroll run for that
+     * month with a payslip for this mulazim, or a Nai Kharcha "Tankhwa (cash)"
+     * (salary account 6100) in that month naming them. Read-only checks.
+     *
+     * @return Collection<int, string>
+     */
+    private function paidElsewhere(Employee $employee, string $month): Collection
+    {
+        try {
+            $start = Carbon::createFromFormat('!F Y', $month);
+        } catch (\Throwable) {
+            return collect(); // a free-text month we cannot place in the calendar
+        }
+        if (! $start) {
+            return collect();
+        }
+        $end = $start->copy()->endOfMonth();
+
+        $found = collect();
+
+        $slips = Payslip::query()
+            ->where('employee_id', $employee->id)
+            ->whereHas('payrollRun', fn ($q) => $q->where('period_year', $start->year)->where('period_month', $start->month)
+                ->whereIn('status', ['posted', 'partially_paid', 'paid']))
+            ->with('payrollRun:id,number')
+            ->get();
+        foreach ($slips as $slip) {
+            $found->push('payroll '.$slip->payrollRun->number.' (Rs '.number_format((float) $slip->net_pay, 0).')');
+        }
+
+        $salaryAccountIds = Account::where('code', '6100')->pluck('id')
+            ->push($employee->salary_expense_account_id)->filter()->unique()->all();
+        $name = mb_strtolower($employee->name);
+        $kharchay = Journal::query()
+            ->where('type', 'expense')
+            ->where('status', 'posted')
+            ->whereNull('reverses_id')
+            ->whereDoesntHave('reversedBy')
+            ->whereDate('entry_date', '>=', $start->toDateString())
+            ->whereDate('entry_date', '<=', $end->toDateString())
+            ->whereHas('lines', fn ($q) => $q->whereIn('account_id', $salaryAccountIds)->where('base_debit', '>', 0))
+            ->where(fn ($q) => $q->whereRaw('LOWER(reference) = ?', [$name])
+                ->orWhereRaw('LOWER(memo) LIKE ?', ['%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $name).'%']))
+            ->withSum('lines as amount', 'base_debit')
+            ->get(['id', 'number', 'entry_date']);
+        foreach ($kharchay as $j) {
+            $found->push('Kharcha '.$j->number.' (Rs '.number_format((float) $j->amount, 0).', '.$j->entry_date->format('d-m-Y').')');
+        }
+
+        return $found;
+    }
+
     public function store(Request $request, PostingEngine $engine, TenantManager $tenant): RedirectResponse
     {
         $validated = $request->validate([
             'employee_id' => ['required', 'integer', Rule::exists('employees', 'id')->where('company_id', $tenant->id())],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
+            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
+                ->whereIn('control_type', ['cash', 'bank'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
             'pay_date' => ['required', 'date'],
             'month' => ['nullable', 'string', 'max:40'],
             'confirm_duplicate' => ['sometimes', 'boolean'],
@@ -154,9 +209,11 @@ class TankhwaController extends Controller
         // Paying the same month twice is usually a mistake (a double tap, or two
         // people paying) — warn first; an advance / part payment can still go
         // ahead with "Haan, phir bhi dein".
-        $paid = $this->alreadyPaid($employee, $month);
+        $paid = $this->alreadyPaid($employee, $month)->toBase()
+            ->map(fn (Journal $j) => $j->number.' (Rs '.number_format((float) $j->amount, 0).', '.$j->entry_date->format('d-m-Y').')')
+            ->merge($this->paidElsewhere($employee, $month));
         if ($paid->isNotEmpty() && ! $request->boolean('confirm_duplicate')) {
-            $list = $paid->map(fn (Journal $j) => $j->number.' (Rs '.number_format((float) $j->amount, 0).', '.$j->entry_date->format('d-m-Y').')')->implode(', ');
+            $list = $paid->implode(', ');
 
             return back()->withErrors([
                 'duplicate' => "{$employee->name} ko {$month} ki tankhwa pehle hi di ja chuki hai: {$list}. Dobara dena ho to \"Haan, phir bhi dein\" dabayein.",

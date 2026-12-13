@@ -65,7 +65,8 @@ class QuickPurchaseController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'amount_paid' => ['nullable', 'numeric', 'min:0'],
-            'account_id' => ['nullable', 'integer', 'required_with:amount_paid', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
+            'account_id' => ['nullable', 'integer', 'required_with:amount_paid', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
+                ->whereIn('control_type', ['cash', 'bank'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
         ]);
 
         // 1) Receive the goods into stock.
@@ -100,6 +101,13 @@ class QuickPurchaseController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
+        // Everything came free (rate 0): the goods are in stock and nothing is owed —
+        // there is no bill to make.
+        if ((float) $grn->total_value <= 0.005) {
+            return redirect()->route('purchase.receipts.show', $grn)
+                ->with('success', "Muft maal stock mein aa gaya ({$grn->number}) — supplier ka koi udhaar nahi bana.");
+        }
+
         // 2) Book the supplier bill (clears GRNI, credits Accounts Payable).
         $bill = DB::transaction(function () use ($validated, $tenant, $grn) {
             $bill = PurchaseBill::create([
@@ -129,7 +137,7 @@ class QuickPurchaseController extends Controller
 
         try {
             $bills->post($bill);
-        } catch (PurchasingException|PostingException $e) {
+        } catch (PurchasingException|InventoryException|PostingException $e) {
             $bill->delete();
 
             return redirect()->route('purchase.receipts.show', $grn)
@@ -139,6 +147,7 @@ class QuickPurchaseController extends Controller
         // 3) Optionally pay the supplier now, against this bill.
         $paid = round((float) ($validated['amount_paid'] ?? 0), 2);
         if ($paid > 0.005 && ! empty($validated['account_id'])) {
+            $payment = null;
             try {
                 // An old advance may already have paid part of this bill (see
                 // AdvanceApplier) — only what is still owed is tied to it.
@@ -171,6 +180,12 @@ class QuickPurchaseController extends Controller
                 });
                 $payments->post($payment);
             } catch (PaymentException|PostingException $e) {
+                // Never leave a numberless draft behind in the Paisa Diya list.
+                if ($payment && $payment->fresh()?->status === 'draft') {
+                    $payment->allocations()->delete();
+                    $payment->delete();
+                }
+
                 return redirect()->route('purchase.bills.show', $bill)
                     ->with('error', "Khareed {$bill->number} pakki ho gayi, lekin paisa darj nahi hua ({$e->getMessage()}). Paisa Diya se dobara darj karein.");
             }

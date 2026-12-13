@@ -145,6 +145,11 @@ export default function WagesIndex({
                                                     }
                                                     placeholder="Zaroori nahi"
                                                 />
+                                                {form.errors.phone && (
+                                                    <p className="text-destructive text-xs">
+                                                        {form.errors.phone}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="grid min-w-0 gap-1.5">
                                                 <Label htmlFor="cnic">
@@ -161,6 +166,11 @@ export default function WagesIndex({
                                                     }
                                                     placeholder="Zaroori nahi"
                                                 />
+                                                {form.errors.cnic && (
+                                                    <p className="text-destructive text-xs">
+                                                        {form.errors.cnic}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="grid min-w-0 gap-1.5">
                                                 <Label htmlFor="rate">
@@ -181,6 +191,14 @@ export default function WagesIndex({
                                                     }
                                                     placeholder="0"
                                                 />
+                                                {form.errors.rate_per_kg && (
+                                                    <p className="text-destructive text-xs">
+                                                        {
+                                                            form.errors
+                                                                .rate_per_kg
+                                                        }
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -205,7 +223,9 @@ export default function WagesIndex({
                                 <th className="w-24">Code</th>
                                 <th>Mazdoor</th>
                                 <th className="w-32">Phone</th>
-                                <th className="w-28 text-right">Rate (fi KG)</th>
+                                <th className="w-28 text-right">
+                                    Rate (fi KG)
+                                </th>
                                 <th className="w-40 text-right">
                                     Khata (baqi)
                                 </th>
@@ -254,7 +274,9 @@ export default function WagesIndex({
                                     <td
                                         className={`px-4 py-2.5 text-right font-mono tabular-nums ${w.balance > 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}
                                     >
-                                        {money(w.balance)}
+                                        {w.balance < -0.004
+                                            ? `${money(-w.balance)} peshgi`
+                                            : money(w.balance)}
                                     </td>
                                 </tr>
                             ))}

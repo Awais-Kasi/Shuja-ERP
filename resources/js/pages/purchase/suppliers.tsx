@@ -36,6 +36,11 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
         payment_terms_days: '0',
     });
 
+    // Code and Naam show their own line; any other problem (email, din…) shows here.
+    const otherErrors = Object.entries(form.errors as Record<string, string>)
+        .filter(([key, msg]) => msg && key !== 'code' && key !== 'name')
+        .map(([, msg]) => msg);
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.post('/purchase/suppliers', {
@@ -73,6 +78,19 @@ export default function Suppliers({ suppliers }: { suppliers: Supplier[] }) {
                                         <DialogTitle>Naya Supplier</DialogTitle>
                                     </DialogHeader>
                                     <div className="grid gap-4 py-4">
+                                        {otherErrors.length > 0 && (
+                                            <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
+                                                <ul className="list-inside list-disc space-y-0.5">
+                                                    {otherErrors.map(
+                                                        (msg, i) => (
+                                                            <li key={i}>
+                                                                {msg}
+                                                            </li>
+                                                        ),
+                                                    )}
+                                                </ul>
+                                            </div>
+                                        )}
                                         <div className="grid grid-cols-3 gap-3">
                                             <div className="grid gap-1.5">
                                                 <Label htmlFor="code">

@@ -26,6 +26,7 @@ class AuditLogController extends Controller
             ->when($to, fn ($q) => $q->whereDate('created_at', '<=', $to))
             ->orderByDesc('id')
             ->paginate(30)
+            ->withQueryString()
             ->through(fn (AuditLog $l) => [
                 'id' => $l->id,
                 'at' => $l->created_at?->toDayDateTimeString(),

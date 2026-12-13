@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound, Pencil, Trash2, UserPlus, Users } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -37,17 +37,31 @@ const gradient = (from: string, to: string) => ({
     backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
 });
 
+/** A refusal from the server ("akela admin", "zyada ikhtiyar"…) for a dialog. */
+const refusal = (errors: Record<string, string | undefined>) =>
+    errors.user && (
+        <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
+            {errors.user}
+        </div>
+    );
+
 export default function UsersIndex({
     users,
     roles,
+    me,
 }: {
     users: UserRow[];
     roles: Role[];
+    me?: number;
 }) {
     const [addOpen, setAddOpen] = useState(false);
     const [edit, setEdit] = useState<UserRow | null>(null);
     const [pw, setPw] = useState<UserRow | null>(null);
     const confirm = useConfirm();
+    const pageErrors = usePage().props.errors as Record<
+        string,
+        string | undefined
+    >;
 
     return (
         <>
@@ -84,6 +98,8 @@ export default function UsersIndex({
                         </Dialog>
                     </div>
                 </div>
+
+                {!edit && !pw && refusal(pageErrors)}
 
                 <div className="overflow-x-auto rounded-xl border">
                     <table className="w-full min-w-[720px] text-sm">
@@ -149,30 +165,32 @@ export default function UsersIndex({
                                             >
                                                 <KeyRound className="size-4" />
                                             </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                title="Nikaal dein"
-                                                onClick={async () => {
-                                                    if (
-                                                        await confirm({
-                                                            title: `${u.name} ko nikaal dein?`,
-                                                            body: 'Woh is company mein dobara login nahi kar payega. (Account delete nahi hoga, sirf is company se hat jayega.)',
-                                                            confirmLabel:
-                                                                'Haan, nikaal dein',
-                                                            destructive: true,
-                                                        })
-                                                    )
-                                                        router.delete(
-                                                            `/admin/users/${u.id}`,
-                                                            {
-                                                                preserveScroll: true,
-                                                            },
-                                                        );
-                                                }}
-                                            >
-                                                <Trash2 className="size-4 text-rose-500" />
-                                            </Button>
+                                            {u.id !== me && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    title="Nikaal dein"
+                                                    onClick={async () => {
+                                                        if (
+                                                            await confirm({
+                                                                title: `${u.name} ko nikaal dein?`,
+                                                                body: 'Woh is company mein dobara login nahi kar payega. (Account delete nahi hoga, sirf is company se hat jayega.)',
+                                                                confirmLabel:
+                                                                    'Haan, nikaal dein',
+                                                                destructive: true,
+                                                            })
+                                                        )
+                                                            router.delete(
+                                                                `/admin/users/${u.id}`,
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            );
+                                                    }}
+                                                >
+                                                    <Trash2 className="size-4 text-rose-500" />
+                                                </Button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -199,7 +217,9 @@ function AddDialog({ roles, onDone }: { roles: Role[]; onDone: () => void }) {
         name: '',
         email: '',
         password: '',
-        role_id: roles[0] ? String(roles[0].id) : '',
+        // No default: picking the role is a deliberate choice (the first one is
+        // often "Owner", i.e. full access).
+        role_id: '',
     });
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -256,7 +276,7 @@ function AddDialog({ roles, onDone }: { roles: Role[]; onDone: () => void }) {
                         onValueChange={(v) => form.setData('role_id', v)}
                     >
                         <SelectTrigger>
-                            <SelectValue placeholder="Role" />
+                            <SelectValue placeholder="Role chunein" />
                         </SelectTrigger>
                         <SelectContent>
                             {roles.map((r) => (
@@ -306,6 +326,7 @@ function EditDialog({
                     <DialogTitle>{user.name} — Tabdeeli</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={submit} className="grid gap-4">
+                    {refusal(form.errors as Record<string, string | undefined>)}
                     <div className="grid gap-1.5">
                         <Label>Naam</Label>
                         <Input
@@ -352,10 +373,15 @@ function EditDialog({
                                 ))}
                             </SelectContent>
                         </Select>
+                        {form.errors.role_id && (
+                            <p className="text-destructive text-xs">
+                                {form.errors.role_id}
+                            </p>
+                        )}
                     </div>
                     <DialogFooter>
                         <Button type="submit" disabled={form.processing}>
-                            Save
+                            Save karein
                         </Button>
                     </DialogFooter>
                 </form>
@@ -386,6 +412,7 @@ function PasswordDialog({
                     <DialogTitle>Password badlein — {user.name}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={submit} className="grid gap-4">
+                    {refusal(form.errors as Record<string, string | undefined>)}
                     <div className="grid gap-1.5">
                         <Label>Naya Password</Label>
                         <Input

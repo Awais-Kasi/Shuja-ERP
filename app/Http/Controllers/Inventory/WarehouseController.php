@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Models\Account;
 use App\Models\CostCenter;
 use App\Models\Warehouse;
 use App\Support\Tenancy\TenantManager;
@@ -42,10 +43,28 @@ class WarehouseController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::in(['warehouse', 'transit', 'production', 'consignment'])],
             'cost_center_id' => ['nullable', 'integer', Rule::exists('cost_centers', 'id')->where('company_id', $tenant->id())],
-        ]);
+        ], [], ['code' => 'Code', 'name' => 'Naam', 'type' => 'Qism', 'cost_center_id' => 'Cost center']);
+
+        // An agent's (consignment) godown keeps its stock on 1124 "Inventory on
+        // Consignment" and a transit godown on 1140 "Goods in Transit", so the
+        // balance sheet and the Consignment Stock page match the godowns.
+        $validated['inventory_account_id'] = self::accountFor($validated['type']);
 
         Warehouse::create($validated);
 
-        return back()->with('success', "Warehouse {$validated['code']} created.");
+        return back()->with('success', "Naya godown {$validated['name']} ban gaya.");
+    }
+
+    /** The GL account a godown of this type keeps its stock on (null = each maal's own). */
+    public static function accountFor(string $type): ?int
+    {
+        $code = ['consignment' => '1124', 'transit' => '1140'][$type] ?? null;
+        if (! $code) {
+            return null;
+        }
+
+        $id = Account::where('code', $code)->where('is_group', false)->where('is_active', true)->value('id');
+
+        return $id ? (int) $id : null;
     }
 }

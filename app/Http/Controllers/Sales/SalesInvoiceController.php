@@ -97,7 +97,7 @@ class SalesInvoiceController extends Controller
                         ->map(fn ($l) => [
                             'sales_order_line_id' => $l->id,
                             'item_id' => $l->item_id,
-                            'item_label' => $l->item->code.' — '.$l->item->name,
+                            'item_label' => $l->item ? $l->item->code.' — '.$l->item->name : '—',
                             'quantity' => (float) $l->quantity - (float) $l->delivered_qty,
                             'rate' => (float) $l->rate,
                         ])->values(),
@@ -108,10 +108,12 @@ class SalesInvoiceController extends Controller
         return Inertia::render('sales/invoices/create', [
             'customers' => Customer::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            // 'rate' = the saved sale price, filled in when the maal is picked.
             'items' => Item::where('is_active', true)->where('is_sellable', true)->orderBy('code')
-                ->get(['id', 'code', 'name'])->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name]),
+                ->get(['id', 'code', 'name', 'sale_price'])
+                ->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'rate' => (float) $i->sale_price]),
             'openOrders' => SalesOrder::where('status', 'confirmed')->with('customer:id,name')->orderByDesc('id')
-                ->get(['id', 'number', 'customer_id'])->map(fn ($o) => ['id' => $o->id, 'label' => $o->number.' · '.$o->customer->name]),
+                ->get(['id', 'number', 'customer_id'])->map(fn ($o) => ['id' => $o->id, 'label' => $o->number.' · '.($o->customer?->name ?? '—')]),
             'prefill' => $prefill,
             'today' => now()->toDateString(),
             ...$this->currencyProps($tenant),
@@ -139,7 +141,7 @@ class SalesInvoiceController extends Controller
             'warehouse_id' => ['required', 'integer', $scoped('warehouses')],
             'sales_order_id' => ['nullable', 'integer', $scoped('sales_orders')],
             'invoice_date' => ['required', 'date'],
-            'due_date' => ['nullable', 'date'],
+            'due_date' => ['nullable', 'date', 'after_or_equal:invoice_date'],
             'currency' => ['nullable', 'string', 'size:3'],
             'fx_rate' => ['nullable', 'numeric', 'gt:0'],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
@@ -150,6 +152,11 @@ class SalesInvoiceController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'due_date.after_or_equal' => 'Paisa dene ki tareekh bill ki tareekh se pehle nahi ho sakti.',
+        ], [
+            'invoice_date' => 'Bill ki tareekh',
+            'due_date' => 'Paisa dene ki tareekh',
         ]);
 
         $base = $tenant->get()->base_currency;
@@ -230,7 +237,8 @@ class SalesInvoiceController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'amount_received' => ['nullable', 'numeric', 'min:0'],
-            'account_id' => ['nullable', 'integer', 'required_with:amount_received', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
+            'account_id' => ['nullable', 'integer', 'required_with:amount_received', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
+                ->whereIn('control_type', ['cash', 'bank'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
         ]);
 
         $invoice = DB::transaction(function () use ($validated, $tenant) {
@@ -270,6 +278,7 @@ class SalesInvoiceController extends Controller
         // Optionally take money against this very invoice, in one go.
         $received = round((float) ($validated['amount_received'] ?? 0), 2);
         if ($received > 0.005 && ! empty($validated['account_id'])) {
+            $payment = null;
             try {
                 // An old advance may already have paid part of this bill (see
                 // AdvanceApplier) — only what is still owed is tied to it; the
@@ -303,6 +312,12 @@ class SalesInvoiceController extends Controller
                 });
                 $payments->post($payment);
             } catch (PaymentException|PostingException $e) {
+                // Never leave a numberless draft behind in the Paisa Aaya list.
+                if ($payment && $payment->fresh()?->status === 'draft') {
+                    $payment->allocations()->delete();
+                    $payment->delete();
+                }
+
                 return redirect()->route('sales.invoices.show', $invoice)
                     ->with('error', "Bikri {$invoice->number} pakki ho gayi, lekin paisa darj nahi hua ({$e->getMessage()}). Paisa Aaya se dobara darj karein.");
             }
@@ -400,6 +415,8 @@ class SalesInvoiceController extends Controller
                 'customer_name' => $invoice->customer->name,
                 'customer_phone' => $invoice->customer->phone,
                 'company_name' => $tenant->get()?->name,
+                // WhatsApp text says "Rs" only for a base-currency bill.
+                'base_currency' => $tenant->get()?->base_currency,
                 'warehouse' => $invoice->warehouse->code.' — '.$invoice->warehouse->name,
                 'status' => $invoice->status,
                 'currency' => $invoice->currency,

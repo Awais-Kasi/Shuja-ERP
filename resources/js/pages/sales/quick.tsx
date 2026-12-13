@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { NewPartyDialog, type Party } from '@/components/new-party-dialog';
+import { MoneyAccountPicker } from '@/components/money-account-picker';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -236,7 +237,9 @@ export default function QuickSale({
                                         }
                                         aria-label="Maal"
                                     >
-                                        <option value="">— Maal chunein —</option>
+                                        <option value="">
+                                            — Maal chunein —
+                                        </option>
                                         {items.map((it) => (
                                             <option key={it.id} value={it.id}>
                                                 {it.name} ({it.code})
@@ -363,30 +366,13 @@ export default function QuickSale({
                             </Button>
                         </div>
                         {received > 0 && (
-                            <div className="space-y-1.5">
-                                <Label>Kis mein aaya?</Label>
-                                <select
-                                    className={selectClass}
-                                    value={form.data.account_id}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'account_id',
-                                            e.target.value,
-                                        )
-                                    }
-                                    aria-label="Kis mein aaya?"
-                                >
-                                    {accounts.map((a) => (
-                                        <option key={a.id} value={a.id}>
-                                            {a.name} (
-                                            {a.control_type === 'cash'
-                                                ? 'Cash'
-                                                : 'Bank'}
-                                            )
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                            <MoneyAccountPicker
+                                accounts={accounts}
+                                value={form.data.account_id}
+                                onChange={(v) => form.setData('account_id', v)}
+                                label="Kis mein aaya?"
+                                error={form.errors.account_id}
+                            />
                         )}
                         <p className="text-muted-foreground text-xs">
                             Khaali chhor dein agar poora udhaar hai — gahak ke

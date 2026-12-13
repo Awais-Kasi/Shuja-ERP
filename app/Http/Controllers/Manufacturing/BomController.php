@@ -45,14 +45,25 @@ class BomController extends Controller
 
     public function store(Request $request, TenantManager $tenant): RedirectResponse
     {
+        $scopedItem = fn () => Rule::exists('items', 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:60', Rule::unique('boms', 'code')->where('company_id', $tenant->id())],
             'name' => ['required', 'string', 'max:255'],
-            'item_id' => ['required', 'integer'],
+            'item_id' => ['required', 'integer', $scopedItem()],
             'output_qty' => ['required', 'numeric', 'gt:0'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.component_item_id' => ['required', 'integer'],
+            'lines.*.component_item_id' => ['required', 'integer', $scopedItem()->where('tracks_inventory', true), 'different:item_id'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
+        ], [
+            'lines.*.component_item_id.different' => 'Jo maal ban raha hai, wohi us ka hissa (component) nahi ho sakta.',
+        ], [
+            'code' => 'Code',
+            'name' => 'Naam',
+            'item_id' => 'Tayyar Maal',
+            'output_qty' => 'Ek batch ki tadaad',
+            'lines' => 'Maal ki list',
+            'lines.*.component_item_id' => 'Maal (component)',
+            'lines.*.quantity' => 'Tadaad',
         ]);
 
         $bom = DB::transaction(function () use ($validated, $tenant) {
@@ -74,7 +85,7 @@ class BomController extends Controller
             return $bom;
         });
 
-        return redirect()->route('manufacturing.boms.show', $bom)->with('success', "BOM {$bom->code} created.");
+        return redirect()->route('manufacturing.boms.show', $bom)->with('success', "Maal ka nuskha (BOM) {$bom->code} ban gaya.");
     }
 
     public function show(Bom $bom): Response

@@ -4,6 +4,7 @@ import {
     ArrowUpFromLine,
     ChevronLeft,
     ChevronRight,
+    PackageMinus,
     Receipt,
     TrendingDown,
     Wallet,
@@ -16,8 +17,14 @@ import { money, rupees } from '@/lib/format';
 import { journalTypeLabel, urduWeekday } from '@/lib/labels';
 
 type Summary = {
+    /** Sales revenue only (Bikri). */
     sales: number;
+    /** Cost of the goods sold that day (Maal ki laagat) — not Kharcha. */
+    cogs: number;
+    /** Running expenses (rent, bijli, tankhwa ...). */
     expenses: number;
+    /** Income other than sales (a sold machine, interest ...). */
+    other_income: number;
     cash_in: number;
     cash_out: number;
     net: number;
@@ -90,6 +97,13 @@ export default function DayBook({
             icon: Receipt,
             from: '#10b981',
             to: '#0f766e',
+        },
+        {
+            label: 'Maal ki Laagat',
+            value: summary.cogs,
+            icon: PackageMinus,
+            from: '#a855f7',
+            to: '#7e22ce',
         },
         {
             label: `${dayWord} ka Kharcha`,
@@ -177,18 +191,18 @@ export default function DayBook({
                 <ScreenHelp>
                     Yeh poore din ka khulasa hai — kitni bikri hui, kitna
                     kharcha hua, kitna paisa aaya aur gaya, aur din ki saari
-                    entries. Kisi entry ko dabayein to us ka bill ya raseed
-                    khul jayegi. Upar se din badal kar pichla hisaab dekhein;
-                    upar <b>Print / PDF</b> se is din ka hisaab chaap sakte
-                    hain.
+                    entries. Kisi entry ko dabayein to us ka bill ya raseed khul
+                    jayegi. Upar se din badal kar pichla hisaab dekhein; upar{' '}
+                    <b>Print / PDF</b> se is din ka hisaab chaap sakte hain.
                 </ScreenHelp>
 
                 {/* Summary cards — 2 per row on a phone */}
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                    {cards.map((c) => (
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+                    {cards.map((c, i) => (
                         <div
                             key={c.label}
-                            className="relative overflow-hidden rounded-2xl p-3 text-white shadow-md sm:p-4"
+                            // Five cards: on a phone the last one spans its row.
+                            className={`relative overflow-hidden rounded-2xl p-3 text-white shadow-md sm:p-4 ${cards.length % 2 === 1 && i === cards.length - 1 ? 'col-span-2 lg:col-span-1' : ''}`}
                             style={{
                                 backgroundImage: `linear-gradient(135deg, ${c.from} 0%, ${c.to} 100%)`,
                             }}
@@ -210,9 +224,14 @@ export default function DayBook({
                 <div className="bg-card flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 shadow-sm sm:p-5">
                     <span className="flex items-center gap-2 text-sm font-semibold">
                         <Wallet className="size-4 text-indigo-500" />
-                        {summary.net >= 0 ? 'Din ka Nafa' : 'Din ka Nuksan'}{' '}
+                        {summary.net >= 0
+                            ? 'Din ka Nafa'
+                            : 'Din ka Nuksan'}{' '}
                         <span className="text-muted-foreground font-normal">
-                            (Bikri − Kharcha)
+                            (Bikri − Maal ki laagat − Kharcha
+                            {summary.other_income !== 0 &&
+                                ` + doosri aamdani ${money(summary.other_income)}`}
+                            )
                         </span>
                     </span>
                     <span
@@ -337,7 +356,13 @@ function TypeBadge({ type }: { type: string }) {
 }
 
 /** Phone layout: what happened, how much, the detail, and a tap to open it. */
-function EntryCard({ voucher: v, href }: { voucher: Voucher; href: string | null }) {
+function EntryCard({
+    voucher: v,
+    href,
+}: {
+    voucher: Voucher;
+    href: string | null;
+}) {
     const body: ReactNode = (
         <>
             <div className="flex items-start justify-between gap-3">

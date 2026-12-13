@@ -459,6 +459,12 @@ export default function CreateTrip({
                                     {err.goods_rate}
                                 </p>
                             )}
+                            {form.data.source === 'manufacture' && (
+                                <p className="text-muted-foreground text-xs">
+                                    Andaza hai — trip pakka karne par godown ke
+                                    maal ki asal ausat laagat lag jayegi.
+                                </p>
+                            )}
                         </div>
                         {form.data.source === 'purchase' && (
                             <>
@@ -471,7 +477,7 @@ export default function CreateTrip({
                                         }
                                     >
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Marzi se" />
+                                            <SelectValue placeholder="Udhaar par liya ho to zaroori" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {suppliers.map((s) => (
@@ -484,6 +490,11 @@ export default function CreateTrip({
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                    {err.supplier_id && (
+                                        <p className="text-destructive text-xs">
+                                            {err.supplier_id}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="grid gap-1.5">
                                     <Label>Kahan se denge / credit</Label>

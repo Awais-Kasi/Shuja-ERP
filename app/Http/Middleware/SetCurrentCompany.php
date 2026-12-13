@@ -10,7 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Resolves the active company for the authenticated user and binds it to the
- * tenant context for the rest of the request. Order: runs after the session
+ * tenant context for the rest of the request. Only a chaalu (is_active) company
+ * the user belongs to is ever bound. Order: runs after the session
  * is started and before Inertia shares data.
  */
 class SetCurrentCompany
@@ -33,11 +34,13 @@ class SetCurrentCompany
             // removed from — falls back to their default company if that is still
             // theirs, else to the first company they belong to, so a login that is
             // still a member somewhere is never shut out.
-            $isMember = fn (?Company $c) => $c && ($user->is_super_admin || $user->belongsToCompany($c->id));
+            // A company switched off ("Band") is never bound — no one works in it
+            // until it is switched back on from Intezam > Kaarobar.
+            $isMember = fn (?Company $c) => $c && $c->is_active && ($user->is_super_admin || $user->belongsToCompany($c->id));
             if (! $isMember($company)) {
                 $default = $user->default_company_id ? Company::find($user->default_company_id) : null;
                 $company = $isMember($default) ? $default
-                    : ($user->is_super_admin ? null : $user->companies()->orderBy('companies.id')->first());
+                    : ($user->is_super_admin ? null : $user->companies()->where('companies.is_active', true)->orderBy('companies.id')->first());
             }
 
             if ($company) {

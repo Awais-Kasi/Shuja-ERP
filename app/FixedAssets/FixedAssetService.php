@@ -33,17 +33,17 @@ class FixedAssetService
     public function acquire(FixedAsset $asset, int $creditAccountId): FixedAsset
     {
         if ($asset->journal_id) {
-            throw new FixedAssetException('This asset has already been capitalised.');
+            throw new FixedAssetException('Yeh asset pehle hi khaate mein darj ho chuka hai.');
         }
 
         $credit = Account::find($creditAccountId);
         if (! $credit || ! $credit->isPostable()) {
-            throw new FixedAssetException('Choose a valid funding account.');
+            throw new FixedAssetException('Paisa kis khaate se gaya — sahi khata chunein.');
         }
 
         $cost = round((float) $asset->cost, 4);
         if ($cost <= self::EPSILON) {
-            throw new FixedAssetException('Asset cost must be positive.');
+            throw new FixedAssetException('Asset ki qeemat zero se zyada honi chahiye.');
         }
 
         return DB::transaction(function () use ($asset, $credit, $cost) {
@@ -71,10 +71,10 @@ class FixedAssetService
     public function runDepreciation(int $year, int $month, ?string $runDate = null): DepreciationRun
     {
         if ($month < 1 || $month > 12) {
-            throw new FixedAssetException('Depreciation month must be between 1 and 12.');
+            throw new FixedAssetException('Mahina 1 se 12 ke darmiyan hona chahiye.');
         }
         if (DepreciationRun::where('period_year', $year)->where('period_month', $month)->exists()) {
-            throw new FixedAssetException('Depreciation has already been run for this period.');
+            throw new FixedAssetException('Is mahine ki ghisaai (depreciation) pehle hi lag chuki hai.');
         }
 
         $periodEnd = Carbon::create($year, $month, 1)->endOfMonth();
@@ -86,7 +86,7 @@ class FixedAssetService
             ->get();
 
         if ($assets->isEmpty()) {
-            throw new FixedAssetException('No active assets to depreciate.');
+            throw new FixedAssetException('Ghisaai (depreciation) ke liye koi chalu asset nahi.');
         }
 
         try {
@@ -94,7 +94,7 @@ class FixedAssetService
         } catch (UniqueConstraintViolationException $e) {
             // Lost a race with a concurrent run for the same period — the unique index is
             // the real guard; surface the friendly error instead of a 500.
-            throw new FixedAssetException('Depreciation has already been run for this period.');
+            throw new FixedAssetException('Is mahine ki ghisaai (depreciation) pehle hi lag chuki hai.');
         }
     }
 
@@ -145,7 +145,7 @@ class FixedAssetService
             }
 
             if ($total <= self::EPSILON) {
-                throw new FixedAssetException('No depreciation is due this period — all assets are fully depreciated.');
+                throw new FixedAssetException('Is mahine koi ghisaai nahi banti — saare asset poore ghis chuke hain.');
             }
 
             $lines = [];
@@ -178,15 +178,15 @@ class FixedAssetService
     public function dispose(FixedAsset $asset, float $proceeds, string $date, int $cashAccountId): FixedAsset
     {
         if ($asset->status === 'disposed') {
-            throw new FixedAssetException('This asset has already been disposed.');
+            throw new FixedAssetException('Yeh asset pehle hi bech / khatam kiya ja chuka hai.');
         }
         if (! $asset->journal_id) {
-            throw new FixedAssetException('This asset has not been capitalised.');
+            throw new FixedAssetException('Yeh asset abhi khaate mein darj nahi hua.');
         }
 
         $cash = Account::find($cashAccountId);
         if (! $cash || ! $cash->isPostable()) {
-            throw new FixedAssetException('Choose a valid account for the proceeds.');
+            throw new FixedAssetException('Bechne ka paisa kis khaate mein aaya — sahi khata chunein.');
         }
 
         $proceeds = round(max(0.0, $proceeds), 4);
@@ -195,7 +195,7 @@ class FixedAssetService
             // Lock the row and re-check so two concurrent disposals cannot both post.
             $locked = FixedAsset::whereKey($asset->id)->lockForUpdate()->first();
             if (! $locked || $locked->status === 'disposed') {
-                throw new FixedAssetException('This asset has already been disposed.');
+                throw new FixedAssetException('Yeh asset pehle hi bech / khatam kiya ja chuka hai.');
             }
 
             $cost = round((float) $asset->cost, 4);
@@ -213,7 +213,7 @@ class FixedAssetService
             if ($gainLoss < -self::EPSILON) {
                 $lossAccount = Account::where('code', '6900')->first();
                 if (! $lossAccount) {
-                    throw new FixedAssetException('No loss-on-disposal account (6900) is configured.');
+                    throw new FixedAssetException('Nuksan ka khata (6900) nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::debit($lossAccount->id, round(-$gainLoss, 4), 'Loss on disposal');
             }
@@ -223,13 +223,13 @@ class FixedAssetService
             if ($gainLoss > self::EPSILON) {
                 $gainAccount = Account::where('code', '4200')->first();
                 if (! $gainAccount) {
-                    throw new FixedAssetException('No gain-on-disposal account (4200) is configured.');
+                    throw new FixedAssetException('Munafe ka khata (4200) nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::credit($gainAccount->id, $gainLoss, 'Gain on disposal');
             }
 
             if (count($lines) < 2) {
-                throw new FixedAssetException('Nothing to post for this disposal.');
+                throw new FixedAssetException('Is asset ko bechne mein darj karne ko kuch nahi.');
             }
 
             $journal = $this->posting->post(new LedgerEntry(

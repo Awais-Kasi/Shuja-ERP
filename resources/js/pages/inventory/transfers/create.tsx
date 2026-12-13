@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent } from 'react';
+import AlertError from '@/components/alert-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -53,7 +54,8 @@ export default function CreateTransfer({
         form.post('/inventory/transfers');
     };
 
-    const postingError = (form.errors as Record<string, string>).posting;
+    // Every problem at once — line errors (lines.0.quantity …) have no field of their own.
+    const errors = Object.values(form.errors).filter(Boolean) as string[];
 
     return (
         <>
@@ -71,10 +73,8 @@ export default function CreateTransfer({
                     </Button>
                 </div>
 
-                {postingError && (
-                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
-                    </div>
+                {errors.length > 0 && (
+                    <AlertError title="Yeh theek karein" errors={errors} />
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-4">

@@ -13,11 +13,20 @@ import {
 } from '@/components/ui/select';
 import { money } from '@/lib/format';
 
-type Account = { id: number; code: string; name: string; type: string };
+type Account = {
+    id: number;
+    code: string;
+    name: string;
+    type: string;
+    /** 'ar' (Lena) / 'ap' (Dena) lines must name their gahak / supplier. */
+    control_type: string | null;
+};
 type CostCenter = { id: number; code: string; name: string };
+type Party = { id: number; code: string | null; name: string };
 
 type Line = {
     account_id: string;
+    party_id: string;
     debit: string;
     credit: string;
     cost_center_id: string;
@@ -26,20 +35,29 @@ type Line = {
 
 const emptyLine = (): Line => ({
     account_id: '',
+    party_id: '',
     debit: '',
     credit: '',
     cost_center_id: '',
     description: '',
 });
 
+/** A line with no khata and no amount — left out when the voucher is saved. */
+const isBlank = (l: Line) =>
+    !l.account_id && !(parseFloat(l.debit) > 0) && !(parseFloat(l.credit) > 0);
+
 export default function CreateJournal({
     accounts,
     costCenters,
+    customers,
+    suppliers,
     baseCurrency,
     today,
 }: {
     accounts: Account[];
     costCenters: CostCenter[];
+    customers: Party[];
+    suppliers: Party[];
     baseCurrency: string;
     today: string;
 }) {
@@ -65,10 +83,20 @@ export default function CreateJournal({
             // keep each line one-sided
             if (field === 'debit' && value) updated.credit = '';
             if (field === 'credit' && value) updated.debit = '';
+            // a new khata needs its own gahak / supplier
+            if (field === 'account_id') updated.party_id = '';
             return updated;
         });
         setLines(next);
     };
+
+    const controlOf = (accountId: string) =>
+        accounts.find((a) => String(a.id) === accountId)?.control_type ?? null;
+
+    const errors = form.errors as Record<string, string>;
+    /** Server message for one field of one line, e.g. lines.2.account_id. */
+    const lineError = (i: number, ...fields: string[]) =>
+        fields.map((f) => errors[`lines.${i}.${f}`]).find(Boolean);
 
     const totalDebit = lines.reduce(
         (s, l) => s + (parseFloat(l.debit) || 0),
@@ -83,10 +111,18 @@ export default function CreateJournal({
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // Empty rows are left out, here and on screen, so the server's
+        // "lines.N" errors point at the rows the user still sees.
+        const filled = lines.filter((l) => !isBlank(l));
+        if (filled.length !== lines.length) setLines(filled);
+        form.transform((data) => ({
+            ...data,
+            lines: data.lines.filter((l) => !isBlank(l)),
+        }));
         form.post('/accounting/journals');
     };
 
-    const postingError = (form.errors as Record<string, string>).posting;
+    const postingError = errors.posting ?? errors.lines;
 
     return (
         <>
@@ -209,6 +245,68 @@ export default function CreateJournal({
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                        {(() => {
+                                            const control = controlOf(
+                                                line.account_id,
+                                            );
+                                            if (
+                                                control !== 'ar' &&
+                                                control !== 'ap'
+                                            ) {
+                                                return null;
+                                            }
+                                            const parties =
+                                                control === 'ar'
+                                                    ? customers
+                                                    : suppliers;
+                                            return (
+                                                <Select
+                                                    value={line.party_id}
+                                                    onValueChange={(v) =>
+                                                        updateLine(
+                                                            i,
+                                                            'party_id',
+                                                            v,
+                                                        )
+                                                    }
+                                                >
+                                                    <SelectTrigger className="mt-1.5 w-full">
+                                                        <SelectValue
+                                                            placeholder={
+                                                                control === 'ar'
+                                                                    ? 'Gahak chunein'
+                                                                    : 'Supplier chunein'
+                                                            }
+                                                        />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {parties.map((p) => (
+                                                            <SelectItem
+                                                                key={p.id}
+                                                                value={String(
+                                                                    p.id,
+                                                                )}
+                                                            >
+                                                                {p.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            );
+                                        })()}
+                                        {lineError(
+                                            i,
+                                            'account_id',
+                                            'party_id',
+                                        ) && (
+                                            <p className="text-destructive mt-1 text-xs">
+                                                {lineError(
+                                                    i,
+                                                    'account_id',
+                                                    'party_id',
+                                                )}
+                                            </p>
+                                        )}
                                     </td>
                                     <td>
                                         <Input
@@ -248,6 +346,11 @@ export default function CreateJournal({
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                        {lineError(i, 'cost_center_id') && (
+                                            <p className="text-destructive mt-1 text-xs">
+                                                {lineError(i, 'cost_center_id')}
+                                            </p>
+                                        )}
                                     </td>
                                     <td>
                                         <Input
@@ -278,6 +381,15 @@ export default function CreateJournal({
                                             }
                                             placeholder="0.00"
                                         />
+                                        {lineError(i, 'debit', 'credit') && (
+                                            <p className="text-destructive mt-1 text-xs">
+                                                {lineError(
+                                                    i,
+                                                    'debit',
+                                                    'credit',
+                                                )}
+                                            </p>
+                                        )}
                                     </td>
                                     <td className="text-center">
                                         {lines.length > 2 && (
@@ -328,7 +440,9 @@ export default function CreateJournal({
                 </div>
                 <p className="text-muted-foreground text-xs">
                     Raqam {baseCurrency} mein. Har line mein ya debit ya credit;
-                    voucher barabar hone par hi pakka hoga.
+                    voucher barabar hone par hi pakka hoga. Khaali lines khud
+                    hat jayengi. Lena / Dena (Udhaar) ke khaate par gahak ya
+                    supplier chunna zaroori hai.
                 </p>
             </form>
         </>

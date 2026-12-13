@@ -9,9 +9,11 @@ use App\Models\Account;
 use App\Models\AccountingPeriod;
 use App\Models\Company;
 use App\Models\FiscalYear;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Tenancy\TenantManager;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -29,6 +31,9 @@ class DashboardTest extends TestCase
         $cash = Account::create(['company_id' => $company->id, 'code' => '1101', 'name' => 'Cash', 'type' => 'asset', 'control_type' => 'cash']);
         $salaries = Account::create(['company_id' => $company->id, 'code' => '6100', 'name' => 'Salaries', 'type' => 'expense']);
         $role = Role::create(['company_id' => $company->id, 'name' => 'Owner', 'slug' => 'owner']);
+        // Money figures (tankhwa, recent entries) go only to whoever may open the reports.
+        $this->seed(PermissionSeeder::class);
+        $role->permissions()->attach(Permission::where('name', 'accounting.report.view')->pluck('id'));
         $user = User::factory()->create(['default_company_id' => $company->id, 'email_verified_at' => now()]);
         $user->companies()->attach($company->id, ['role_id' => $role->id, 'is_default' => true]);
 

@@ -10,6 +10,8 @@ type Row = {
     d31_60: number;
     d61_90: number;
     d90_plus: number;
+    // Money not tied to any bill: advances (minus) or old opening balances.
+    on_account?: number;
     total: number;
     currencies?: string;
 };
@@ -21,13 +23,18 @@ type Report = {
     totals: Omit<Row, 'party'>;
 };
 
-const COLS: { key: keyof Omit<Row, 'party'>; label: string }[] = [
-    { key: 'current', label: 'Current' },
-    { key: 'd1_30', label: '1–30' },
-    { key: 'd31_60', label: '31–60' },
-    { key: 'd61_90', label: '61–90' },
-    { key: 'd90_plus', label: '90+' },
-    { key: 'total', label: 'Total' },
+type NumKey = Exclude<keyof Row, 'party' | 'currencies'>;
+
+const COLS: { key: NumKey; label: string }[] = [
+    // "Current" = the paisa-dene-ki-tareekh has not come yet; the day columns
+    // count how many days past that date the money is late.
+    { key: 'current', label: 'Waqt baqi hai' },
+    { key: 'd1_30', label: '1–30 din' },
+    { key: 'd31_60', label: '31–60 din' },
+    { key: 'd61_90', label: '61–90 din' },
+    { key: 'd90_plus', label: '90+ din' },
+    { key: 'on_account', label: 'Bina bill' },
+    { key: 'total', label: 'Kul' },
 ];
 
 export function AgingReport({
@@ -47,6 +54,12 @@ export function AgingReport({
             { as_of: v },
             { preserveState: true, preserveScroll: true, replace: true },
         );
+    // "Bina bill" only shows when some party has money not tied to a bill
+    // (an advance, or an old opening balance) — otherwise it is just noise.
+    const hasOnAccount =
+        Math.abs(report.totals.on_account ?? 0) >= 0.01 ||
+        report.rows.some((r) => Math.abs(r.on_account ?? 0) >= 0.01);
+    const cols = COLS.filter((c) => c.key !== 'on_account' || hasOnAccount);
     return (
         <>
             <Head title={title} />
@@ -57,14 +70,15 @@ export function AgingReport({
                             {title}
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {subtitle} as of {report.as_of}
+                            {subtitle} · {report.as_of} tak
                             {report.base_currency
-                                ? ` · amounts in ${report.base_currency}`
+                                ? ` · raqam ${report.base_currency} mein`
                                 : ''}
+                            {' · '}din = paisa dene ki tareekh se kitne din upar
                         </p>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label className="text-xs">As of date</Label>
+                        <Label className="text-xs">Kis tareekh tak</Label>
                         <Input
                             type="date"
                             value={report.as_of}
@@ -79,13 +93,15 @@ export function AgingReport({
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">{partyLabel}</th>
-                                {COLS.map((c) => (
+                                {cols.map((c) => (
                                     <th key={c.key} className="text-right">
                                         {c.label}
                                     </th>
                                 ))}
                                 {report.has_foreign && (
-                                    <th className="text-right">FX exposure</th>
+                                    <th className="text-right">
+                                        Doosri currency
+                                    </th>
                                 )}
                             </tr>
                         </thead>
@@ -93,10 +109,14 @@ export function AgingReport({
                             {report.rows.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan={report.has_foreign ? 8 : 7}
+                                        colSpan={
+                                            cols.length +
+                                            1 +
+                                            (report.has_foreign ? 1 : 0)
+                                        }
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
-                                        Nothing outstanding.
+                                        Kisi ka kuch baqi nahi.
                                     </td>
                                 </tr>
                             )}
@@ -106,12 +126,14 @@ export function AgingReport({
                                     className="[&>td]:px-4 [&>td]:py-2.5"
                                 >
                                     <td className="font-medium">{r.party}</td>
-                                    {COLS.map((c) => (
+                                    {cols.map((c) => (
                                         <td
                                             key={c.key}
                                             className={`text-right font-mono tabular-nums ${c.key === 'total' ? 'font-semibold' : ''} ${c.key === 'd90_plus' && r.d90_plus > 0 ? 'text-rose-600' : ''}`}
                                         >
-                                            {r[c.key] ? money(r[c.key]) : '—'}
+                                            {r[c.key]
+                                                ? money(r[c.key] ?? 0)
+                                                : '—'}
                                         </td>
                                     ))}
                                     {report.has_foreign && (
@@ -124,13 +146,13 @@ export function AgingReport({
                         </tbody>
                         <tfoot className="border-t-2 font-semibold">
                             <tr className="[&>td]:px-4 [&>td]:py-3">
-                                <td>Total</td>
-                                {COLS.map((c) => (
+                                <td>Kul</td>
+                                {cols.map((c) => (
                                     <td
                                         key={c.key}
                                         className="text-right font-mono tabular-nums"
                                     >
-                                        {money(report.totals[c.key])}
+                                        {money(report.totals[c.key] ?? 0)}
                                     </td>
                                 ))}
                                 {report.has_foreign && <td />}
@@ -146,9 +168,9 @@ export function AgingReport({
 export default function AgedReceivables({ report }: { report: Report }) {
     return (
         <AgingReport
-            title="Aged Receivables"
-            subtitle="Outstanding customer balances by age"
-            partyLabel="Customer"
+            title="Gahak ka Purana Udhaar"
+            subtitle="Kis gahak se kitna paisa lena hai, aur kitni der se"
+            partyLabel="Gahak"
             report={report}
         />
     );

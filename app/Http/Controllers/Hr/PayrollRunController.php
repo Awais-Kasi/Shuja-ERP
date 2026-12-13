@@ -15,6 +15,7 @@ use App\Payroll\PayrollService;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -133,6 +134,16 @@ class PayrollRunController extends Controller
             'memo' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // The salary is booked in the month it is for (normally its last day) —
+        // never in another month's Nafa-Nuksan.
+        $monthStart = Carbon::create((int) $validated['period_year'], (int) $validated['period_month'], 1);
+        $accrual = Carbon::parse($validated['accrual_date']);
+        if ($accrual->format('Y-m') !== $monthStart->format('Y-m')) {
+            return back()->withErrors([
+                'accrual_date' => 'Tareekh usi mahine ki honi chahiye jis ki tankhwa hai ('.self::MONTHS[$monthStart->month].' '.$monthStart->year.') — aam tor par mahine ki aakhri tareekh '.$monthStart->copy()->endOfMonth()->format('d-m-Y').'.',
+            ])->withInput();
+        }
+
         try {
             $run = $service->buildRun(
                 (int) $validated['period_year'],
@@ -145,7 +156,19 @@ class PayrollRunController extends Controller
             return back()->withErrors(['period' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('hr.payroll.show', $run)->with('success', "Draft payroll {$run->number} created.");
+        return redirect()->route('hr.payroll.show', $run)->with('success', "Kachi tankhwa {$run->number} ban gayi — check kar ke \"Pakka Karein\" dabayein.");
+    }
+
+    /** Throw away a draft run (wrong salary / hazri) so the month can be built again. */
+    public function destroy(PayrollRun $run, PayrollService $service): RedirectResponse
+    {
+        try {
+            $service->deleteDraft($run);
+        } catch (HrException $e) {
+            return back()->withErrors(['posting' => $e->getMessage()]);
+        }
+
+        return redirect()->route('hr.payroll.index')->with('success', "Kachi tankhwa {$run->number} mita di — ab yeh mahina dobara banaya ja sakta hai.");
     }
 
     public function post(PayrollRun $run, PayrollService $service): RedirectResponse
@@ -156,7 +179,7 @@ class PayrollRunController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()]);
         }
 
-        return redirect()->route('hr.payroll.show', $run)->with('success', "Payroll {$run->number} posted.");
+        return redirect()->route('hr.payroll.show', $run)->with('success', "Tankhwa {$run->number} pakki ho gayi.");
     }
 
     public function reverse(PayrollRun $run, PayrollService $service): RedirectResponse
@@ -167,7 +190,7 @@ class PayrollRunController extends Controller
             return back()->withErrors(['posting' => $e->getMessage()]);
         }
 
-        return redirect()->route('hr.payroll.show', $run)->with('success', "Payroll {$run->number} reversed.");
+        return redirect()->route('hr.payroll.show', $run)->with('success', "Tankhwa {$run->number} wapas ho gayi — ab yeh mahina dobara banaya ja sakta hai.");
     }
 
     public function reversePayment(PayrollPayment $payment, PayrollPaymentService $service): RedirectResponse
@@ -178,7 +201,7 @@ class PayrollRunController extends Controller
             return back()->withErrors(['payment' => $e->getMessage()]);
         }
 
-        return redirect()->route('hr.payroll.show', $payment->payroll_run_id)->with('success', "Payment {$payment->number} reversed.");
+        return redirect()->route('hr.payroll.show', $payment->payroll_run_id)->with('success', "Adaigi {$payment->number} wapas ho gayi — paisa wapas khate mein aa gaya.");
     }
 
     public function pay(Request $request, PayrollRun $run, PayrollPaymentService $service, TenantManager $tenant): RedirectResponse
@@ -200,7 +223,7 @@ class PayrollRunController extends Controller
             return back()->withErrors(['payment' => $e->getMessage()]);
         }
 
-        return redirect()->route('hr.payroll.show', $run)->with('success', "Payroll disbursed — {$payment->number}.");
+        return redirect()->route('hr.payroll.show', $run)->with('success', "Tankhwa ada ho gayi — {$payment->number}.");
     }
 
     public function show(PayrollRun $run): Response
@@ -261,11 +284,12 @@ class PayrollRunController extends Controller
                     'employer_pf' => (float) $p->employer_pf,
                     'net_pay' => (float) $p->net_pay,
                     'paid_amount' => (float) $p->paid_amount,
-                    'status' => $p->status,
+                    // A payslip of a kachi (draft) run is not pakka yet.
+                    'status' => $run->status === 'draft' ? 'draft' : $p->status,
                 ]),
             ],
             'payAccounts' => Account::whereIn('control_type', ['cash', 'bank'])->where('is_group', false)
-                ->orderBy('code')->get(['id', 'code', 'name']),
+                ->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'control_type']),
             'today' => now()->toDateString(),
         ]);
     }
@@ -326,7 +350,7 @@ class PayrollRunController extends Controller
                 'employer_pf' => (float) $payslip->employer_pf,
                 'net_pay' => (float) $payslip->net_pay,
                 'paid_amount' => (float) $payslip->paid_amount,
-                'status' => $payslip->status,
+                'status' => $run->status === 'draft' ? 'draft' : $payslip->status,
             ],
         ]);
     }

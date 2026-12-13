@@ -2,10 +2,12 @@ import { Head, useForm } from '@inertiajs/react';
 import { Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { NewPartyDialog, type Party } from '@/components/new-party-dialog';
+import { MoneyAccountPicker } from '@/components/money-account-picker';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePermissions } from '@/hooks/use-permissions';
 import { money, rupees } from '@/lib/format';
 
 type Supplier = { id: number; code: string; name: string };
@@ -44,6 +46,8 @@ export default function QuickPurchase({
     baseCurrency,
 }: Props) {
     const [suppliers, setSuppliers] = useState<Party[]>(suppliersProp);
+    // "Naya" needs the supplier permission (the server checks it too).
+    const { can } = usePermissions();
     const form = useForm<{
         supplier_id: string;
         warehouse_id: string;
@@ -151,13 +155,18 @@ export default function QuickPurchase({
                     <div className="space-y-1.5 sm:col-span-2">
                         <div className="flex items-center justify-between gap-2">
                             <Label>Supplier</Label>
-                            <NewPartyDialog
-                                kind="supplier"
-                                onCreated={(s) => {
-                                    setSuppliers((prev) => [...prev, s]);
-                                    form.setData('supplier_id', String(s.id));
-                                }}
-                            />
+                            {can('purchase.supplier.manage') && (
+                                <NewPartyDialog
+                                    kind="supplier"
+                                    onCreated={(s) => {
+                                        setSuppliers((prev) => [...prev, s]);
+                                        form.setData(
+                                            'supplier_id',
+                                            String(s.id),
+                                        );
+                                    }}
+                                />
+                            )}
                         </div>
                         <select
                             className={selectClass}
@@ -254,7 +263,9 @@ export default function QuickPurchase({
                                         }
                                         aria-label="Maal"
                                     >
-                                        <option value="">— Maal chunein —</option>
+                                        <option value="">
+                                            — Maal chunein —
+                                        </option>
                                         {items.map((it) => (
                                             <option key={it.id} value={it.id}>
                                                 {it.name} ({it.code})
@@ -380,30 +391,13 @@ export default function QuickPurchase({
                             </Button>
                         </div>
                         {paid > 0 && (
-                            <div className="space-y-1.5">
-                                <Label>Kis mein se diya?</Label>
-                                <select
-                                    className={selectClass}
-                                    value={form.data.account_id}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'account_id',
-                                            e.target.value,
-                                        )
-                                    }
-                                    aria-label="Kis mein se diya?"
-                                >
-                                    {accounts.map((a) => (
-                                        <option key={a.id} value={a.id}>
-                                            {a.name} (
-                                            {a.control_type === 'cash'
-                                                ? 'Cash'
-                                                : 'Bank'}
-                                            )
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                            <MoneyAccountPicker
+                                accounts={accounts}
+                                value={form.data.account_id}
+                                onChange={(v) => form.setData('account_id', v)}
+                                label="Kis mein se diya?"
+                                error={form.errors.account_id}
+                            />
                         )}
                         <p className="text-muted-foreground text-xs">
                             Khaali chhor dein agar poora udhaar hai — supplier

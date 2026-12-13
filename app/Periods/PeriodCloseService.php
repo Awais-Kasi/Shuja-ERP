@@ -27,7 +27,7 @@ class PeriodCloseService
     public function lock(AccountingPeriod $period): void
     {
         if ($period->status === 'locked') {
-            throw new PeriodCloseException('This period is already locked.');
+            throw new PeriodCloseException("{$period->name} pehle hi band (lock) hai.");
         }
         $period->update(['status' => 'locked']);
     }
@@ -35,10 +35,10 @@ class PeriodCloseService
     public function reopen(AccountingPeriod $period): void
     {
         if ($period->status !== 'locked') {
-            throw new PeriodCloseException('Only a locked period can be reopened.');
+            throw new PeriodCloseException("{$period->name} band nahi hai — sirf band mahina khul sakta hai.");
         }
         if ($period->fiscalYear && $period->fiscalYear->isClosed()) {
-            throw new PeriodCloseException('Reopen the fiscal year before unlocking its periods.');
+            throw new PeriodCloseException('Yeh saal band (close) hai — pehle saal kholein, phir mahina.');
         }
         $period->update(['status' => 'open']);
     }
@@ -50,17 +50,23 @@ class PeriodCloseService
     public function closeYear(FiscalYear $year, ?string $date = null): FiscalYear
     {
         if ($year->isClosed()) {
-            throw new PeriodCloseException('This fiscal year is already closed.');
+            throw new PeriodCloseException("{$year->name} pehle hi band (close) ho chuka hai.");
         }
 
         $retained = Account::where('control_type', 'retained_earnings')->where('is_group', false)->first();
         if (! $retained || ! $retained->isPostable()) {
-            throw new PeriodCloseException('No postable Retained Earnings account is configured.');
+            throw new PeriodCloseException('Jama shuda munafa (Retained Earnings) ka khata nahi mila — admin se rabta karein.');
+        }
+
+        // A year can only be closed once it is over: closing locks every month in it,
+        // so closing the running year would stop today's sales and kharchay.
+        if ($year->ends_on->toDateString() > now()->toDateString()) {
+            throw new PeriodCloseException("{$year->name} abhi khatam nahi hua ({$year->ends_on->format('d-m-Y')} tak chalega) — saal khatam hone ke baad band karein.");
         }
 
         $date = $date ?: $year->ends_on->toDateString();
         if ($date < $year->starts_on->toDateString() || $date > $year->ends_on->toDateString()) {
-            throw new PeriodCloseException('The closing date must fall within the fiscal year.');
+            throw new PeriodCloseException('Saal band karne ki tareekh isi saal ke andar honi chahiye.');
         }
 
         // Balances of every P&L account within the year (base debit − credit).
@@ -85,19 +91,22 @@ class PeriodCloseService
             }
             // Post the opposite side to flatten the account to zero.
             $lines[] = $b > 0
-                ? LedgerLine::credit((int) $accountId, $b, 'Year-end close')
-                : LedgerLine::debit((int) $accountId, -$b, 'Year-end close');
+                ? LedgerLine::credit((int) $accountId, $b, 'Saal band (year-end close)')
+                : LedgerLine::debit((int) $accountId, -$b, 'Saal band (year-end close)');
             $net = round($net + $b, 4);
         }
 
         if (! $lines) {
-            throw new PeriodCloseException('There is nothing to close — no income or expense activity this year.');
+            throw new PeriodCloseException('Is saal koi aamdani ya kharcha nahi — band karne ko kuch nahi.');
         }
 
         // Balancing line to Retained Earnings: a loss (net > 0) debits it, a profit credits it.
-        $lines[] = $net > 0
-            ? LedgerLine::debit($retained->id, $net, 'Net loss to retained earnings')
-            : LedgerLine::credit($retained->id, -$net, 'Net profit to retained earnings');
+        // An exact break-even year needs no balancing line (a zero line would be refused).
+        if (abs($net) > self::EPSILON) {
+            $lines[] = $net > 0
+                ? LedgerLine::debit($retained->id, $net, 'Saal ka nuksan — jama shuda munafa mein')
+                : LedgerLine::credit($retained->id, -$net, 'Saal ka munafa — jama shuda munafa mein');
+        }
 
         return DB::transaction(function () use ($year, $lines, $date) {
             $journal = $this->posting->post(new LedgerEntry(
@@ -105,7 +114,7 @@ class PeriodCloseService
                 lines: $lines,
                 type: 'closing',
                 reference: 'CLOSE-'.$year->name,
-                memo: "Year-end closing for {$year->name}",
+                memo: "{$year->name} band (year-end closing)",
                 source: $year,
             ));
 
@@ -123,7 +132,7 @@ class PeriodCloseService
     public function reopenYear(FiscalYear $year): FiscalYear
     {
         if (! $year->isClosed()) {
-            throw new PeriodCloseException('This fiscal year is not closed.');
+            throw new PeriodCloseException("{$year->name} band nahi hai — kholne ki zaroorat nahi.");
         }
 
         return DB::transaction(function () use ($year) {

@@ -96,6 +96,7 @@ const JOURNAL_TYPE_LABELS: Record<string, string> = {
     purchase_return: 'Supplier ko wapsi',
     stock_adjustment: 'Stock durusti',
     stock_transfer: 'Maal transfer',
+    stock_reclass: 'Godown ka stock khata badla',
     production_issue: 'Banane mein laga',
     production_complete: 'Maal tayyar hua',
     consignment_trip: 'Agent chakkar',

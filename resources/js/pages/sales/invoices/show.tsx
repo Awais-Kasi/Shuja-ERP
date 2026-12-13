@@ -21,6 +21,8 @@ type Invoice = {
     company_name?: string | null;
     warehouse: string;
     status: string;
+    currency?: string;
+    base_currency?: string | null;
     subtotal: number;
     tax_amount: number;
     total: number;
@@ -62,8 +64,15 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
         invoice.balance ?? Math.max(0, invoice.total - paid - returned);
     const customerName = invoice.customer_name ?? invoice.customer;
 
-    // 'Bill {n}: Rs {total}, baqi Rs {balance} — {company}'
-    const waText = `Bill ${invoice.number ?? ''}: Rs ${money(invoice.total)}, baqi Rs ${money(balance)}${invoice.company_name ? ` — ${invoice.company_name}` : ''}`;
+    // 'Bill {n}: Rs {total}, baqi Rs {balance} — {company}'. A bill in
+    // another currency (e.g. USD) names that currency instead of "Rs".
+    const cur =
+        invoice.currency &&
+        invoice.base_currency &&
+        invoice.currency !== invoice.base_currency
+            ? invoice.currency
+            : 'Rs';
+    const waText = `Bill ${invoice.number ?? ''}: ${cur} ${money(invoice.total)}, baqi ${cur} ${money(balance)}${invoice.company_name ? ` — ${invoice.company_name}` : ''}`;
 
     return (
         <>

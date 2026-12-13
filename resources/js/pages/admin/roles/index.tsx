@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -89,6 +89,8 @@ export default function RolesIndex({
     const [addOpen, setAddOpen] = useState(false);
     const [edit, setEdit] = useState<Role | null>(null);
     const confirm = useConfirm();
+    // "System ka role delete nahi ho sakta", "pehle logins ko doosra role dein"…
+    const roleError = (usePage().props.errors as Record<string, string>).role;
 
     return (
         <>
@@ -125,6 +127,12 @@ export default function RolesIndex({
                         </Dialog>
                     </div>
                 </div>
+
+                {roleError && !edit && !addOpen && (
+                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
+                        {roleError}
+                    </div>
+                )}
 
                 <div className="overflow-x-auto rounded-xl border">
                     <table className="w-full min-w-[640px] text-sm">
@@ -281,6 +289,11 @@ function RoleDialog({
                 </DialogTitle>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">
+                {(form.errors as Record<string, string>).role && (
+                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
+                        {(form.errors as Record<string, string>).role}
+                    </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                         <Label>Naam</Label>

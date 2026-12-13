@@ -108,7 +108,7 @@ class FxRevaluationService
 
         $latest = FxRevaluation::orderByDesc('revaluation_date')->orderByDesc('id')->first();
         if ($latest && $date <= $latest->revaluation_date->toDateString()) {
-            throw new FxRevaluationException('The revaluation date must be after the last revaluation ('.$latest->revaluation_date->toDateString().').');
+            throw new FxRevaluationException('Nayi revaluation ki tareekh pichli revaluation ('.$latest->revaluation_date->format('d-m-Y').') ke baad ki honi chahiye.');
         }
 
         $rows = $this->computeRows($date);
@@ -116,17 +116,17 @@ class FxRevaluationService
         $missing = collect($rows)->filter(fn ($r) => $r['missing_rate'] && abs($r['foreign_balance']) > self::EPSILON)
             ->pluck('currency')->unique()->values();
         if ($missing->isNotEmpty()) {
-            throw new FxRevaluationException('No exchange rate on or before '.$date.' for: '.$missing->implode(', ').'. Enter a closing rate first.');
+            throw new FxRevaluationException('In currencies ka rate '.Carbon::parse($date)->format('d-m-Y').' tak ka nahi mila: '.$missing->implode(', ').'. Pehle rate likhein.');
         }
 
         $effective = array_values(array_filter($rows, fn ($r) => $r['adjustment'] !== null && abs($r['adjustment']) > self::EPSILON));
         if (! $effective) {
-            throw new FxRevaluationException('Nothing to revalue — all foreign balances already carry their closing value.');
+            throw new FxRevaluationException('Revalue karne ko kuch nahi — saare foreign balance pehle hi aakhri rate par hain.');
         }
 
         $fxAccount = Account::where('code', self::FX_ACCOUNT_CODE)->first();
         if (! $fxAccount || ! $fxAccount->isPostable()) {
-            throw new FxRevaluationException('No postable Foreign Exchange Gain/(Loss) account ('.self::FX_ACCOUNT_CODE.') is configured.');
+            throw new FxRevaluationException('Currency ke farq (FX Gain/Loss) ka khata ('.self::FX_ACCOUNT_CODE.') nahi mila — admin se rabta karein.');
         }
 
         try {
@@ -191,7 +191,7 @@ class FxRevaluationService
                 return $revaluation->load('lines');
             });
         } catch (UniqueConstraintViolationException $e) {
-            throw new FxRevaluationException('A revaluation for '.$date.' already exists.');
+            throw new FxRevaluationException(Carbon::parse($date)->format('d-m-Y').' ki revaluation pehle se mojood hai.');
         }
     }
 

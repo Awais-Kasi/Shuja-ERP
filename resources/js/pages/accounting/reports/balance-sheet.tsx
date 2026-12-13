@@ -93,13 +93,19 @@ export default function BalanceSheet({ report }: { report: Report }) {
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <Statement title="Assets" section={report.assets} />
+                    <Statement
+                        title="Asaase — jo hamare paas hai (Assets)"
+                        section={report.assets}
+                    />
                     <div className="flex flex-col gap-6">
                         <Statement
-                            title="Liabilities"
+                            title="Wajibaat — jo dena hai (Liabilities)"
                             section={report.liabilities}
                         />
-                        <Statement title="Equity" section={report.equity} />
+                        <Statement
+                            title="Sarmaya — maalik ka hissa (Equity)"
+                            section={report.equity}
+                        />
                     </div>
                 </div>
 
@@ -108,8 +114,8 @@ export default function BalanceSheet({ report }: { report: Report }) {
                 >
                     <span className="flex items-center gap-2">
                         {report.balanced && <CheckCircle2 className="size-4" />}{' '}
-                        Assets {money(report.assets.total)} = Liabilities +
-                        Equity {money(report.liabilities_equity_total)}
+                        Asaase {money(report.assets.total)} = Wajibaat + Sarmaya{' '}
+                        {money(report.liabilities_equity_total)}
                     </span>
                     <span>{report.balanced ? 'Barabar' : 'Barabar nahi'}</span>
                 </div>

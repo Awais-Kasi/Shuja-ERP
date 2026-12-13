@@ -53,42 +53,49 @@ class ConsignmentExpenseController extends Controller
             'lines.*.expense_type' => ['required', 'in:freight,transport,loading,labour,other'],
             'lines.*.amount' => ['required', 'numeric', 'gt:0'],
             'lines.*.capitalise' => ['boolean'],
+        ], [], [
+            'consignment_dispatch_id' => 'Dispatch',
+            'warehouse_id' => 'Godown',
+            'credit_account_id' => 'Kis khate se diya',
+            'expense_date' => 'Tareekh',
+            'allocation_basis' => 'Kharcha baantne ka tareeqa',
+            'lines' => 'Kharche',
+            'lines.*.expense_type' => 'Kharche ki qisam',
+            'lines.*.amount' => 'Raqam',
         ]);
 
-        $expense = DB::transaction(function () use ($validated, $tenant) {
-            $expense = ConsignmentExpense::create([
-                'company_id' => $tenant->id(),
-                'consignment_dispatch_id' => $validated['consignment_dispatch_id'],
-                'warehouse_id' => $validated['warehouse_id'],
-                'credit_account_id' => $validated['credit_account_id'],
-                'expense_date' => $validated['expense_date'],
-                'allocation_basis' => $validated['allocation_basis'],
-                'memo' => $validated['memo'] ?? null,
-                'status' => 'draft',
-            ]);
-            foreach ($validated['lines'] as $line) {
-                $expense->lines()->create([
-                    'company_id' => $tenant->id(),
-                    'expense_type' => $line['expense_type'],
-                    'amount' => $line['amount'],
-                    'capitalise' => $line['capitalise'] ?? true,
-                ]);
-            }
-
-            return $expense;
-        });
-
+        // Draft + posting in one transaction: a failure leaves nothing half-saved.
         try {
-            $service->post($expense);
-        } catch (ConsignmentException|PostingException $e) {
-            $expense->delete();
+            $expense = DB::transaction(function () use ($validated, $tenant, $service) {
+                $expense = ConsignmentExpense::create([
+                    'company_id' => $tenant->id(),
+                    'consignment_dispatch_id' => $validated['consignment_dispatch_id'],
+                    'warehouse_id' => $validated['warehouse_id'],
+                    'credit_account_id' => $validated['credit_account_id'],
+                    'expense_date' => $validated['expense_date'],
+                    'allocation_basis' => $validated['allocation_basis'],
+                    'memo' => $validated['memo'] ?? null,
+                    'status' => 'draft',
+                ]);
+                foreach ($validated['lines'] as $line) {
+                    $expense->lines()->create([
+                        'company_id' => $tenant->id(),
+                        'expense_type' => $line['expense_type'],
+                        'amount' => $line['amount'],
+                        'capitalise' => $line['capitalise'] ?? true,
+                    ]);
+                }
+                $service->post($expense);
 
+                return $expense;
+            });
+        } catch (ConsignmentException|InventoryException|PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
         }
 
         // Land on a page the consignment.expense.manage role can access (dispatches.show is manage-gated).
         return redirect()->route('consignment.expenses.create', ['dispatch_id' => $validated['consignment_dispatch_id']])
-            ->with('success', "Expense {$expense->number} capitalised.");
+            ->with('success', "Kharcha {$expense->number} darj ho gaya.");
     }
 
     public function reverse(ConsignmentExpense $expense, ConsignmentExpenseService $service): RedirectResponse
@@ -100,6 +107,6 @@ class ConsignmentExpenseController extends Controller
             return back()->withErrors(['reversal' => $e->getMessage()]);
         }
 
-        return redirect()->route('consignment.dispatches.show', $dispatchId)->with('success', "Expense {$expense->number} reversed.");
+        return redirect()->route('consignment.dispatches.show', $dispatchId)->with('success', "Kharcha {$expense->number} wapas ho gaya.");
     }
 }

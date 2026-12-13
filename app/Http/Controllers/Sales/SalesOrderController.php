@@ -12,6 +12,7 @@ use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,7 +29,7 @@ class SalesOrderController extends Controller
                 'id' => $o->id,
                 'number' => $o->number,
                 'date' => $o->order_date->toDateString(),
-                'customer' => $o->customer->name,
+                'customer' => $o->customer?->name ?? '—',
                 'status' => $o->status,
                 'subtotal' => (float) $o->subtotal,
                 'lines_count' => $o->lines_count,
@@ -42,25 +43,32 @@ class SalesOrderController extends Controller
         return Inertia::render('sales/orders/create', [
             'customers' => Customer::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'warehouses' => Warehouse::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            // 'rate' = the saved sale price, filled in when the maal is picked.
             'items' => Item::where('is_active', true)->where('is_sellable', true)->orderBy('code')
-                ->get(['id', 'code', 'name'])->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name]),
+                ->get(['id', 'code', 'name', 'sale_price'])
+                ->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'rate' => (float) $i->sale_price]),
             'today' => now()->toDateString(),
         ]);
     }
 
     public function store(Request $request, TenantManager $tenant): RedirectResponse
     {
+        // Only this business's records — a stray id is a plain validation error, not a crash.
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
-            'customer_id' => ['required', 'integer'],
-            'warehouse_id' => ['nullable', 'integer'],
+            'customer_id' => ['required', 'integer', $scoped('customers')],
+            'warehouse_id' => ['nullable', 'integer', $scoped('warehouses')],
             'order_date' => ['required', 'date'],
-            'expected_date' => ['nullable', 'date'],
+            'expected_date' => ['nullable', 'date', 'after_or_equal:order_date'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.item_id' => ['required', 'integer', $scoped('items')],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'order_date' => 'Order ki tareekh',
+            'expected_date' => 'Dene ki tareekh',
         ]);
 
         $order = DB::transaction(function () use ($validated, $tenant) {
@@ -93,7 +101,7 @@ class SalesOrderController extends Controller
             return $order;
         });
 
-        return redirect()->route('sales.orders.show', $order)->with('success', "Sales order {$order->number} created.");
+        return redirect()->route('sales.orders.show', $order)->with('success', "Bikri order {$order->number} ban gaya.");
     }
 
     public function show(SalesOrder $order): Response
@@ -106,13 +114,13 @@ class SalesOrderController extends Controller
                 'number' => $order->number,
                 'date' => $order->order_date->toDateString(),
                 'expected_date' => $order->expected_date?->toDateString(),
-                'customer' => $order->customer->code.' — '.$order->customer->name,
+                'customer' => $order->customer ? $order->customer->code.' — '.$order->customer->name : '—',
                 'warehouse' => $order->warehouse ? $order->warehouse->code.' — '.$order->warehouse->name : null,
                 'status' => $order->status,
                 'memo' => $order->memo,
                 'subtotal' => (float) $order->subtotal,
                 'lines' => $order->lines->map(fn ($l) => [
-                    'item' => $l->item->code.' — '.$l->item->name,
+                    'item' => $l->item ? $l->item->code.' — '.$l->item->name : '—',
                     'quantity' => (float) $l->quantity,
                     'rate' => (float) $l->rate,
                     'amount' => (float) $l->amount,

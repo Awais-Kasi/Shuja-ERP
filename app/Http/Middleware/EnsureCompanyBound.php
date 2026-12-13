@@ -25,11 +25,16 @@ class EnsureCompanyBound
         $user = $request->user();
 
         if ($user && ! $user->is_super_admin && ! $this->tenant->has()) {
+            // Tell the two cases apart: a login with no kaarobar at all, and one
+            // whose every kaarobar has been switched off.
+            $allSwitchedOff = $user->companies()->exists();
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            $message = 'Aap ka login kisi kaarobar se nahi jura. Admin se rabta karein.';
+            $message = $allSwitchedOff
+                ? 'Aap ka kaarobar abhi band (switch off) hai. Admin se chalu karwaein.'
+                : 'Aap ka login kisi kaarobar se nahi jura. Admin se rabta karein.';
 
             if ($request->expectsJson()) {
                 return response()->json(['message' => $message], 403);

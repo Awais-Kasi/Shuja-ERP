@@ -33,12 +33,12 @@ class ConsignmentSettlementService
     public function post(ConsignmentSettlement $settlement): ConsignmentSettlement
     {
         if ($settlement->isPosted()) {
-            throw new ConsignmentException('This settlement is already posted.');
+            throw new ConsignmentException('Yeh hisaab pehle hi pakka ho chuka hai.');
         }
 
-        $settlement->load('lines.item', 'dispatch.lines', 'consignmentWarehouse', 'returnWarehouse', 'agentCustomer');
+        $settlement->load('lines.item', 'dispatch.lines', 'dispatch.fromWarehouse', 'consignmentWarehouse', 'returnWarehouse', 'agentCustomer');
         if ($settlement->lines->isEmpty()) {
-            throw new ConsignmentException('Add at least one settlement line before posting.');
+            throw new ConsignmentException('Kam az kam ek maal ka bika ya wapas aaya likhein.');
         }
 
         $dispatch = $settlement->dispatch;
@@ -47,17 +47,21 @@ class ConsignmentSettlementService
 
         // The settlement must draw from this dispatch's own consignment warehouse.
         if ((int) $settlement->consignment_warehouse_id !== (int) $dispatch->to_warehouse_id) {
-            throw new ConsignmentException('Settlement consignment warehouse must match the dispatch destination.');
+            throw new ConsignmentException('Hisaab usi agent ke godown ka ho sakta hai jahan yeh dispatch gaya tha.');
+        }
+        // Returned maal must actually leave the agent — back to one of our own godowns.
+        if ($returnWh && ((int) $returnWh->id === (int) $consignmentWh->id || $returnWh->type === 'consignment')) {
+            throw new ConsignmentException('Wapas aaya maal apne godown mein jata hai — agent wala godown wapsi ka godown nahi ho sakta.');
         }
 
         // A reversed dispatch has had its stock pulled back to source; it cannot be settled.
         if ($dispatch->isReversed()) {
-            throw new ConsignmentException('This dispatch has been reversed and cannot be settled.');
+            throw new ConsignmentException('Yeh dispatch wapas ho chuka hai — is ka hisaab nahi ho sakta.');
         }
 
         // In-transit goods have not landed on the consignment warehouse yet.
         if ($dispatch->status === 'in_transit') {
-            throw new ConsignmentException('These goods are still in transit; receive them before settling.');
+            throw new ConsignmentException('Maal abhi raaste mein hai — pehle agent ke godown mein wasool karein, phir hisaab.');
         }
 
         // Guard BEFORE any posting — aggregate per resolved dispatch line so duplicate
@@ -67,16 +71,21 @@ class ConsignmentSettlementService
             $sold = (float) $line->sold_qty;
             $returned = (float) $line->returned_qty;
             if ($sold < 0 || $returned < 0) {
-                throw new ConsignmentException('Quantities cannot be negative.');
+                throw new ConsignmentException('Tadaad minus mein nahi ho sakti.');
             }
             $dispatchLine = $this->dispatchLineFor($settlement, $line);
             $requested[$dispatchLine->id] = round(($requested[$dispatchLine->id] ?? 0) + $sold + $returned, 4);
+        }
+        if (array_sum($requested) <= 1e-9) {
+            throw new ConsignmentException('Kuch bika ya wapas aaya ho to us ki tadaad likhein.');
         }
         foreach ($requested as $dispatchLineId => $req) {
             $dl = $dispatch->lines->firstWhere('id', $dispatchLineId);
             $remaining = (float) $dl->quantity - (float) $dl->settled_qty - (float) $dl->returned_qty;
             if ($req > $remaining + 1e-9) {
-                throw new ConsignmentException("Dispatch line {$dl->id}: requested {$req} exceeds remaining {$remaining}.");
+                $name = $settlement->lines->firstWhere('item_id', $dl->item_id)?->item?->name ?? 'Maal';
+                throw new ConsignmentException(sprintf('%s: agent ke paas is dispatch ka sirf %s baqi hai, aap %s likh rahe hain.',
+                    $name, self::plainQty($remaining), self::plainQty($req)));
             }
         }
 
@@ -85,7 +94,7 @@ class ConsignmentSettlementService
             // between the guard above and this posting.
             $lockedDispatch = ConsignmentDispatch::whereKey($dispatch->id)->lockForUpdate()->first();
             if (! $lockedDispatch || $lockedDispatch->status === 'reversed') {
-                throw new ConsignmentException('This dispatch has been reversed and cannot be settled.');
+                throw new ConsignmentException('Yeh dispatch wapas ho chuka hai — is ka hisaab nahi ho sakta.');
             }
 
             $date = $settlement->settlement_date->toDateString();
@@ -107,7 +116,7 @@ class ConsignmentSettlementService
                 if ($sold > 0) {
                     $out = $this->inventory->issue($item, $consignmentWh, $sold, [
                         'posting_date' => $date, 'entry_type' => 'issue', 'source' => $settlement,
-                        'voucher_no' => $number, 'remarks' => 'Consignment sale',
+                        'voucher_no' => $number, 'remarks' => 'Agent ne becha',
                     ]);
                     $cost = abs((float) $out->value);
                     $amount = round($sold * (float) $line->rate, 4);
@@ -118,7 +127,7 @@ class ConsignmentSettlementService
                     $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
                     $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
                     if (! $revenueAccount || ! $cogsAccount) {
-                        throw new ConsignmentException("Item {$item->code} needs revenue and COGS accounts.");
+                        throw new ConsignmentException("{$item->name} ka bikri ya laagat (COGS) khata set nahi — admin se rabta karein.");
                     }
                     $revenue[$revenueAccount] = round(($revenue[$revenueAccount] ?? 0) + $amount, 4);
                     $cogs[$cogsAccount] = round(($cogs[$cogsAccount] ?? 0) + $cost, 4);
@@ -129,12 +138,12 @@ class ConsignmentSettlementService
                 if ($returned > 0) {
                     $out = $this->inventory->issue($item, $consignmentWh, $returned, [
                         'posting_date' => $date, 'entry_type' => 'issue', 'source' => $settlement,
-                        'voucher_no' => $number, 'remarks' => 'Consignment return',
+                        'voucher_no' => $number, 'remarks' => 'Agent se wapas aaya',
                     ]);
                     $rcost = abs((float) $out->value);
                     $this->inventory->receive($item, $returnWh, $returned, $rcost / $returned, [
                         'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $settlement,
-                        'voucher_no' => $number, 'remarks' => 'Consignment return',
+                        'voucher_no' => $number, 'remarks' => 'Agent se wapas aaya',
                     ]);
                     $line->update(['returned_cost' => $rcost]);
                     $srcAcct = AccountResolver::accountFor($item, $returnWh);
@@ -159,7 +168,7 @@ class ConsignmentSettlementService
             if ($commissionRate < 0 || $commissionRate > 1) {
                 // Defence in depth: the create form validates 0–100%, but a bad rate from
                 // any other path would silently unbalance the journal. Fail clearly instead.
-                throw new ConsignmentException('Commission rate must be between 0% and 100%.');
+                throw new ConsignmentException('Commission 0% se 100% ke darmiyan honi chahiye.');
             }
             $commission = round($subtotal * $commissionRate, 4);
             $arAmount = round($total - $commission, 4);
@@ -171,7 +180,7 @@ class ConsignmentSettlementService
                     ? Account::find($agent->receivable_account_id)
                     : Account::where('control_type', 'ar')->first();
                 if (! $ar) {
-                    throw new ConsignmentException('No Accounts Receivable control account is configured.');
+                    throw new ConsignmentException('Udhaar (Accounts Receivable) ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = new LedgerLine(
                     accountId: $ar->id, debit: $arAmount, description: "Consignment settlement {$number}",
@@ -181,7 +190,7 @@ class ConsignmentSettlementService
             if ($commission > 1e-9) {
                 $commissionAccount = Account::where('code', '6510')->first();
                 if (! $commissionAccount) {
-                    throw new ConsignmentException('No Sales Commission account (6510) is configured.');
+                    throw new ConsignmentException('Commission ka khata (6510) nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::debit($commissionAccount->id, $commission, 'Agent commission');
             }
@@ -193,7 +202,7 @@ class ConsignmentSettlementService
             if ($tax > 1e-9) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'liability')->first();
                 if (! $taxAccount) {
-                    throw new ConsignmentException('No output-tax control account is configured.');
+                    throw new ConsignmentException('Sales tax ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::credit($taxAccount->id, $tax, 'Output tax');
             }
@@ -213,23 +222,23 @@ class ConsignmentSettlementService
                 }
             }
 
-            if (count($lines) < 2) {
-                throw new ConsignmentException('Nothing to settle (no sold or returned quantities).');
-            }
-
             // Optional return freight (a company cost, separate from the agent's balance):
             // Dr Freight & Landed Costs / Cr the funding account. Balanced on its own.
             $lines = array_merge($lines, $this->freightLines($settlement, false));
 
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_settlement',
-                reference: $number,
-                memo: $settlement->memo ?: "Consignment settlement {$number}",
-                source: $settlement,
-            ));
-            $this->inventory->stampJournal($settlement, $journal->id);
+            // Zero-cost maal returned at no charge moves stock without a journal.
+            $journalId = null;
+            if (count($lines) >= 2) {
+                $journalId = $this->posting->post(new LedgerEntry(
+                    entryDate: $date,
+                    lines: $lines,
+                    type: 'consignment_settlement',
+                    reference: $number,
+                    memo: $settlement->memo ?: "Agent ka hisaab {$number}",
+                    source: $settlement,
+                ))->id;
+                $this->inventory->stampJournal($settlement, $journalId);
+            }
 
             $settlement->update([
                 'number' => $number,
@@ -240,7 +249,7 @@ class ConsignmentSettlementService
                 'commission_rate' => $commissionRate,
                 'commission_amount' => $commission,
                 'cogs_total' => $cogsTotal,
-                'journal_id' => $journal->id,
+                'journal_id' => $journalId,
                 'posted_at' => now(),
             ]);
 
@@ -260,10 +269,10 @@ class ConsignmentSettlementService
     public function reverse(ConsignmentSettlement $settlement): ConsignmentSettlement
     {
         if ($settlement->isReversed()) {
-            throw new ConsignmentException('This settlement is already reversed.');
+            throw new ConsignmentException('Yeh hisaab pehle hi wapas ho chuka hai.');
         }
         if (! $settlement->isPosted()) {
-            throw new ConsignmentException('Only a posted settlement can be reversed.');
+            throw new ConsignmentException('Sirf pakka hisaab wapas ho sakta hai.');
         }
 
         $settlement->load('lines.item', 'dispatch.lines', 'consignmentWarehouse', 'returnWarehouse', 'agentCustomer');
@@ -276,7 +285,7 @@ class ConsignmentSettlementService
         // restore stock at zero value and leave COGS/1124 un-reversed. Refuse rather than
         // corrupt. (A genuinely zero-cost sale has cogs_total 0 and reverses fine.)
         if ((float) $settlement->cogs_total > 1e-9 && (float) $settlement->lines->sum('sold_cost') <= 1e-9) {
-            throw new ConsignmentException('This settlement predates per-line cost capture and cannot be reversed automatically.');
+            throw new ConsignmentException('Yeh purana hisaab hai jis mein maal ki laagat save nahi hui — yeh khud-ba-khud wapas nahi ho sakta, admin se rabta karein.');
         }
 
         // LIFO: a later posted settlement on the same dispatch must be reversed first.
@@ -285,7 +294,7 @@ class ConsignmentSettlementService
             ->where('id', '>', $settlement->id)
             ->exists();
         if ($laterExists) {
-            throw new ConsignmentException('A later settlement exists on this dispatch; reverse it first.');
+            throw new ConsignmentException('Is dispatch ka baad wala hisaab pehle wapas karein.');
         }
 
         return DB::transaction(function () use ($settlement, $dispatch, $consignmentWh, $returnWh) {
@@ -294,13 +303,13 @@ class ConsignmentSettlementService
             // dispatch-line quantity restore.
             $locked = ConsignmentSettlement::whereKey($settlement->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'posted') {
-                throw new ConsignmentException('This settlement can no longer be reversed.');
+                throw new ConsignmentException('Yeh hisaab ab wapas nahi ho sakta.');
             }
             ConsignmentDispatch::whereKey($dispatch->id)->lockForUpdate()->first();
             $laterUnderLock = ConsignmentSettlement::where('consignment_dispatch_id', $dispatch->id)
                 ->where('status', 'posted')->where('id', '>', $settlement->id)->exists();
             if ($laterUnderLock) {
-                throw new ConsignmentException('A later settlement exists on this dispatch; reverse it first.');
+                throw new ConsignmentException('Is dispatch ka baad wala hisaab pehle wapas karein.');
             }
 
             $date = now()->toDateString();
@@ -320,14 +329,14 @@ class ConsignmentSettlementService
                     // Sold units go back onto consignment at their original cost.
                     $in = $this->inventory->receive($item, $consignmentWh, $sold, $soldCost / $sold, [
                         'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $settlement,
-                        'voucher_no' => $settlement->number, 'remarks' => 'Consignment settlement reversal',
+                        'voucher_no' => $settlement->number, 'remarks' => 'Agent ka hisaab wapas',
                     ]);
                     $sleIds[] = $in->id;
 
                     $revenueAccount = $item->income_account_id ?: optional(Account::where('code', '4100')->first())->id;
                     $cogsAccount = $item->cogs_account_id ?: optional(Account::where('code', '5100')->first())->id;
                     if (! $revenueAccount || ! $cogsAccount) {
-                        throw new ConsignmentException("Item {$item->code} needs revenue and COGS accounts.");
+                        throw new ConsignmentException("{$item->name} ka bikri ya laagat (COGS) khata set nahi — admin se rabta karein.");
                     }
                     $revenueDebit[$revenueAccount] = round(($revenueDebit[$revenueAccount] ?? 0) + round($sold * (float) $line->rate, 4), 4);
                     $cogsCredit[$cogsAccount] = round(($cogsCredit[$cogsAccount] ?? 0) + $soldCost, 4);
@@ -340,13 +349,13 @@ class ConsignmentSettlementService
                     // and go back onto consignment — keeping both warehouses' stock == GL.
                     $out = $this->inventory->issue($item, $returnWh, $returned, [
                         'posting_date' => $date, 'entry_type' => 'issue', 'source' => $settlement,
-                        'voucher_no' => $settlement->number, 'remarks' => 'Consignment settlement reversal',
+                        'voucher_no' => $settlement->number, 'remarks' => 'Agent ka hisaab wapas',
                     ]);
                     $sleIds[] = $out->id;
                     $rcost = abs((float) $out->value);
                     $in = $this->inventory->receive($item, $consignmentWh, $returned, $rcost / $returned, [
                         'posting_date' => $date, 'entry_type' => 'receipt', 'source' => $settlement,
-                        'voucher_no' => $settlement->number, 'remarks' => 'Consignment settlement reversal',
+                        'voucher_no' => $settlement->number, 'remarks' => 'Agent ka hisaab wapas',
                     ]);
                     $sleIds[] = $in->id;
 
@@ -392,14 +401,14 @@ class ConsignmentSettlementService
             if ($tax > 1e-9) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'liability')->first();
                 if (! $taxAccount) {
-                    throw new ConsignmentException('No output-tax control account is configured.');
+                    throw new ConsignmentException('Sales tax ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::debit($taxAccount->id, $tax, 'Output tax reversed');
             }
             if ($commission > 1e-9) {
                 $commissionAccount = Account::where('code', '6510')->first();
                 if (! $commissionAccount) {
-                    throw new ConsignmentException('No Sales Commission account (6510) is configured.');
+                    throw new ConsignmentException('Commission ka khata (6510) nahi mila — admin se rabta karein.');
                 }
                 $lines[] = LedgerLine::credit($commissionAccount->id, $commission, 'Agent commission reversed');
             }
@@ -409,7 +418,7 @@ class ConsignmentSettlementService
                     ? Account::find($agent->receivable_account_id)
                     : Account::where('control_type', 'ar')->first();
                 if (! $ar) {
-                    throw new ConsignmentException('No Accounts Receivable control account is configured.');
+                    throw new ConsignmentException('Udhaar (Accounts Receivable) ka khata nahi mila — admin se rabta karein.');
                 }
                 $lines[] = new LedgerLine(
                     accountId: $ar->id, credit: $arAmount, description: "Settlement {$settlement->number} reversed",
@@ -417,28 +426,29 @@ class ConsignmentSettlementService
                 );
             }
 
-            if (count($lines) < 2) {
-                throw new ConsignmentException('This settlement has nothing to reverse.');
-            }
-
             // Mirror the return-freight posting so the reversal nets it to zero.
             $lines = array_merge($lines, $this->freightLines($settlement, true));
 
-            $journal = $this->posting->post(new LedgerEntry(
-                entryDate: $date,
-                lines: $lines,
-                type: 'consignment_settlement_reversal',
-                reference: $settlement->number,
-                memo: "Reversal of consignment settlement {$settlement->number}",
-                source: $settlement,
-            ));
+            // A zero-value settlement (free maal, nothing charged) posted no journal, so
+            // its reversal only moves stock back.
+            $journalId = null;
+            if (count($lines) >= 2) {
+                $journalId = $this->posting->post(new LedgerEntry(
+                    entryDate: $date,
+                    lines: $lines,
+                    type: 'consignment_settlement_reversal',
+                    reference: $settlement->number,
+                    memo: "Agent ka hisaab {$settlement->number} wapas",
+                    source: $settlement,
+                ))->id;
 
-            // Stamp only the reversal's own stock entries (see the dispatch-reversal note).
-            StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journal->id]);
+                // Stamp only the reversal's own stock entries (see the dispatch-reversal note).
+                StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $journalId]);
+            }
 
             $settlement->update([
                 'status' => 'reversed',
-                'reversal_journal_id' => $journal->id,
+                'reversal_journal_id' => $journalId,
                 'reversed_at' => now(),
             ]);
 
@@ -463,11 +473,11 @@ class ConsignmentSettlementService
 
         $funding = $settlement->return_freight_account_id ? Account::find($settlement->return_freight_account_id) : null;
         if (! $funding || ! $funding->isPostable()) {
-            throw new ConsignmentException('Choose a valid account to fund the return freight.');
+            throw new ConsignmentException('Wapsi ka kiraya kis khate se diya — theek khata chunein.');
         }
         $freightAccount = Account::where('code', '5400')->first();
         if (! $freightAccount || ! $freightAccount->isPostable()) {
-            throw new ConsignmentException('No Freight & Landed Costs account (5400) is configured.');
+            throw new ConsignmentException('Kiraye (Freight, 5400) ka khata nahi mila — admin se rabta karein.');
         }
 
         return $reverse
@@ -477,18 +487,30 @@ class ConsignmentSettlementService
 
     private function dispatchLineFor(ConsignmentSettlement $settlement, $line)
     {
+        $name = $line->item?->name ?? 'Yeh maal';
         if ($line->consignment_dispatch_line_id) {
             $dl = $settlement->dispatch->lines->firstWhere('id', $line->consignment_dispatch_line_id);
             if ($dl) {
+                // The line must settle the same maal its dispatch line sent.
+                if ((int) $dl->item_id !== (int) $line->item_id) {
+                    throw new ConsignmentException("{$name} is dispatch line ka maal nahi — har line par wohi maal chunein jo bheja gaya tha.");
+                }
+
                 return $dl;
             }
         }
         $dl = $settlement->dispatch->lines->firstWhere('item_id', $line->item_id);
         if (! $dl) {
-            throw new ConsignmentException("Item {$line->item->code} is not part of dispatch {$settlement->dispatch->number}.");
+            throw new ConsignmentException("{$name} dispatch {$settlement->dispatch->number} mein bheja hi nahi gaya.");
         }
 
         return $dl;
+    }
+
+    /** A quantity without trailing zeros, for messages (12.5000 -> 12.5). */
+    private static function plainQty(float $qty): string
+    {
+        return rtrim(rtrim(number_format($qty, 4, '.', ''), '0'), '.');
     }
 
     private function syncDispatchStatus($dispatch): void

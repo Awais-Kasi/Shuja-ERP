@@ -97,7 +97,9 @@ export default function CreateSalesReturn({
     const update = (i: number, f: keyof Line, val: string) =>
         setLines(lines.map((l, idx) => (idx === i ? { ...l, [f]: val } : l)));
     const removeLine = (i: number) =>
-        setLines(lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines);
+        setLines(
+            lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines,
+        );
 
     const lineAmount = (l: Line) =>
         (parseFloat(l.quantity) || 0) * (parseFloat(l.rate) || 0);
@@ -274,9 +276,15 @@ export default function CreateSalesReturn({
                                         onChange={(e) =>
                                             update(i, 'item_id', e.target.value)
                                         }
+                                        // A line from the bill keeps the bill's maal.
+                                        disabled={
+                                            line.sales_invoice_line_id !== null
+                                        }
                                         aria-label="Maal"
                                     >
-                                        <option value="">— Maal chunein —</option>
+                                        <option value="">
+                                            — Maal chunein —
+                                        </option>
                                         {items.map((it) => (
                                             <option key={it.id} value={it.id}>
                                                 {it.name} ({it.code})
@@ -294,7 +302,11 @@ export default function CreateSalesReturn({
                                         aria-label="Tadaad"
                                         value={line.quantity}
                                         onChange={(e) =>
-                                            update(i, 'quantity', e.target.value)
+                                            update(
+                                                i,
+                                                'quantity',
+                                                e.target.value,
+                                            )
                                         }
                                         placeholder="0"
                                     />
@@ -382,8 +394,7 @@ export default function CreateSalesReturn({
                                 htmlFor="sr-tax"
                                 className="text-muted-foreground font-normal"
                             >
-                                Tax{' '}
-                                <span className="text-xs">(agar ho)</span>
+                                Tax <span className="text-xs">(agar ho)</span>
                             </Label>
                             <Input
                                 id="sr-tax"

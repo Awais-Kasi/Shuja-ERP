@@ -88,6 +88,9 @@ class PaymentService
                     ? "Bill {$doc->number} kisi aur gahak ka hai — sirf isi gahak ke bill chunein."
                     : "Bill {$doc->number} kisi aur supplier ka hai — sirf isi supplier ke bill chunein.");
             }
+            if ($doc->isCancelled()) {
+                throw new PaymentException("Bill {$doc->number} cancel ho chuka hai — is mein paisa nahi lag sakta.");
+            }
             if (! $doc->isPosted()) {
                 throw new PaymentException("Bill {$doc->number} abhi pakka nahi — paisa sirf pakke bill mein lag sakta hai.");
             }
@@ -125,9 +128,21 @@ class PaymentService
                 // Capped at what is really owed (net of goods returned) — the same
                 // "Baqi" the form shows, so a returned amount is never settled twice.
                 $due = $doc->balanceDue();
+                if ($a - $due > self::EPSILON && $a - $due < 0.005 + self::EPSILON) {
+                    // The screen shows rupees to 2 decimals but a bill can carry 4
+                    // (12.5 kg × 333.33): "Poora" sends the rounded-up figure. Settle
+                    // exactly what is owed; the fraction stays an advance.
+                    $a = $due;
+                    $alloc->update(['amount' => $a]);
+                }
                 if ($a - $due > self::EPSILON) {
                     throw new PaymentException("Bill {$doc->number} par sirf ".number_format($due, 2)
                         .' baqi hai, aap '.number_format($a, 2).' laga rahe hain. Is bill ki raqam kam karein.');
+                }
+                if ($a <= self::EPSILON) {
+                    $alloc->delete();
+
+                    continue;
                 }
                 $doc->update(['amount_paid' => round((float) $doc->amount_paid + $a, 4)]);
                 $docRate = $currency === $baseCurrency ? 1.0 : ((float) $doc->fx_rate ?: 1.0);

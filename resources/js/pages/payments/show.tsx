@@ -65,7 +65,9 @@ export default function PaymentShow({
     const applied = payment.amount - payment.unapplied;
     const docLink = (id: number) =>
         receipt ? `/sales/invoices/${id}` : `/purchase/bills/${id}`;
-    const canOpenDocs = can(receipt ? 'sales.invoice.post' : 'purchase.bill.post');
+    const canOpenDocs = can(
+        receipt ? 'sales.invoice.post' : 'purchase.bill.post',
+    );
     const khataLink =
         payment.party_id &&
         (receipt
@@ -166,8 +168,9 @@ export default function PaymentShow({
                                 </Badge>
                             </h1>
                             <p className="text-muted-foreground text-sm">
-                                {(simple ? payment.party_name : payment.party) ??
-                                    '—'}{' '}
+                                {(simple
+                                    ? payment.party_name
+                                    : payment.party) ?? '—'}{' '}
                                 · {payment.date}
                             </p>
                         </div>
@@ -225,8 +228,7 @@ export default function PaymentShow({
                                 variant="outline"
                                 className="h-11 text-rose-600 hover:text-rose-700 md:h-9"
                             >
-                                <Undo2 className="size-4" /> Galti? Wapas
-                                karein
+                                <Undo2 className="size-4" /> Galti? Wapas karein
                             </Button>
                         )}
                     </div>
@@ -293,65 +295,73 @@ export default function PaymentShow({
                     )}
                 </div>
 
-                <div>
-                    <h2 className="text-muted-foreground mb-2 text-sm font-semibold">
-                        Kin billon mein laga
-                    </h2>
-                    {payment.allocations.length === 0 ? (
-                        <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-6 text-center text-sm">
-                            Poori raqam advance (peshgi) mein rakhi hai — kisi
-                            bill mein nahi lagi.
-                        </p>
-                    ) : (
-                        <div className="overflow-hidden rounded-xl border">
-                            <table className="w-full text-sm">
-                                <thead className="bg-muted/50 text-muted-foreground">
-                                    <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
-                                        <th className="text-left">Bill No.</th>
-                                        <th className="text-right">Raqam</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                    {payment.allocations.map((a, i) => (
-                                        <tr
-                                            key={i}
-                                            className="[&>td]:px-4 [&>td]:py-2.5"
-                                        >
-                                            <td className="font-mono text-xs">
-                                                {a.document && canOpenDocs ? (
-                                                    <Link
-                                                        href={docLink(
-                                                            a.document_id,
-                                                        )}
-                                                        className="text-primary inline-flex min-h-9 items-center underline-offset-2 hover:underline"
-                                                    >
-                                                        {a.document}
-                                                    </Link>
-                                                ) : (
-                                                    (a.document ?? '—')
-                                                )}
-                                            </td>
-                                            <td className="text-right font-mono tabular-nums">
-                                                {money(a.amount)}
-                                            </td>
+                {/* A reversed entry paid no bill any more — nothing to list. */}
+                {!reversed && (
+                    <div>
+                        <h2 className="text-muted-foreground mb-2 text-sm font-semibold">
+                            Kin billon mein laga
+                        </h2>
+                        {payment.allocations.length === 0 ? (
+                            <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-6 text-center text-sm">
+                                Poori raqam advance (peshgi) mein rakhi hai —
+                                kisi bill mein nahi lagi.
+                            </p>
+                        ) : (
+                            <div className="overflow-hidden rounded-xl border">
+                                <table className="w-full text-sm">
+                                    <thead className="bg-muted/50 text-muted-foreground">
+                                        <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
+                                            <th className="text-left">
+                                                Bill No.
+                                            </th>
+                                            <th className="text-right">
+                                                Raqam
+                                            </th>
                                         </tr>
-                                    ))}
-                                    {payment.unapplied > 0.0001 && (
-                                        <tr className="text-muted-foreground [&>td]:px-4 [&>td]:py-2.5">
-                                            <td>
-                                                Baqi raqam advance mein rakhi
-                                                hai.
-                                            </td>
-                                            <td className="text-right font-mono tabular-nums">
-                                                {money(payment.unapplied)}
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {payment.allocations.map((a, i) => (
+                                            <tr
+                                                key={i}
+                                                className="[&>td]:px-4 [&>td]:py-2.5"
+                                            >
+                                                <td className="font-mono text-xs">
+                                                    {a.document &&
+                                                    canOpenDocs ? (
+                                                        <Link
+                                                            href={docLink(
+                                                                a.document_id,
+                                                            )}
+                                                            className="text-primary inline-flex min-h-9 items-center underline-offset-2 hover:underline"
+                                                        >
+                                                            {a.document}
+                                                        </Link>
+                                                    ) : (
+                                                        (a.document ?? '—')
+                                                    )}
+                                                </td>
+                                                <td className="text-right font-mono tabular-nums">
+                                                    {money(a.amount)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {payment.unapplied > 0.0001 && (
+                                            <tr className="text-muted-foreground [&>td]:px-4 [&>td]:py-2.5">
+                                                <td>
+                                                    Baqi raqam advance mein
+                                                    rakhi hai.
+                                                </td>
+                                                <td className="text-right font-mono tabular-nums">
+                                                    {money(payment.unapplied)}
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </>
     );

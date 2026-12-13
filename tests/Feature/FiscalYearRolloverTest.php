@@ -94,7 +94,9 @@ class FiscalYearRolloverTest extends TestCase
             $this->postOn('2072-07-05');
             $this->fail('A typo far in the future must not open years.');
         } catch (PostingException $e) {
-            $this->assertStringContainsString('05-07-2072 ki tareekh ka hisaab ka saal system mein nahi', $e->getMessage());
+            // The engine's "too far ahead" guard answers first (any date more than
+            // PostingEngine::MAX_DAYS_AHEAD days after today), still in Urdu.
+            $this->assertStringContainsString('Tareekh aage ki hai — 05-07-2072', $e->getMessage());
         }
 
         $this->assertSame(1, FiscalYear::count());

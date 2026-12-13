@@ -49,7 +49,7 @@ class BudgetController extends Controller
             return back()->withErrors(['name' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('budgeting.show', $budget)->with('success', 'Budget created.');
+        return redirect()->route('budgeting.show', $budget)->with('success', 'Budget ban gaya.');
     }
 
     public function show(Request $request, Budget $budget, BudgetService $service): Response
@@ -89,14 +89,14 @@ class BudgetController extends Controller
             return back()->withErrors(['account_id' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Budget line saved.');
+        return back()->with('success', 'Budget ki line save ho gayi.');
     }
 
     public function destroyLine(Budget $budget, int $line, BudgetService $service): RedirectResponse
     {
         $service->removeLine($budget, $line);
 
-        return back()->with('success', 'Budget line removed.');
+        return back()->with('success', 'Budget ki line hata di.');
     }
 
     public function destroy(Budget $budget): RedirectResponse
@@ -104,7 +104,7 @@ class BudgetController extends Controller
         $budget->lines()->delete();
         $budget->delete();
 
-        return redirect()->route('budgeting.index')->with('success', 'Budget deleted.');
+        return redirect()->route('budgeting.index')->with('success', 'Budget mita diya.');
     }
 
     /** Position of today's month within the fiscal year (1..12). */

@@ -20,7 +20,9 @@ type PrefillLine = {
 };
 type Prefill = {
     goods_receipt_id: number;
+    receipt_number: string | null;
     supplier_id: number;
+    supplier_name: string | null;
     lines: PrefillLine[];
 };
 type Line = {
@@ -79,7 +81,8 @@ export default function CreateBill({
         0,
     );
     const tax = parseFloat(form.data.tax_amount) || 0;
-    const postingError = (form.errors as Record<string, string>).posting;
+    // Every message from the server (posting problems and field checks alike).
+    const errors = Object.values(form.errors).filter(Boolean) as string[];
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -152,32 +155,36 @@ export default function CreateBill({
                         Bill Pakka Karein
                     </Button>
                 </div>
-                {postingError && (
+                {errors.length > 0 && (
                     <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
+                        <ul className="list-inside list-disc space-y-0.5">
+                            {errors.map((msg, i) => (
+                                <li key={i}>{msg}</li>
+                            ))}
+                        </ul>
                     </div>
                 )}
+
+                <p className="text-muted-foreground text-sm">
+                    Maal-aamad{' '}
+                    <span className="text-foreground font-mono">
+                        {prefill.receipt_number}
+                    </span>{' '}
+                    ka bill. Tadaad wohi rahegi jo aayi thi — supplier ka rate
+                    mukhtalif ho to sirf Rate badlein.
+                </p>
 
                 <div className="grid gap-4 sm:grid-cols-4">
                     <div className="grid gap-1.5">
                         <Label>Supplier</Label>
-                        <Select
-                            value={form.data.supplier_id}
-                            onValueChange={(v) =>
-                                form.setData('supplier_id', v)
-                            }
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Chunein" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {suppliers.map((s) => (
-                                    <SelectItem key={s.id} value={String(s.id)}>
-                                        {s.code} — {s.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        {/* The bill belongs to the receipt's supplier — not changeable here. */}
+                        <div className="bg-muted/40 flex h-9 items-center rounded-md border px-3 text-sm">
+                            {prefill.supplier_name ??
+                                suppliers.find(
+                                    (s) => s.id === prefill.supplier_id,
+                                )?.name ??
+                                '—'}
+                        </div>
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="inv">Supplier ka Bill No.</Label>
@@ -204,7 +211,12 @@ export default function CreateBill({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="dd">Paisa Dene ki Tareekh</Label>
+                        <Label htmlFor="dd">
+                            Paisa Dene ki Tareekh{' '}
+                            <span className="text-muted-foreground font-normal">
+                                (khaali = supplier ke udhaar ke din)
+                            </span>
+                        </Label>
                         <Input
                             id="dd"
                             type="date"
@@ -233,19 +245,9 @@ export default function CreateBill({
                                     className="align-top [&>td]:px-3 [&>td]:py-1.5"
                                 >
                                     <td className="pt-3">{line.item_label}</td>
-                                    <td>
-                                        <Input
-                                            inputMode="decimal"
-                                            className="text-right font-mono tabular-nums"
-                                            value={line.quantity}
-                                            onChange={(e) =>
-                                                update(
-                                                    i,
-                                                    'quantity',
-                                                    e.target.value,
-                                                )
-                                            }
-                                        />
+                                    <td className="pt-3 text-right font-mono tabular-nums">
+                                        {/* Same as the receipt — less maal is a Wapsi, not a smaller bill. */}
+                                        {line.quantity}
                                     </td>
                                     <td>
                                         <Input

@@ -23,12 +23,29 @@ class TaxReports
 
     public function salesTax(string $from, string $to): array
     {
+        // Everything is in the base currency (a foreign bill at its own booking
+        // rate), so the registers tie to the ledger. A bill stays in the month it
+        // was made even if it is cancelled later; the cancel is its own minus row
+        // in the month it happened (same for a return that is cancelled).
+        $base = $this->tenant->get()?->base_currency;
+        $toBase = fn (?string $currency, $rate, float $amount): float => $currency && $currency !== $base
+            ? round($amount * ((float) $rate ?: 1.0), 4)
+            : $amount;
+        $inRange = fn ($q, string $column) => $q->whereDate($column, '>=', $from)->whereDate($column, '<=', $to);
+
         // Output register — sales invoices (positive) and credit notes (negative).
         $output = [];
-        foreach (SalesInvoice::where('status', 'posted')->where('tax_amount', '>', 0)
-            ->whereDate('invoice_date', '>=', $from)->whereDate('invoice_date', '<=', $to)
+        foreach (SalesInvoice::whereIn('status', ['posted', 'cancelled'])->where('tax_amount', '>', 0)
+            ->where(fn ($q) => $inRange($q, 'invoice_date'))
             ->with('customer:id,code,name')->orderBy('invoice_date')->get() as $i) {
-            $output[] = ['type' => 'Invoice', 'number' => $i->number, 'date' => $i->invoice_date->toDateString(), 'party' => $i->customer?->name, 'taxable' => (float) $i->subtotal, 'tax' => (float) $i->tax_amount];
+            $output[] = ['type' => 'Invoice', 'number' => $i->number, 'date' => $i->invoice_date->toDateString(), 'party' => $i->customer?->name,
+                'taxable' => $toBase($i->currency, $i->fx_rate, (float) $i->subtotal), 'tax' => $toBase($i->currency, $i->fx_rate, (float) $i->tax_amount)];
+        }
+        foreach (SalesInvoice::where('status', 'cancelled')->where('tax_amount', '>', 0)
+            ->whereHas('cancelJournal', fn ($q) => $inRange($q, 'entry_date'))
+            ->with(['customer:id,code,name', 'cancelJournal:id,entry_date'])->get() as $i) {
+            $output[] = ['type' => 'Invoice cancelled', 'number' => $i->number, 'date' => $i->cancelJournal->entry_date->toDateString(), 'party' => $i->customer?->name,
+                'taxable' => -$toBase($i->currency, $i->fx_rate, (float) $i->subtotal), 'tax' => -$toBase($i->currency, $i->fx_rate, (float) $i->tax_amount)];
         }
         // Consignment settlements recognise sales (and output tax) outside the invoice flow.
         foreach (ConsignmentSettlement::where('status', 'posted')->where('tax_amount', '>', 0)
@@ -36,24 +53,47 @@ class TaxReports
             ->with('agentCustomer:id,code,name')->orderBy('settlement_date')->get() as $s) {
             $output[] = ['type' => 'Consignment', 'number' => $s->number, 'date' => $s->settlement_date->toDateString(), 'party' => $s->agentCustomer?->name, 'taxable' => (float) $s->subtotal, 'tax' => (float) $s->tax_amount];
         }
-        foreach (SalesReturn::where('status', 'posted')->where('tax_amount', '>', 0)
-            ->whereDate('return_date', '>=', $from)->whereDate('return_date', '<=', $to)
-            ->with('customer:id,code,name')->orderBy('return_date')->get() as $r) {
-            $output[] = ['type' => 'Credit note', 'number' => $r->number, 'date' => $r->return_date->toDateString(), 'party' => $r->customer?->name, 'taxable' => -(float) $r->subtotal, 'tax' => -(float) $r->tax_amount];
+        // A sales return is booked at its bill's currency and rate.
+        foreach (SalesReturn::whereIn('status', ['posted', 'reversed'])->where('tax_amount', '>', 0)
+            ->where(fn ($q) => $inRange($q, 'return_date'))
+            ->with(['customer:id,code,name', 'invoice:id,currency,fx_rate'])->orderBy('return_date')->get() as $r) {
+            $output[] = ['type' => 'Credit note', 'number' => $r->number, 'date' => $r->return_date->toDateString(), 'party' => $r->customer?->name,
+                'taxable' => -$toBase($r->invoice?->currency, $r->invoice?->fx_rate, (float) $r->subtotal), 'tax' => -$toBase($r->invoice?->currency, $r->invoice?->fx_rate, (float) $r->tax_amount)];
         }
+        foreach (SalesReturn::where('status', 'reversed')->where('tax_amount', '>', 0)
+            ->whereHas('reversalJournal', fn ($q) => $inRange($q, 'entry_date'))
+            ->with(['customer:id,code,name', 'invoice:id,currency,fx_rate', 'reversalJournal:id,entry_date'])->get() as $r) {
+            $output[] = ['type' => 'Credit note cancelled', 'number' => $r->number, 'date' => $r->reversalJournal->entry_date->toDateString(), 'party' => $r->customer?->name,
+                'taxable' => $toBase($r->invoice?->currency, $r->invoice?->fx_rate, (float) $r->subtotal), 'tax' => $toBase($r->invoice?->currency, $r->invoice?->fx_rate, (float) $r->tax_amount)];
+        }
+        usort($output, fn ($a, $b) => [$a['date'], $a['number']] <=> [$b['date'], $b['number']]);
 
         // Input register — purchase bills (positive) and debit notes (negative).
         $input = [];
-        foreach (PurchaseBill::where('status', 'posted')->where('tax_amount', '>', 0)
-            ->whereDate('bill_date', '>=', $from)->whereDate('bill_date', '<=', $to)
+        foreach (PurchaseBill::whereIn('status', ['posted', 'cancelled'])->where('tax_amount', '>', 0)
+            ->where(fn ($q) => $inRange($q, 'bill_date'))
             ->with('supplier:id,code,name')->orderBy('bill_date')->get() as $b) {
-            $input[] = ['type' => 'Bill', 'number' => $b->number, 'date' => $b->bill_date->toDateString(), 'party' => $b->supplier?->name, 'taxable' => (float) $b->subtotal, 'tax' => (float) $b->tax_amount];
+            $input[] = ['type' => 'Bill', 'number' => $b->number, 'date' => $b->bill_date->toDateString(), 'party' => $b->supplier?->name,
+                'taxable' => $toBase($b->currency, $b->fx_rate, (float) $b->subtotal), 'tax' => $toBase($b->currency, $b->fx_rate, (float) $b->tax_amount)];
         }
-        foreach (PurchaseReturn::where('status', 'posted')->where('tax_amount', '>', 0)
-            ->whereDate('return_date', '>=', $from)->whereDate('return_date', '<=', $to)
+        foreach (PurchaseBill::where('status', 'cancelled')->where('tax_amount', '>', 0)
+            ->whereHas('cancelJournal', fn ($q) => $inRange($q, 'entry_date'))
+            ->with(['supplier:id,code,name', 'cancelJournal:id,entry_date'])->get() as $b) {
+            $input[] = ['type' => 'Bill cancelled', 'number' => $b->number, 'date' => $b->cancelJournal->entry_date->toDateString(), 'party' => $b->supplier?->name,
+                'taxable' => -$toBase($b->currency, $b->fx_rate, (float) $b->subtotal), 'tax' => -$toBase($b->currency, $b->fx_rate, (float) $b->tax_amount)];
+        }
+        // A purchase return's input tax is booked in the base currency.
+        foreach (PurchaseReturn::whereIn('status', ['posted', 'reversed'])->where('tax_amount', '>', 0)
+            ->where(fn ($q) => $inRange($q, 'return_date'))
             ->with('supplier:id,code,name')->orderBy('return_date')->get() as $r) {
             $input[] = ['type' => 'Debit note', 'number' => $r->number, 'date' => $r->return_date->toDateString(), 'party' => $r->supplier?->name, 'taxable' => -(float) $r->subtotal, 'tax' => -(float) $r->tax_amount];
         }
+        foreach (PurchaseReturn::where('status', 'reversed')->where('tax_amount', '>', 0)
+            ->whereHas('reversalJournal', fn ($q) => $inRange($q, 'entry_date'))
+            ->with(['supplier:id,code,name', 'reversalJournal:id,entry_date'])->get() as $r) {
+            $input[] = ['type' => 'Debit note cancelled', 'number' => $r->number, 'date' => $r->reversalJournal->entry_date->toDateString(), 'party' => $r->supplier?->name, 'taxable' => (float) $r->subtotal, 'tax' => (float) $r->tax_amount];
+        }
+        usort($input, fn ($a, $b) => [$a['date'], $a['number']] <=> [$b['date'], $b['number']]);
 
         $outputTax = round(array_sum(array_column($output, 'tax')), 2);
         $inputTax = round(array_sum(array_column($input, 'tax')), 2);

@@ -23,29 +23,44 @@ class SalesReportController extends Controller
         $from = $request->date('from')?->toDateString() ?? now()->startOfYear()->toDateString();
         $to = $request->date('to')?->toDateString() ?? now()->toDateString();
 
+        // A bill stays in the month it was made even if it is cancelled later; the
+        // cancel is its own minus row on the day it happened — so a month already
+        // reported never changes afterwards, and the register ties to the ledger.
+        $row = fn (SalesInvoice $i, string $date, int $sign, bool $cancel) => [
+            'number' => $i->number,
+            'date' => $date,
+            'customer' => $i->customer ? $i->customer->code.' — '.$i->customer->name : '—',
+            'currency' => $i->currency,
+            'subtotal' => $sign * (float) $i->subtotal,
+            'tax' => $sign * (float) $i->tax_amount,
+            'total' => $sign * (float) $i->total,
+            'base_total' => $sign * round((float) $i->total * ((float) $i->fx_rate ?: 1), 2),
+            'cancel' => $cancel,
+        ];
+
         $invoices = SalesInvoice::query()
-            ->where('status', 'posted')
+            ->whereIn('status', ['posted', 'cancelled'])
             ->whereDate('invoice_date', '>=', $from)
             ->whereDate('invoice_date', '<=', $to)
             ->with('customer:id,code,name')
             ->orderBy('invoice_date')->orderBy('id')
             ->get()
-            ->map(fn (SalesInvoice $i) => [
-                'number' => $i->number,
-                'date' => $i->invoice_date->toDateString(),
-                'customer' => $i->customer->code.' — '.$i->customer->name,
-                'currency' => $i->currency,
-                'subtotal' => (float) $i->subtotal,
-                'tax' => (float) $i->tax_amount,
-                'total' => (float) $i->total,
-                'base_total' => round((float) $i->total * ((float) $i->fx_rate ?: 1), 2),
-            ]);
+            ->map(fn (SalesInvoice $i) => $row($i, $i->invoice_date->toDateString(), 1, false));
+
+        $cancels = SalesInvoice::query()
+            ->where('status', 'cancelled')
+            ->whereHas('cancelJournal', fn ($q) => $q->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to))
+            ->with(['customer:id,code,name', 'cancelJournal:id,entry_date'])
+            ->get()
+            ->map(fn (SalesInvoice $i) => $row($i, $i->cancelJournal->entry_date->toDateString(), -1, true));
+
+        $rows = $invoices->concat($cancels)->sortBy([['date', 'asc'], ['number', 'asc']])->values();
 
         return Inertia::render('sales/sales-register', [
             'from' => $from,
             'to' => $to,
-            'rows' => $invoices->values(),
-            'total' => round($invoices->sum('base_total'), 2),
+            'rows' => $rows,
+            'total' => round($rows->sum('base_total'), 2),
             'count' => $invoices->count(),
         ]);
     }

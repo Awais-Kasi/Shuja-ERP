@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Ledger\JournalFilters;
 use App\Models\Journal;
 use App\Support\DocumentLinks;
 use App\Support\JournalAmounts;
@@ -13,8 +14,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * "Aaj ka Hisaab" — a one-glance day book (roznamcha): the day's sales, expenses,
- * cash in / cash out and the list of every entry posted that day. Printable.
+ * "Aaj ka Hisaab" — a one-glance day book (roznamcha): the day's sales, the cost
+ * of the goods sold (Maal ki laagat), other expenses, cash in / cash out and the
+ * list of every entry posted that day. Printable.
  * Each entry opens the bill / raseed it came from, so the owner never has to
  * read an accountant's voucher.
  */
@@ -26,30 +28,40 @@ class DayBookController extends Controller
         // A date that can't be read (e.g. a hand-edited link) just shows today.
         $date = (rescue(fn () => $request->date('date'), null, false) ?: Carbon::today())->toDateString();
 
-        // Income (credit-positive) and expense (debit-positive) totals for the day.
-        $byType = $companyId
-            ? DB::table('journal_lines as l')
+        // The day's lines, without the year-end close (bookkeeping, not business)
+        // and without a mistake entered and undone the same day.
+        $day = fn () => JournalFilters::withoutSameDayReversals(JournalFilters::withoutYearEndClose(
+            DB::table('journal_lines as l')
                 ->join('journals as j', 'j.id', '=', 'l.journal_id')
                 ->join('accounts as a', 'a.id', '=', 'l.account_id')
                 ->where('j.company_id', $companyId)->where('j.status', 'posted')
                 ->whereDate('j.entry_date', $date)
-                ->whereIn('a.type', ['income', 'expense'])
-                ->groupBy('a.type')
-                ->select('a.type', DB::raw('SUM(l.base_credit - l.base_debit) as net'))
-                ->pluck('net', 'a.type')
-            : collect();
+        ), $date);
 
-        $sales = round((float) ($byType['income'] ?? 0), 2);         // credit positive
-        $expenses = round(-(float) ($byType['expense'] ?? 0), 2);    // expense is debit positive
+        // Income credit-positive, expense debit-positive. Sales = sales revenue
+        // (41xx); other income (a sold machine, interest, FX) is kept apart, and
+        // the cost of the goods sold (5xxx) is not "Kharcha".
+        $income = $companyId
+            ? $day()->where('a.type', 'income')
+                ->selectRaw("COALESCE(SUM(CASE WHEN a.code LIKE '41%' THEN l.base_credit - l.base_debit ELSE 0 END), 0) as sales")
+                ->selectRaw("COALESCE(SUM(CASE WHEN a.code LIKE '41%' THEN 0 ELSE l.base_credit - l.base_debit END), 0) as other")
+                ->first()
+            : null;
+        $expense = $companyId
+            ? $day()->where('a.type', 'expense')
+                ->selectRaw("COALESCE(SUM(CASE WHEN a.code LIKE '5%' THEN l.base_debit - l.base_credit ELSE 0 END), 0) as cogs")
+                ->selectRaw("COALESCE(SUM(CASE WHEN a.code LIKE '5%' THEN 0 ELSE l.base_debit - l.base_credit END), 0) as other")
+                ->first()
+            : null;
+
+        $sales = round((float) ($income->sales ?? 0), 2);
+        $otherIncome = round((float) ($income->other ?? 0), 2);
+        $cogs = round((float) ($expense->cogs ?? 0), 2);
+        $expenses = round((float) ($expense->other ?? 0), 2);
 
         // Cash & bank movement for the day.
         $cash = $companyId
-            ? DB::table('journal_lines as l')
-                ->join('journals as j', 'j.id', '=', 'l.journal_id')
-                ->join('accounts as a', 'a.id', '=', 'l.account_id')
-                ->where('j.company_id', $companyId)->where('j.status', 'posted')
-                ->whereDate('j.entry_date', $date)
-                ->whereIn('a.control_type', ['cash', 'bank'])
+            ? $day()->whereIn('a.control_type', ['cash', 'bank'])
                 ->selectRaw('SUM(l.base_debit) as inflow, SUM(l.base_credit) as outflow')
                 ->first()
             : null;
@@ -85,10 +97,13 @@ class DayBookController extends Controller
             'isToday' => $date === Carbon::today()->toDateString(),
             'summary' => [
                 'sales' => $sales,
+                'cogs' => $cogs,
                 'expenses' => $expenses,
+                'other_income' => $otherIncome,
                 'cash_in' => $cashIn,
                 'cash_out' => $cashOut,
-                'net' => round($sales - $expenses, 2),
+                // The day's profit: all income less the cost of goods sold and all expenses.
+                'net' => round($sales + $otherIncome - $cogs - $expenses, 2),
             ],
             'vouchers' => $vouchers,
         ]);

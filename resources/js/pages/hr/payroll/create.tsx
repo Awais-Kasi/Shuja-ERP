@@ -23,6 +23,17 @@ const gradient = (from: string, to: string) => ({
     backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
 });
 
+/** Last day of a month as YYYY-MM-DD (no time-zone maths: plain numbers). */
+const monthEnd = (year: string, month: string): string | null => {
+    const y = Number(year);
+    const m = Number(month);
+    if (!Number.isInteger(y) || y < 2000 || y > 2100 || m < 1 || m > 12) {
+        return null;
+    }
+    const day = new Date(y, m, 0).getDate();
+    return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
 export default function PayrollCreate({
     months,
     defaults,
@@ -83,7 +94,14 @@ export default function PayrollCreate({
                         <Select
                             value={form.data.period_month}
                             onValueChange={(v) =>
-                                form.setData('period_month', v)
+                                // The salary is booked on the chosen month's last day.
+                                form.setData((d) => ({
+                                    ...d,
+                                    period_month: v,
+                                    accrual_date:
+                                        monthEnd(d.period_year, v) ??
+                                        d.accrual_date,
+                                }))
                             }
                         >
                             <SelectTrigger>
@@ -112,9 +130,16 @@ export default function PayrollCreate({
                             id="year"
                             inputMode="numeric"
                             value={form.data.period_year}
-                            onChange={(e) =>
-                                form.setData('period_year', e.target.value)
-                            }
+                            onChange={(e) => {
+                                const year = e.target.value;
+                                form.setData((d) => ({
+                                    ...d,
+                                    period_year: year,
+                                    accrual_date:
+                                        monthEnd(year, d.period_month) ??
+                                        d.accrual_date,
+                                }));
+                            }}
                             className="font-mono"
                         />
                         {form.errors.period_year && (
@@ -147,8 +172,13 @@ export default function PayrollCreate({
                             onChange={(e) =>
                                 form.setData('memo', e.target.value)
                             }
-                            placeholder="Optional"
+                            placeholder="Marzi se"
                         />
+                        {form.errors.memo && (
+                            <p className="text-destructive text-xs">
+                                {form.errors.memo}
+                            </p>
+                        )}
                     </div>
                 </div>
 

@@ -52,7 +52,11 @@ class CompanyController extends Controller
 
     public function update(Request $request, Company $company): RedirectResponse
     {
-        abort_unless(Auth::user()->is_super_admin || Auth::user()->belongsToCompany($company->id), 404);
+        $user = Auth::user();
+        abort_unless($user->is_super_admin || $user->belongsToCompany($company->id), 404);
+        // The right to edit a company is checked in THAT company — being an owner
+        // somewhere else does not let a mere viewer here rename or switch it off.
+        abort_unless($user->hasPermissionIn($company->id, 'company.manage'), 403);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -63,6 +67,16 @@ class CompanyController extends Controller
             'address' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['boolean'],
         ]);
+
+        // Switching off ("Band") a company stops all work in it. Never let someone
+        // switch off the last chaalu company they can get into — they could not
+        // log in afterwards to switch it back on.
+        if ($request->has('is_active') && ! $request->boolean('is_active') && $company->is_active && ! $user->is_super_admin) {
+            $otherActive = $user->companies()->where('companies.id', '!=', $company->id)->where('companies.is_active', true)->exists();
+            if (! $otherActive) {
+                return back()->withErrors(['is_active' => 'Yeh aap ka akela chaalu kaarobar hai — band karne ke baad aap login nahi kar sakenge.']);
+            }
+        }
 
         $company->update($validated);
 

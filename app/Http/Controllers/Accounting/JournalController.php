@@ -9,13 +9,17 @@ use App\Ledger\PostingEngine;
 use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\CostCenter;
+use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Journal;
 use App\Models\RecurringJournal;
+use App\Models\Supplier;
 use App\Support\DocumentLinks;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -76,34 +80,45 @@ class JournalController extends Controller
                 ->where('is_group', false)
                 ->where('is_active', true)
                 ->orderBy('code')
-                ->get(['id', 'code', 'name', 'type'])
+                ->get(['id', 'code', 'name', 'type', 'control_type'])
                 ->map(fn (Account $a) => [
                     'id' => $a->id,
                     'code' => $a->code,
                     'name' => $a->name,
                     'type' => $a->type->value,
+                    'control_type' => $a->control_type,
                 ]),
             'costCenters' => CostCenter::query()
                 ->where('is_active', true)
                 ->orderBy('code')
                 ->get(['id', 'code', 'name']),
+            // For lines on the receivable / payable control: which gahak / supplier.
+            'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
             'baseCurrency' => $tenant->get()?->base_currency,
             'today' => now()->toDateString(),
         ]);
     }
 
-    public function store(Request $request, PostingEngine $engine): RedirectResponse
+    public function store(Request $request, PostingEngine $engine, TenantManager $tenant): RedirectResponse
     {
+        $companyId = $tenant->id();
         $validated = $request->validate([
             'entry_date' => ['required', 'date'],
             'reference' => ['nullable', 'string', 'max:255'],
             'memo' => ['nullable', 'string', 'max:1000'],
             'lines' => ['required', 'array', 'min:2'],
-            'lines.*.account_id' => ['required', 'integer'],
+            'lines.*.account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $companyId)],
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
-            'lines.*.cost_center_id' => ['nullable', 'integer'],
+            'lines.*.cost_center_id' => ['nullable', 'integer', Rule::exists('cost_centers', 'id')->where('company_id', $companyId)],
+            'lines.*.party_id' => ['nullable', 'integer'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'lines.*.account_id.required' => 'Khata chunein.',
+            'lines.*.account_id.exists' => 'Yeh khata is kaarobar mein nahi mila.',
+            'lines.*.cost_center_id.exists' => 'Yeh cost center is kaarobar mein nahi mila.',
+            'lines.min' => 'Voucher mein kam az kam do lines honi chahiye.',
         ]);
 
         $lines = array_map(fn (array $l) => new LedgerLine(
@@ -112,7 +127,9 @@ class JournalController extends Controller
             credit: $l['credit'] ?? 0,
             costCenterId: $l['cost_center_id'] ?? null,
             description: $l['description'] ?? null,
-        ), $validated['lines']);
+            partyType: $l['party_type'] ?? null,
+            partyId: $l['party_id'] ?? null,
+        ), $this->withParties($validated['lines']));
 
         try {
             $journal = $engine->post(new LedgerEntry(
@@ -129,6 +146,55 @@ class JournalController extends Controller
         return redirect()
             ->route('accounting.journals.show', $journal)
             ->with('success', "Voucher {$journal->number} pakka ho gaya.");
+    }
+
+    /**
+     * A line on the receivable (ar) or payable (ap) control must name its gahak /
+     * supplier, or the Khata total and the Udhaar list drift apart. Other lines
+     * carry no party.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return array<int, array<string, mixed>>
+     */
+    private function withParties(array $lines): array
+    {
+        $controls = Account::query()
+            ->whereIn('id', array_map(fn ($l) => (int) $l['account_id'], $lines))
+            ->pluck('control_type', 'id');
+        $errors = [];
+
+        foreach ($lines as $i => &$line) {
+            $control = $controls[(int) $line['account_id']] ?? null;
+            $partyId = isset($line['party_id']) ? (int) $line['party_id'] : null;
+            $line['party_type'] = null;
+            $line['party_id'] = null;
+
+            if (! in_array($control, PostingEngine::PARTY_CONTROLS, true)) {
+                continue;
+            }
+            $class = $control === 'ar' ? Customer::class : Supplier::class;
+            $who = $control === 'ar' ? 'gahak' : 'supplier';
+            if (! $partyId) {
+                $errors["lines.{$i}.party_id"] = "Is khaate ke liye {$who} chunein.";
+
+                continue;
+            }
+            $party = $class::query()->find($partyId);   // company-scoped
+            if (! $party) {
+                $errors["lines.{$i}.party_id"] = ucfirst($who).' is kaarobar mein nahi mila.';
+
+                continue;
+            }
+            $line['party_type'] = $party->getMorphClass();
+            $line['party_id'] = $party->id;
+        }
+        unset($line);
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $lines;
     }
 
     public function show(Request $request, Journal $journal): Response

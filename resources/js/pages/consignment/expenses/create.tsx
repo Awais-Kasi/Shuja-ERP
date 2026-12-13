@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent } from 'react';
+import AlertError from '@/components/alert-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -64,7 +65,8 @@ export default function CreateExpense({
         .filter((l) => l.capitalise)
         .reduce((s, l) => s + (parseFloat(l.amount) || 0), 0);
     const total = lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0);
-    const postingError = (form.errors as Record<string, string>).posting;
+    // Every problem at once — line errors (lines.0.amount …) have no field of their own.
+    const errors = Object.values(form.errors).filter(Boolean) as string[];
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.post('/consignment/expenses');
@@ -92,10 +94,8 @@ export default function CreateExpense({
                         Kharcha Pakka Karein
                     </Button>
                 </div>
-                {postingError && (
-                    <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-2.5 text-sm">
-                        {postingError}
-                    </div>
+                {errors.length > 0 && (
+                    <AlertError title="Yeh theek karein" errors={errors} />
                 )}
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="grid gap-1.5">

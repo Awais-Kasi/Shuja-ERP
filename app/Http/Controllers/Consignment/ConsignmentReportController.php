@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Consignment;
 
 use App\Http\Controllers\Controller;
+use App\Models\ConsignmentDispatch;
 use App\Models\StockBalance;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,23 @@ class ConsignmentReportController extends Controller
                 'value' => (float) $b->value,
                 'rate' => $b->averageRate(),
             ]);
+
+        // Maal on the truck (an in-transit dispatch) has left the source godown but not yet
+        // reached the agent: it sits on Goods-in-Transit (1140) with no godown balance, so
+        // list it from the dispatch itself or the page never reconciles.
+        $inTransit = ConsignmentDispatch::query()
+            ->with(['lines.item:id,code,name', 'toWarehouse:id,code,name'])
+            ->where('status', 'in_transit')
+            ->orderBy('id')
+            ->get()
+            ->flatMap(fn (ConsignmentDispatch $d) => $d->lines->map(fn ($l) => [
+                'warehouse' => 'Raaste mein (truck par) — '.$d->number.($d->toWarehouse ? ' → '.$d->toWarehouse->code : ''),
+                'item' => $l->item->code.' — '.$l->item->name,
+                'quantity' => (float) $l->quantity,
+                'value' => (float) $l->dispatch_value,
+                'rate' => (float) $l->dispatch_rate,
+            ]));
+        $rows = $rows->concat($inTransit)->values();
 
         $stockValue = round($rows->sum('value'), 2);
 

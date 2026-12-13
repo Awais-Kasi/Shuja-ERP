@@ -49,6 +49,11 @@ export default function PayrollSettings({
     });
 
     const slabsError = (form.errors as Record<string, string>).slabs;
+    // Row errors ("slabs.2.rate" …), each "Slab 3: …" — one line per row.
+    const slabRowErrors = Object.entries(form.errors as Record<string, string>)
+        .filter(([k]) => /^slabs\.\d+\./.test(k))
+        .map(([k, m]) => `Slab ${Number(k.split('.')[1]) + 1}: ${m}`)
+        .filter((m, i, all) => all.indexOf(m) === i);
 
     const setSlab = (i: number, field: keyof Slab, value: string) =>
         form.setData(
@@ -142,7 +147,7 @@ export default function PayrollSettings({
                                 Tankhwa
                             </div>
                             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                                Settings
+                                Tankhwa ki Settings
                             </h1>
                             <p className="mt-1 text-sm text-indigo-100/80">
                                 Sarkari rates aur income-tax slabs. Tabdeeli
@@ -154,7 +159,7 @@ export default function PayrollSettings({
                             disabled={form.processing}
                             className="bg-white text-indigo-700 hover:bg-white/90"
                         >
-                            <Save className="size-4" /> Save
+                            <Save className="size-4" /> Save karein
                         </Button>
                     </div>
                 </div>
@@ -184,7 +189,7 @@ export default function PayrollSettings({
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <div className="grid gap-1.5">
                             <Label htmlFor="eobi_wage_base">
-                                EOBI wage base
+                                EOBI ki tankhwa-had (Rs)
                             </Label>
                             <Input
                                 id="eobi_wage_base"
@@ -204,14 +209,14 @@ export default function PayrollSettings({
                                 </p>
                             )}
                         </div>
-                        {rateField('eobi_employee_rate', 'EOBI employee')}
-                        {rateField('eobi_employer_rate', 'EOBI employer')}
-                        {rateField('pf_rate', 'Provident fund (of basic)')}
+                        {rateField('eobi_employee_rate', 'EOBI — mulazim ka')}
+                        {rateField('eobi_employer_rate', 'EOBI — malik ka')}
+                        {rateField('pf_rate', 'Provident Fund (basic ka)')}
                     </div>
                     <p className="text-muted-foreground mt-3 text-xs">
-                        EOBI tay-shuda wage base par lagta hai; PF har mulazim
+                        EOBI tay-shuda tankhwa-had par lagta hai; PF har mulazim
                         ki basic tankhwa ka hissa hai, jise malik bhi barabar
-                        deta hai.
+                        deta hai. Agar aap ke yahan PF nahi to PF 0% rakhein.
                     </p>
                 </div>
 
@@ -219,7 +224,7 @@ export default function PayrollSettings({
                 <div className="bg-card rounded-2xl border p-5 shadow-sm">
                     <div className="mb-4 flex items-center justify-between">
                         <h2 className="text-sm font-semibold tracking-wide uppercase">
-                            Annual Income-Tax Slabs
+                            Saalana Income Tax ke Slab
                         </h2>
                         <Button
                             type="button"
@@ -227,7 +232,7 @@ export default function PayrollSettings({
                             size="sm"
                             onClick={addSlab}
                         >
-                            <Plus className="size-4" /> Slab Shamil
+                            <Plus className="size-4" /> Slab Shamil Karein
                         </Button>
                     </div>
                     {slabsError && (
@@ -239,9 +244,9 @@ export default function PayrollSettings({
                         <table className="w-full min-w-[520px] text-sm">
                             <thead className="bg-muted/50 text-muted-foreground">
                                 <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                                    <th>Annual income over</th>
-                                    <th>Tax on that amount</th>
-                                    <th className="w-28">Rate above</th>
+                                    <th>Saalana aamdani (se upar)</th>
+                                    <th>Itni aamdani par fixed tax</th>
+                                    <th className="w-28">Us se upar rate</th>
                                     <th className="w-10"></th>
                                 </tr>
                             </thead>
@@ -320,11 +325,18 @@ export default function PayrollSettings({
                             </tbody>
                         </table>
                     </div>
+                    {slabRowErrors.length > 0 && (
+                        <div className="border-destructive/40 bg-destructive/10 text-destructive mt-3 rounded-md border px-3 py-2 text-xs">
+                            {slabRowErrors.map((m) => (
+                                <div key={m}>{m}</div>
+                            ))}
+                        </div>
+                    )}
                     <p className="text-muted-foreground mt-3 text-xs">
-                        The first slab must start at 0. Tax = “tax on that
-                        amount” + (annual income − “over”) × rate, using the
-                        highest slab the income reaches. Monthly withholding is
-                        annual tax ÷ 12.
+                        Pehla slab 0 se shuru hona chahiye. Tax = &quot;fixed
+                        tax&quot; + (saalana aamdani − &quot;se upar&quot;) ×
+                        rate — jis sab se oonche slab tak aamdani pohanchti hai
+                        us ke hisaab se. Har mahine ka tax = saalana tax ÷ 12.
                     </p>
                 </div>
             </form>

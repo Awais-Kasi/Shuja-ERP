@@ -12,13 +12,14 @@ class PaymentAllocation extends Model
     use BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'payment_id', 'allocatable_type', 'allocatable_id', 'amount',
+        'company_id', 'payment_id', 'allocatable_type', 'allocatable_id', 'amount', 'via_advance',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:4',
+            'via_advance' => 'boolean',
         ];
     }
 

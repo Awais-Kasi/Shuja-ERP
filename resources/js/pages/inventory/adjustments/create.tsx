@@ -109,7 +109,9 @@ export default function CreateAdjustment({
             emptyLine(lines[lines.length - 1]?.warehouse_id ?? firstWarehouse),
         ]);
     const removeLine = (i: number) =>
-        setLines(lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines);
+        setLines(
+            lines.length > 1 ? lines.filter((_, idx) => idx !== i) : lines,
+        );
 
     const pickReason = (reason: string) =>
         form.setData((d) => ({
@@ -265,8 +267,8 @@ export default function CreateAdjustment({
                     <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                         <p>
-                            Nuqsaan mein tadaad minus (−) mein likhein, jaise −5.
-                            Plus (+) likhne se stock <b>barh</b> jayega.
+                            Nuqsaan mein tadaad minus (−) mein likhein, jaise
+                            −5. Plus (+) likhne se stock <b>barh</b> jayega.
                         </p>
                     </div>
                 )}
@@ -301,7 +303,9 @@ export default function CreateAdjustment({
                                         }
                                         aria-label="Maal"
                                     >
-                                        <option value="">— Maal chunein —</option>
+                                        <option value="">
+                                            — Maal chunein —
+                                        </option>
                                         {items.map((it) => (
                                             <option key={it.id} value={it.id}>
                                                 {it.name} ({it.code})
@@ -343,7 +347,11 @@ export default function CreateAdjustment({
                                         aria-label="Tadaad"
                                         value={line.quantity}
                                         onChange={(e) =>
-                                            update(i, 'quantity', e.target.value)
+                                            update(
+                                                i,
+                                                'quantity',
+                                                e.target.value,
+                                            )
                                         }
                                         placeholder="±0"
                                     />
@@ -360,7 +368,7 @@ export default function CreateAdjustment({
                                         onChange={(e) =>
                                             update(i, 'rate', e.target.value)
                                         }
-                                        placeholder="0.00"
+                                        placeholder="Ausat"
                                     />
                                 </div>
                                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
@@ -414,7 +422,8 @@ export default function CreateAdjustment({
                     </div>
                 </div>
                 <p className="text-muted-foreground pb-6 text-xs">
-                    Plus (+) tadaad stock barhaati hai (is rate par); minus (−)
+                    Plus (+) tadaad stock barhaati hai (is rate par — rate khali
+                    chhorein to maal ki maujooda ausat laagat lagegi); minus (−)
                     tadaad stock kam karti hai (pichli laagat par — rate ki
                     zaroorat nahi).
                 </p>

@@ -1,32 +1,49 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import {
+    Factory,
     Home,
     Landmark,
     List,
     MoreHorizontal,
+    Plus,
+    Tag,
     Truck,
     Users,
+    UtensilsCrossed,
     Wallet,
+    Wrench,
     Zap,
     type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
+import {
+    MoneyAccountPicker,
+    type MoneyAccount,
+} from '@/components/money-account-picker';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { rupees } from '@/lib/format';
 
-type Category = { key: string; label: string; icon: string };
-type AccountOpt = {
-    id: number;
-    code: string;
-    name: string;
-    control_type: string;
+type Category = {
+    key: string;
+    label: string;
+    hint?: string | null;
+    icon: string;
 };
 
 type Props = {
     categories: Category[];
-    accounts: AccountOpt[];
+    accounts: MoneyAccount[];
     today: string;
     baseCurrency: string;
 };
@@ -38,11 +55,12 @@ const ICONS: Record<string, LucideIcon> = {
     users: Users,
     wallet: Wallet,
     landmark: Landmark,
+    factory: Factory,
+    wrench: Wrench,
+    utensils: UtensilsCrossed,
+    tag: Tag,
     more: MoreHorizontal,
 };
-
-const selectClass =
-    'border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 export default function ExpenseCreate({
     categories,
@@ -60,11 +78,23 @@ export default function ExpenseCreate({
     }>({
         category: '',
         amount: '',
-        account_id: accounts[0] ? String(accounts[0].id) : '',
+        account_id: String(
+            (accounts.find((a) => a.control_type === 'cash') ?? accounts[0])
+                ?.id ?? '',
+        ),
         expense_date: today,
         paid_to: '',
         note: '',
     });
+
+    // Heads added with "+ Nayi Qism" on this visit (the server list comes back
+    // with them on the next visit).
+    const [ownHeads, setOwnHeads] = useState<Category[]>([]);
+    const [addingHead, setAddingHead] = useState(false);
+    const allCategories = [
+        ...categories,
+        ...ownHeads.filter((h) => !categories.some((c) => c.key === h.key)),
+    ];
 
     const amount = parseFloat(form.data.amount || '0') || 0;
     const errors = Object.values(form.errors).filter(Boolean) as string[];
@@ -119,7 +149,7 @@ export default function ExpenseCreate({
                 <div className="grid gap-2">
                     <Label>Kharcha kis cheez ka?</Label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {categories.map((c) => {
+                        {allCategories.map((c) => {
                             const Icon = ICONS[c.icon] ?? MoreHorizontal;
                             const active = form.data.category === c.key;
                             return (
@@ -139,12 +169,36 @@ export default function ExpenseCreate({
                                     <Icon className="size-5 shrink-0 text-rose-500" />
                                     <span className="leading-tight">
                                         {c.label}
+                                        {c.hint && (
+                                            <span className="text-muted-foreground block text-xs font-normal">
+                                                {c.hint}
+                                            </span>
+                                        )}
                                     </span>
                                 </button>
                             );
                         })}
+                        <button
+                            type="button"
+                            onClick={() => setAddingHead(true)}
+                            className="text-muted-foreground hover:bg-muted hover:text-foreground flex items-center gap-2 rounded-xl border border-dashed p-3 text-left text-sm font-medium"
+                        >
+                            <Plus className="size-5 shrink-0" />
+                            <span className="leading-tight">Nayi Qism</span>
+                        </button>
                     </div>
                 </div>
+
+                {addingHead && (
+                    <NewHeadDialog
+                        onClose={() => setAddingHead(false)}
+                        onCreated={(head) => {
+                            setOwnHeads((list) => [...list, head]);
+                            form.setData('category', head.key);
+                            setAddingHead(false);
+                        }}
+                    />
+                )}
 
                 {/* Amount + account */}
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -164,25 +218,12 @@ export default function ExpenseCreate({
                             }
                         />
                     </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="account_id">Kahan se diya?</Label>
-                        <select
-                            id="account_id"
-                            className={selectClass}
-                            value={form.data.account_id}
-                            onChange={(e) =>
-                                form.setData('account_id', e.target.value)
-                            }
-                        >
-                            {accounts.map((a) => (
-                                <option key={a.id} value={String(a.id)}>
-                                    {a.control_type === 'cash'
-                                        ? 'Cash (Naqdi)'
-                                        : a.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                    <MoneyAccountPicker
+                        accounts={accounts}
+                        value={form.data.account_id}
+                        onChange={(v) => form.setData('account_id', v)}
+                        label="Kahan se diya?"
+                    />
                 </div>
 
                 {/* Date + paid to */}
@@ -261,5 +302,125 @@ export default function ExpenseCreate({
                 </div>
             </form>
         </>
+    );
+}
+
+function readCookie(name: string): string {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+
+    return m ? decodeURIComponent(m[1]) : '';
+}
+
+/**
+ * "+ Nayi Qism" — the owner names a new kind of kharcha (e.g. "Generator ka
+ * diesel"); it is saved at once (JSON, so this half-filled form stays) and
+ * shows up here every time from now on.
+ */
+function NewHeadDialog({
+    onClose,
+    onCreated,
+}: {
+    onClose: () => void;
+    onCreated: (head: Category) => void;
+}) {
+    const [name, setName] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const submit = async () => {
+        if (!name.trim()) {
+            setError('Qism ka naam likhein.');
+
+            return;
+        }
+
+        setSaving(true);
+        setError('');
+
+        try {
+            const res = await fetch('/expense/heads', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': readCookie('XSRF-TOKEN'),
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ name: name.trim() }),
+            });
+
+            if (res.status === 422) {
+                const body = (await res.json()) as {
+                    errors?: Record<string, string[]>;
+                };
+                setError(body.errors?.name?.[0] ?? 'Yeh naam theek nahi.');
+                setSaving(false);
+
+                return;
+            }
+
+            if (!res.ok) {
+                setError('Nahi ban saki. Dobara koshish karein.');
+                setSaving(false);
+
+                return;
+            }
+
+            onCreated((await res.json()) as Category);
+        } catch {
+            setError('Nahi ban saki. Internet check karein.');
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Kharche ki nayi qism</DialogTitle>
+                    <DialogDescription>
+                        Maslan: "Generator ka diesel", "Safai", "Mehmaan". Yeh
+                        qism aage se hamesha yahan nazar aayegi.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="head-name">Qism ka naam</Label>
+                    <Input
+                        id="head-name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void submit();
+                            }
+                        }}
+                        className="h-11 md:h-9"
+                        autoFocus
+                    />
+                    {error && (
+                        <p className="text-destructive text-xs">{error}</p>
+                    )}
+                </div>
+                <DialogFooter className="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 md:h-9"
+                        onClick={onClose}
+                    >
+                        Nahi
+                    </Button>
+                    <Button
+                        type="button"
+                        className="h-11 md:h-9"
+                        onClick={submit}
+                        disabled={saving}
+                    >
+                        {saving ? 'Save ho raha hai…' : 'Save Karein'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }

@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\ExchangeRate;
 use App\Models\GoodsReceipt;
 use App\Models\PurchaseBill;
+use App\Models\StockBalance;
 use App\Models\Supplier;
 use App\Payments\BillPayments;
 use App\Payments\PaymentException;
@@ -18,6 +19,7 @@ use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -77,16 +79,27 @@ class PurchaseBillController extends Controller
         return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 
-    public function create(Request $request, TenantManager $tenant): Response
+    public function create(Request $request, TenantManager $tenant): Response|RedirectResponse
     {
         $prefill = null;
         $grnId = $request->integer('goods_receipt_id') ?: null;
         if ($grnId) {
-            $grn = GoodsReceipt::with('lines.item:id,code,name')->find($grnId);
+            $grn = GoodsReceipt::with('lines.item:id,code,name', 'supplier:id,name')->find($grnId);
+            // An old link / second tab must not open a bill form for a receipt that
+            // is already billed or was cancelled.
+            if ($grn && (! $grn->isPosted() || $grn->billed)) {
+                $billNo = PurchaseBill::where('goods_receipt_id', $grn->id)->where('status', 'posted')->value('number');
+
+                return redirect()->route('purchase.receipts.show', $grn)->with('error', $grn->isCancelled()
+                    ? "Maal-aamad {$grn->number} cancel ho chuki hai — is ka bill nahi ban sakta."
+                    : ($billNo ? "Maal-aamad {$grn->number} ka bill {$billNo} pehle hi ban chuka hai." : "Maal-aamad {$grn->number} ka bill pehle hi ban chuka hai."));
+            }
             if ($grn) {
                 $prefill = [
                     'goods_receipt_id' => $grn->id,
+                    'receipt_number' => $grn->number,
                     'supplier_id' => $grn->supplier_id,
+                    'supplier_name' => $grn->supplier?->name,
                     'lines' => $grn->lines->map(fn ($l) => [
                         'item_id' => $l->item_id,
                         'item_label' => $l->item->code.' — '.$l->item->name,
@@ -124,22 +137,35 @@ class PurchaseBillController extends Controller
 
     public function store(Request $request, PurchaseBillService $service, TenantManager $tenant): RedirectResponse
     {
+        // Every id must be one of THIS company's records.
+        $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
         $validated = $request->validate([
-            'supplier_id' => ['required', 'integer'],
-            'goods_receipt_id' => ['nullable', 'integer'],
+            'supplier_id' => ['required', 'integer', $scoped('suppliers')],
+            'goods_receipt_id' => ['nullable', 'integer', $scoped('goods_receipts')],
             'bill_date' => ['required', 'date'],
-            'due_date' => ['nullable', 'date'],
+            'due_date' => ['nullable', 'date', 'after_or_equal:bill_date'],
             'supplier_invoice_no' => ['nullable', 'string', 'max:100'],
             'currency' => ['nullable', 'string', 'size:3'],
             'fx_rate' => ['nullable', 'numeric', 'gt:0'],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.item_id' => ['nullable', 'integer'],
-            'lines.*.account_id' => ['nullable', 'integer'],
-            'lines.*.quantity' => ['required', 'numeric'],
-            'lines.*.rate' => ['required', 'numeric'],
+            'lines.*.item_id' => ['nullable', 'integer', $scoped('items')],
+            'lines.*.account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())->where('is_group', false)],
+            'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
+            // 0 is allowed for a free (bonus) line; the bill total must still be above 0.
+            'lines.*.rate' => ['required', 'numeric', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'supplier_id' => 'Supplier',
+            'goods_receipt_id' => 'Maal-aamad',
+            'bill_date' => 'Bill ki tareekh',
+            'due_date' => 'Paisa dene ki tareekh',
+            'tax_amount' => 'Tax',
+            'lines' => 'Maal',
+            'lines.*.item_id' => 'Maal',
+            'lines.*.quantity' => 'Tadaad',
+            'lines.*.rate' => 'Rate',
         ]);
 
         $base = $tenant->get()->base_currency;
@@ -178,7 +204,7 @@ class PurchaseBillController extends Controller
 
         try {
             $service->post($bill);
-        } catch (PurchasingException|PostingException $e) {
+        } catch (PurchasingException|InventoryException|PostingException $e) {
             $bill->delete();
 
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();
@@ -194,9 +220,17 @@ class PurchaseBillController extends Controller
      */
     public function cancel(Request $request, PurchaseBill $bill, PurchaseBillService $service): RedirectResponse
     {
+        $cancelReceipt = $request->boolean('cancel_receipt');
         try {
-            $result = $service->cancel($bill, $request->boolean('undo_payments'), $request->boolean('cancel_receipt'));
-        } catch (PurchasingException|InventoryException|PaymentException|PostingException $e) {
+            $result = $service->cancel($bill, $request->boolean('undo_payments'), $cancelReceipt);
+        } catch (InventoryException $e) {
+            // Only the "maal bhi wapas" part failed: the goods were used / sold.
+            $receiptNo = $bill->goodsReceipt()->value('number');
+
+            return back()->with('error', $cancelReceipt
+                ? "Bill cancel nahi hua — maal-aamad {$receiptNo} ka maal stock se nahi nikal saka ({$e->getMessage()}). Maal istemal ya farokht ho chuka hai to \"Maal-aamad bhi cancel karein\" ka nishan hata kar sirf bill cancel karein."
+                : 'Bill cancel nahi hua — '.$e->getMessage());
+        } catch (PurchasingException|PaymentException|PostingException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -207,8 +241,16 @@ class PurchaseBillController extends Controller
         if ($result['reversed'] !== []) {
             $parts[] = 'Adaigi '.implode(', ', $result['reversed']).' bhi wapas ho gayi.';
         }
-        if ($result['freed'] > 0.005) {
-            $parts[] = 'Is bill par diya Rs '.number_format($result['freed'], 0).' supplier ke paas advance ban kar raha.';
+        $freed = round($result['freed'], 2);
+        if ($freed > 0.005) {
+            // Freed money first pays the supplier's other open bills; the rest stays as advance.
+            $applied = min($freed, round($result['applied'] ?? 0, 2));
+            $left = round($freed - $applied, 2);
+            $parts[] = match (true) {
+                $left <= 0.005 => 'Is bill par diya Rs '.number_format($freed, 0).' supplier ke doosre baqi bill(on) mein lag gaya.',
+                $applied > 0.005 => 'Is bill par diya Rs '.number_format($freed, 0).' mein se Rs '.number_format($applied, 0).' doosre baqi bill mein lag gaya, Rs '.number_format($left, 0).' supplier ke paas advance (peshgi) hai.',
+                default => 'Is bill par diya Rs '.number_format($freed, 0).' supplier ke paas advance (peshgi) ban kar raha — agle bill mein lag jayega.',
+            };
         }
 
         return redirect()->route('purchase.bills.show', $bill)->with('success', trim(implode(' ', array_filter($parts))));
@@ -216,7 +258,7 @@ class PurchaseBillController extends Controller
 
     public function show(PurchaseBill $bill): Response
     {
-        $bill->load(['supplier:id,code,name', 'lines.item:id,code,name', 'lines.account:id,code,name', 'cancelJournal:id,number', 'goodsReceipt:id,number,status']);
+        $bill->load(['supplier:id,code,name', 'lines.item:id,code,name', 'lines.account:id,code,name', 'cancelJournal:id,number', 'goodsReceipt:id,number,status,warehouse_id']);
 
         return Inertia::render('purchase/bills/show', [
             'bill' => [
@@ -232,6 +274,10 @@ class PurchaseBillController extends Controller
                 'subtotal' => (float) $bill->subtotal,
                 'tax_amount' => (float) $bill->tax_amount,
                 'total' => (float) $bill->total,
+                'supplier_id' => $bill->supplier_id,
+                // Paid so far and what is still owed (net of goods sent back) — the Khata's view.
+                'amount_paid' => round((float) $bill->amount_paid, 2),
+                'balance' => $bill->isPosted() ? round($bill->balanceDue(), 2) : 0.0,
                 'journal_id' => $bill->journal_id,
                 // "Galti? Bill cancel karein": what the dialog needs to say.
                 'can_cancel' => $bill->isPosted(),
@@ -244,6 +290,8 @@ class PurchaseBillController extends Controller
                     'id' => $bill->goodsReceipt->id,
                     'number' => $bill->goodsReceipt->number,
                     'status' => $bill->goodsReceipt->status,
+                    // Are all its goods still in the godown? Then "maal bhi wapas" can be ticked by default.
+                    'goods_in_stock' => $this->receiptGoodsInStock($bill->goodsReceipt),
                 ] : null,
                 'lines' => $bill->lines->map(fn ($l) => [
                     'label' => $l->item ? $l->item->code.' — '.$l->item->name : ($l->account ? $l->account->code.' — '.$l->account->name : '—'),
@@ -253,5 +301,19 @@ class PurchaseBillController extends Controller
                 ]),
             ],
         ]);
+    }
+
+    /** True when every item of the receipt is still in its godown in at least the received quantity. */
+    private function receiptGoodsInStock(GoodsReceipt $grn): bool
+    {
+        $needed = $grn->lines()->get(['item_id', 'quantity'])
+            ->groupBy('item_id')->map(fn ($ls) => (float) $ls->sum('quantity'));
+        if ($needed->isEmpty()) {
+            return false;
+        }
+        $onHand = StockBalance::where('warehouse_id', $grn->warehouse_id)->whereIn('item_id', $needed->keys())
+            ->pluck('quantity', 'item_id');
+
+        return $needed->every(fn ($qty, $itemId) => (float) ($onHand[$itemId] ?? 0) + 1e-9 >= $qty);
     }
 }

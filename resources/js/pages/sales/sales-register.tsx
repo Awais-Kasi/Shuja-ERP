@@ -12,6 +12,8 @@ type Row = {
     tax: number;
     total: number;
     base_total: number;
+    /** A minus row: the bill was cancelled on this date. */
+    cancel?: boolean;
 };
 
 export default function SalesRegister({
@@ -49,7 +51,8 @@ export default function SalesRegister({
                             Bikri ka Register
                         </h1>
                         <p className="text-muted-foreground text-sm">
-                            {count} pakke bill · {from} se {to} tak
+                            {count} bill · {from} se {to} tak · baad mein cancel
+                            hua bill minus mein dikhta hai
                         </p>
                     </div>
                     <div className="flex gap-3">
@@ -108,10 +111,15 @@ export default function SalesRegister({
                             {rows.map((r, i) => (
                                 <tr
                                     key={i}
-                                    className="hover:bg-muted/40 [&>td]:px-4 [&>td]:py-2.5"
+                                    className={`hover:bg-muted/40 [&>td]:px-4 [&>td]:py-2.5 ${r.cancel ? 'text-rose-600 dark:text-rose-400' : ''}`}
                                 >
                                     <td className="font-mono text-xs">
                                         {r.number}
+                                        {r.cancel && (
+                                            <span className="ml-1 font-sans">
+                                                (cancel)
+                                            </span>
+                                        )}
                                     </td>
                                     <td className="font-mono text-xs">
                                         {r.date}
