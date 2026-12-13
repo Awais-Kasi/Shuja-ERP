@@ -176,7 +176,10 @@ class ConsignmentSettlementService
             $lines = [];
             if ($arAmount > 1e-9) {
                 $agent = $settlement->agentCustomer;
-                $ar = $agent && $agent->receivable_account_id
+                if (! $agent) {
+                    throw new ConsignmentException('Agent chunein — bika hua maal kis agent ke khate mein likha jaye?');
+                }
+                $ar = $agent->receivable_account_id
                     ? Account::find($agent->receivable_account_id)
                     : Account::where('control_type', 'ar')->first();
                 if (! $ar) {

@@ -155,6 +155,27 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
         },
     },
     {
+        match: '/transfer',
+        entry: {
+            title: 'Cash ↔ Bank (Paisa ek khate se doosre mein)',
+            intro: 'Cash bank mein jama karwaya, bank se cash nikala, ya ek bank se doosre mein bheja — yahan likhein. Yeh na kamai hai na kharcha.',
+            steps: [
+                {
+                    text: 'Upar "Kya hua?" mein se chunein: Cash bank mein jama, Bank se cash nikala, ya Ek bank se doosre mein.',
+                },
+                {
+                    text: '"Kahan se nikla?" aur "Kahan mein gaya?" check karein — bank ho to kaunsa bank account, woh chunein. Har khate ke neeche us mein abhi kitna paisa hai, woh likha hai.',
+                },
+                {
+                    text: 'Raqam aur tareekh likhein. Deposit slip ya cheque number Note mein likh sakte hain.',
+                },
+                {
+                    text: '"Pakka Karein" dabayein. Galti ho to "Pichhli Entries" mein us line par "Wapas" dabayein.',
+                },
+            ],
+        },
+    },
+    {
         match: '/bank-accounts',
         entry: {
             title: 'Bank aur Cash',

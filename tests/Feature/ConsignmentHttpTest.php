@@ -74,6 +74,7 @@ class ConsignmentHttpTest extends TestCase
             'from_warehouse_id' => $this->fg->id,
             'to_warehouse_id' => $this->con->id,
             'dispatch_date' => Carbon::now()->toDateString(),
+            'agent_customer_id' => Customer::withoutGlobalScopes()->where('company_id', $this->company->id)->where('code', 'AG')->value('id'),
             'lines' => [['item_id' => $this->item->id, 'quantity' => 10]],
         ];
     }

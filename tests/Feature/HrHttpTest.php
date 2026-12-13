@@ -100,6 +100,33 @@ class HrHttpTest extends TestCase
         $this->assertSame(1, Employee::count());
     }
 
+    /**
+     * Was a 500: the "Naya Mulazim" form sends every box, so empty allowance
+     * boxes arrive as null and the insert broke the NOT NULL money columns.
+     */
+    public function test_naya_mulazim_with_empty_allowance_boxes_is_saved(): void
+    {
+        $user = $this->userWith(['hr.employee.manage']);
+        $form = [
+            'code' => 'EMP-001', 'name' => 'Ali Raza', 'designation' => '', 'department' => '',
+            'employment_type' => 'salaried', 'payment_method' => 'cash', 'cost_center_id' => '',
+            'salary_expense_account_id' => '', 'cnic' => '', 'eobi_no' => '', 'bank_name' => '',
+            'bank_account_no' => '', 'phone' => '', 'basic_salary' => '25000', 'house_rent' => '',
+            'medical' => '', 'conveyance' => '', 'other_allowance' => '', 'date_joined' => '', 'is_active' => true,
+        ];
+
+        $this->actingAs($user)->post('/hr/employees', $form)->assertRedirect()->assertSessionHasNoErrors();
+
+        $employee = Employee::withoutGlobalScopes()->where('code', 'EMP-001')->firstOrFail();
+        $this->assertSame(0.0, (float) $employee->house_rent);
+        $this->assertSame(25000.0, (float) $employee->grossEarnings());
+
+        // The Badlein dialog sends zero allowances back as empty boxes too.
+        $this->actingAs($user)->put("/hr/employees/{$employee->id}", ['basic_salary' => '30000'] + $form)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(30000.0, (float) $employee->refresh()->basic_salary);
+    }
+
     public function test_user_without_ability_cannot_create_employee(): void
     {
         $user = $this->userWith(['hr.attendance.manage']); // wrong ability

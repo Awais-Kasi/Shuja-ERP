@@ -60,7 +60,9 @@ class ConsignmentDispatchController extends Controller
         $validated = $request->validate([
             'from_warehouse_id' => ['required', 'integer', 'different:to_warehouse_id', $scoped('warehouses')],
             'to_warehouse_id' => ['required', 'integer', $scoped('warehouses')],
-            'agent_customer_id' => ['nullable', 'integer', $scoped('customers')],
+            // Maal always goes to an agent — his name carries into the hisaab
+            // (settlement), where the sold value lands in his Khata.
+            'agent_customer_id' => ['required', 'integer', $scoped('customers')],
             'commission_percent' => ['nullable', 'numeric', 'gte:0', 'lte:100'],
             'via_transit' => ['boolean'],
             'dispatch_date' => ['required', 'date'],
@@ -71,6 +73,7 @@ class ConsignmentDispatchController extends Controller
             'lines.*.description' => ['nullable', 'string', 'max:255'],
         ], [
             'from_warehouse_id.different' => 'Jahan se bhej rahe hain aur jahan bhej rahe hain, dono godown alag hone chahiye.',
+            'agent_customer_id.required' => 'Agent chunein — maal kis agent ke paas ja raha hai?',
         ], [
             'from_warehouse_id' => 'Kahan se',
             'to_warehouse_id' => 'Agent ka godown',

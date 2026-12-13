@@ -29,6 +29,22 @@ final class JournalFilters
     }
 
     /**
+     * Leave out vouchers that only move money between the business's own cash
+     * and bank khate (Paisa ek khate se doosre mein, its ulta, a hand-made
+     * Dr Bank / Cr Cash): the money never came in or went out, so counting it
+     * would show the same 10,000 as "aaya" and "gaya". Use for cash in / out.
+     */
+    public static function withoutInternalMoves(Builder $query, string $alias = 'j'): Builder
+    {
+        return $query->whereExists(fn (Builder $q) => $q->select(DB::raw(1))
+            ->from('journal_lines as im')
+            ->join('accounts as ima', 'ima.id', '=', 'im.account_id')
+            ->whereColumn('im.journal_id', "{$alias}.id")
+            ->where(fn (Builder $w) => $w->whereNull('ima.control_type')
+                ->orWhereNotIn('ima.control_type', ['cash', 'bank'])));
+    }
+
+    /**
      * Leave out a voucher and its ulta (reversal) when BOTH fall on $date: a
      * mistake undone the same day moved no money, so it must not show as
      * "paisa aaya / gaya". A reversal on a later day still counts on that day.

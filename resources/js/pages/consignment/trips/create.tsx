@@ -71,6 +71,12 @@ export default function CreateTrip({
     accounts: AccountOption[];
     today: string;
 }) {
+    // Lena / Dena (Khata) accounts need a gahak / supplier name on the line: a
+    // leg of the journey has none, and the goods are never paid from Lena.
+    const legAccounts = accounts.filter(
+        (a) => a.control_type !== 'ar' && a.control_type !== 'ap',
+    );
+    const goodsCreditAccounts = accounts.filter((a) => a.control_type !== 'ar');
     const form = useForm<{
         vehicle_no: string;
         source: 'purchase' | 'manufacture';
@@ -513,7 +519,7 @@ export default function CreateTrip({
                                             <SelectValue placeholder="Default: Accounts Payable" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {accounts.map((a) => (
+                                            {goodsCreditAccounts.map((a) => (
                                                 <SelectItem
                                                     key={a.id}
                                                     value={String(a.id)}
@@ -679,7 +685,7 @@ export default function CreateTrip({
                                                     <SelectValue placeholder="Cash (default)" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {accounts.map((a) => (
+                                                    {legAccounts.map((a) => (
                                                         <SelectItem
                                                             key={a.id}
                                                             value={String(a.id)}

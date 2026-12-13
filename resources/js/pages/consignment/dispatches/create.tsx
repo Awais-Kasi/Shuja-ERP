@@ -140,8 +140,10 @@ export default function CreateDispatch({
                                 form.setData('agent_customer_id', v)
                             }
                         >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Marzi se" />
+                            <SelectTrigger
+                                aria-invalid={!!form.errors.agent_customer_id}
+                            >
+                                <SelectValue placeholder="Agent chunein" />
                             </SelectTrigger>
                             <SelectContent>
                                 {agents.map((a) => (
@@ -151,6 +153,11 @@ export default function CreateDispatch({
                                 ))}
                             </SelectContent>
                         </Select>
+                        {form.errors.agent_customer_id && (
+                            <p className="text-destructive text-xs">
+                                {form.errors.agent_customer_id}
+                            </p>
+                        )}
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="d">Dispatch ki Tareekh</Label>

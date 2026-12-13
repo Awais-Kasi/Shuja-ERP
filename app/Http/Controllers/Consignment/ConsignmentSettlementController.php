@@ -10,6 +10,7 @@ use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\ConsignmentDispatch;
 use App\Models\ConsignmentSettlement;
+use App\Models\Customer;
 use App\Models\Warehouse;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
@@ -59,7 +60,8 @@ class ConsignmentSettlementController extends Controller
                 ])->values(),
             ],
             'returnWarehouses' => Warehouse::where('is_active', true)->where('type', '!=', 'consignment')->orderBy('code')->get(['id', 'code', 'name']),
-            'fundingAccounts' => Account::whereIn('control_type', ['cash', 'bank', 'ap'])->where('is_group', false)->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            'fundingAccounts' => Account::whereIn('control_type', ['cash', 'bank'])->where('is_group', false)->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
+            'agents' => Customer::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'today' => now()->toDateString(),
         ]);
     }
@@ -70,13 +72,18 @@ class ConsignmentSettlementController extends Controller
         $validated = $request->validate([
             'consignment_dispatch_id' => ['required', 'integer', $scoped('consignment_dispatches')],
             'consignment_warehouse_id' => ['required', 'integer', $scoped('warehouses')],
-            'agent_customer_id' => ['nullable', 'integer', $scoped('customers')],
+            // Sold maal is owed by the agent: his Khata (Lena) needs his name.
+            'agent_customer_id' => [
+                Rule::requiredIf(fn () => collect((array) $request->input('lines', []))
+                    ->contains(fn ($l) => (float) ($l['sold_qty'] ?? 0) > 0)),
+                'nullable', 'integer', $scoped('customers'),
+            ],
             'return_warehouse_id' => ['nullable', 'integer', $scoped('warehouses')],
             'settlement_date' => ['required', 'date'],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'return_freight' => ['nullable', 'numeric', 'min:0'],
             'return_freight_account_id' => ['nullable', Rule::requiredIf(fn () => (float) $request->input('return_freight') > 0), 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
-                ->whereIn('control_type', ['cash', 'bank', 'ap'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
+                ->whereIn('control_type', ['cash', 'bank'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.consignment_dispatch_line_id' => ['nullable', 'integer', $scoped('consignment_dispatch_lines')],
@@ -84,7 +91,9 @@ class ConsignmentSettlementController extends Controller
             'lines.*.sold_qty' => ['nullable', 'numeric', 'min:0'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0'],
             'lines.*.returned_qty' => ['nullable', 'numeric', 'min:0'],
-        ], [], [
+        ], [
+            'agent_customer_id.required' => 'Agent chunein — bika hua maal kis agent ke khate mein likha jaye?',
+        ], [
             'consignment_dispatch_id' => 'Dispatch',
             'consignment_warehouse_id' => 'Agent ka godown',
             'agent_customer_id' => 'Agent',

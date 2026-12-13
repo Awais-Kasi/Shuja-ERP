@@ -54,6 +54,11 @@ class ConsignmentTripController extends Controller
     public function store(Request $request, ConsignmentTripService $service, TenantManager $tenant): RedirectResponse
     {
         $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
+        // A Khata (Lena / Dena) account needs a gahak / supplier name on its line;
+        // a leg of the journey has no such name, so it is paid from any other khata.
+        $notKhata = fn (array $khata) => Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
+            ->where(fn ($q) => $q->where('is_group', false)
+                ->where(fn ($w) => $w->whereNull('control_type')->orWhereNotIn('control_type', $khata)));
         $validated = $request->validate([
             'vehicle_no' => ['nullable', 'string', 'max:100'],
             'source' => ['required', Rule::in(['purchase', 'manufacture'])],
@@ -66,7 +71,7 @@ class ConsignmentTripController extends Controller
             'quantity' => ['required', 'numeric', 'gt:0'],
             'packages' => ['nullable', 'integer', 'gte:0'],
             'goods_rate' => ['nullable', 'numeric', 'gte:0'],
-            'goods_credit_account_id' => ['nullable', 'integer', $scoped('accounts')],
+            'goods_credit_account_id' => ['nullable', 'integer', $notKhata(['ar'])],
             'sale_account_id' => ['nullable', 'integer', $scoped('accounts')],
             'trip_date' => ['required', 'date'],
             'memo' => ['nullable', 'string', 'max:500'],
@@ -77,7 +82,10 @@ class ConsignmentTripController extends Controller
             'steps.*.vehicle_no' => ['nullable', 'string', 'max:100'],
             'steps.*.basis' => ['required', Rule::in(['per_bag', 'per_kg', 'flat'])],
             'steps.*.rate' => ['required', 'numeric', 'gte:0'],
-            'steps.*.credit_account_id' => ['nullable', 'integer', $scoped('accounts')],
+            'steps.*.credit_account_id' => ['nullable', 'integer', $notKhata(['ar', 'ap'])],
+        ], [
+            'steps.*.credit_account_id.exists' => 'Safar ka kharcha Cash, Bank ya kisi aur khate se dikhayein — Gahak / Supplier ke udhaar wala khata yahan nahi chalta (us mein naam chahiye).',
+            'goods_credit_account_id.exists' => 'Maal ki khareed ke liye yeh khata nahi chal sakta — Cash, Bank ya Supplier ka udhaar chunein.',
         ]);
 
         if ($validated['source'] === 'purchase' && (float) ($validated['goods_rate'] ?? 0) <= 0) {

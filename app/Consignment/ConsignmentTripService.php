@@ -202,6 +202,9 @@ class ConsignmentTripService
                 if (! $creditId) {
                     throw new ConsignmentException("\"{$label}\" ka kharcha kis khate se diya — khata chunein.");
                 }
+                if (in_array(Account::whereKey($creditId)->value('control_type'), ['ar', 'ap'], true)) {
+                    throw new ConsignmentException("\"{$label}\" ka kharcha Gahak / Supplier ke udhaar wale khate se nahi likh sakte — Cash, Bank ya koi aur khata chunein.");
+                }
                 $lines[] = LedgerLine::credit((int) $creditId, $amount, $label);
                 $step->update(['status' => 'done']);
             }

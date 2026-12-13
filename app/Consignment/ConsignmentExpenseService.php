@@ -112,6 +112,10 @@ class ConsignmentExpenseService
                 $nonCapTotal = round($nonCapTotal + $amount, 4);
             }
 
+            if (in_array($credit->control_type, ['ar', 'ap'], true) && ! $expense->party_id) {
+                throw new ConsignmentException('Supplier chunein — kharcha udhaar par hai to udhaar kis ka hai?');
+            }
+
             $total = round($applied + $nonCapTotal, 4); // credit == sum of debits actually emitted
             $lines[] = new LedgerLine(
                 accountId: $credit->id,

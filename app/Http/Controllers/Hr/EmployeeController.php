@@ -129,7 +129,7 @@ class EmployeeController extends Controller
     {
         $scoped = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $tenant->id());
 
-        return $request->validate([
+        $data = $request->validate([
             'code' => [
                 'required', 'string', 'max:40',
                 Rule::unique('employees', 'code')->where('company_id', $tenant->id())->ignore($ignoreId),
@@ -159,5 +159,15 @@ class EmployeeController extends Controller
             'date_joined' => ['nullable', 'date'],
             'is_active' => ['boolean'],
         ]);
+
+        // An empty allowance box arrives as null, but the money columns are
+        // NOT NULL (default 0): an empty box simply means "none".
+        foreach (['house_rent', 'medical', 'conveyance', 'other_allowance'] as $money) {
+            if (array_key_exists($money, $data) && $data[$money] === null) {
+                $data[$money] = 0;
+            }
+        }
+
+        return $data;
     }
 }

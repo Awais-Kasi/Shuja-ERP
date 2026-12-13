@@ -41,7 +41,7 @@ class CompanyController extends Controller
             'code' => ['required', 'string', 'max:20', Rule::unique('companies', 'code')],
             'base_currency' => ['required', 'string', 'size:3', Rule::exists('currencies', 'code')],
             'country' => ['nullable', 'string', 'max:2'],
-            'timezone' => ['nullable', 'string', 'max:64'],
+            'timezone' => ['nullable', 'string', 'max:64', 'timezone:all'],
             'fiscal_start_month' => ['required', 'integer', 'min:1', 'max:12'],
         ]);
 
@@ -62,7 +62,7 @@ class CompanyController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'legal_name' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:2'],
-            'timezone' => ['nullable', 'string', 'max:64'],
+            'timezone' => ['nullable', 'string', 'max:64', 'timezone:all'],
             'tax_registration_no' => ['nullable', 'string', 'max:64'],
             'address' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['boolean'],
@@ -76,6 +76,11 @@ class CompanyController extends Controller
             if (! $otherActive) {
                 return back()->withErrors(['is_active' => 'Yeh aap ka akela chaalu kaarobar hai — band karne ke baad aap login nahi kar sakenge.']);
             }
+        }
+
+        // An empty time-zone box keeps the current one (the column cannot be empty).
+        if (array_key_exists('timezone', $validated) && $validated['timezone'] === null) {
+            unset($validated['timezone']);
         }
 
         $company->update($validated);

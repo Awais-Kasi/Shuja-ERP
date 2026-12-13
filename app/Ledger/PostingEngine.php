@@ -38,13 +38,14 @@ class PostingEngine
      *  - fx_revaluation — restates the whole control balance, not one party;
      *  - reversal       — an exact mirror of a voucher that was already accepted;
      *  - closing        — year-end close (never touches ar/ap today; listed for safety);
-     *  - consignment_*  — the consignment screens still allow a settlement / trip /
-     *                     expense without an agent or supplier (open item for that module).
+     *  - consignment_settlement_reversal — undoing a settlement made before the
+     *                     agent became required (v1.12) must still be possible.
+     * Consignment dispatch / settlement / trip / expense screens now require the
+     * agent or supplier, so their postings follow the rule like everything else.
      */
     private const PARTYLESS_CONTROL_TYPES = [
         'fx_revaluation', 'reversal', 'closing',
-        'consignment_settlement', 'consignment_settlement_reversal',
-        'consignment_trip', 'consignment_trip_sale', 'consignment_expense',
+        'consignment_settlement_reversal',
     ];
 
     public function __construct(

@@ -14,6 +14,8 @@ use App\Models\Employee;
 use App\Models\Journal;
 use App\Models\RecurringJournal;
 use App\Models\Supplier;
+use App\Models\User;
+use App\Models\WageWorker;
 use App\Support\DocumentLinks;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +33,7 @@ class JournalController extends Controller
      * dihari, payroll, closing…) must be undone from its own screen, or the
      * ledger would disagree with the stock, the bill and the Khata.
      */
-    private const REVERSIBLE_HERE = ['manual', 'opening', 'recurring', 'expense', 'tankhwa'];
+    private const REVERSIBLE_HERE = ['manual', 'opening', 'recurring', 'expense', 'tankhwa', 'transfer'];
 
     private function reversibleHere(Journal $journal): bool
     {
@@ -202,6 +204,7 @@ class JournalController extends Controller
         $journal->load(['lines.account', 'lines.costCenter', 'creator', 'reverses']);
         $reversedBy = Journal::query()->where('reverses_id', $journal->id)->first(['id', 'number']);
         $sourceUrl = DocumentLinks::forJournals(collect([$journal]), $request->user())[$journal->id] ?? null;
+        $parties = $this->partyNames($journal, $request->user());
 
         return Inertia::render('accounting/journals/show', [
             'can_reverse' => $journal->isPosted() && ! $reversedBy && $this->reversibleHere($journal),
@@ -223,11 +226,50 @@ class JournalController extends Controller
                     'account' => $l->account->code.' — '.$l->account->name,
                     'cost_center' => $l->costCenter?->name,
                     'description' => $l->description,
+                    'party' => $parties[$l->party_type.'#'.$l->party_id] ?? null,
                     'debit' => (float) $l->base_debit,
                     'credit' => (float) $l->base_credit,
                 ]),
             ],
         ]);
+    }
+
+    /**
+     * Who each Khata line belongs to — "Gahak: Ali Traders", "Supplier: …",
+     * "Mulazim: …", "Dihari: …" — keyed "type#id". Only these known kinds are
+     * looked up (the type comes from the line), always inside this company.
+     *
+     * @return array<string, array{kind: string, name: string, url: ?string}>
+     */
+    private function partyNames(Journal $journal, User $user): array
+    {
+        // The name always shows; the link to the party's Khata only for logins
+        // that may open that statement.
+        $kinds = [
+            Customer::class => ['Gahak', $user->can('sales.order.manage') ? fn (int $id) => "/sales/customer-ledger/{$id}" : null],
+            Supplier::class => ['Supplier', $user->can('purchase.order.manage') ? fn (int $id) => "/purchase/supplier-ledger/{$id}" : null],
+            Employee::class => ['Mulazim', null],
+            WageWorker::class => ['Dihari', null],
+        ];
+
+        $out = [];
+        foreach ($journal->lines->whereNotNull('party_id')->groupBy('party_type') as $type => $lines) {
+            $class = collect(array_keys($kinds))->first(fn ($c) => (new $c)->getMorphClass() === $type);
+            if (! $class) {
+                continue;
+            }
+            [$kind, $url] = $kinds[$class];
+            $models = $class::query()->whereIn('id', $lines->pluck('party_id')->unique())->get(['id', 'code', 'name']);
+            foreach ($models as $m) {
+                $out[$type.'#'.$m->id] = [
+                    'kind' => $kind,
+                    'name' => trim(($m->code ? $m->code.' — ' : '').$m->name),
+                    'url' => $url ? $url((int) $m->id) : null,
+                ];
+            }
+        }
+
+        return $out;
     }
 
     public function reverse(Request $request, Journal $journal, PostingEngine $engine): RedirectResponse

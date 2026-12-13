@@ -230,6 +230,7 @@ class InventoryAuditFixesTest extends TestCase
 
         $this->actingAs($this->owner)->post('/consignment/dispatches', [
             'from_warehouse_id' => $this->main->id, 'to_warehouse_id' => $con->id, 'dispatch_date' => now()->toDateString(),
+            'agent_customer_id' => $this->agent()->id,
             'lines' => [['item_id' => $roll->id, 'quantity' => 5]],
         ])->assertSessionHasNoErrors();
 
@@ -639,7 +640,7 @@ class InventoryAuditFixesTest extends TestCase
 
         $this->actingAs($this->owner)->post('/consignment/settlements', [
             'consignment_dispatch_id' => $d->id, 'consignment_warehouse_id' => $con->id,
-            'settlement_date' => now()->toDateString(),
+            'agent_customer_id' => $d->agent_customer_id, 'settlement_date' => now()->toDateString(),
             'lines' => [['consignment_dispatch_line_id' => $d->lines()->value('id'), 'item_id' => $ink->id, 'sold_qty' => 2, 'rate' => 80]],
         ])->assertSessionHasErrors('posting');
 
@@ -819,11 +820,20 @@ class InventoryAuditFixesTest extends TestCase
     {
         $this->actingAs($this->owner)->post('/consignment/dispatches', [
             'from_warehouse_id' => $this->main->id, 'to_warehouse_id' => $con->id, 'dispatch_date' => now()->toDateString(),
-            'via_transit' => $transit, 'agent_customer_id' => $agentId,
+            'via_transit' => $transit, 'agent_customer_id' => $agentId ?? $this->agent()->id,
             'lines' => [['item_id' => $item->id, 'quantity' => $qty]],
         ])->assertSessionHasNoErrors();
 
         return ConsignmentDispatch::acrossCompanies()->latest('id')->firstOrFail();
+    }
+
+    /** The agent every dispatch now names (made once per test). */
+    private function agent(): Customer
+    {
+        return Customer::acrossCompanies()->firstOrCreate(
+            ['company_id' => $this->company->id, 'code' => 'AGT'],
+            ['name' => 'Karachi wala agent'],
+        );
     }
 
     private function bal(Item $item, Warehouse $wh): array

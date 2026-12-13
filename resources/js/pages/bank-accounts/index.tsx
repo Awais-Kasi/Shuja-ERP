@@ -1,5 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Banknote, Landmark, Pencil, Plus } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowRightLeft, Banknote, Landmark, Pencil, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
@@ -148,6 +148,17 @@ export default function BankAccounts({
                                 </div>
                             </div>
                         </div>
+                        {can('purchase.payment.manage') && (
+                            <Button
+                                asChild
+                                className="mt-4 h-11 gap-2 bg-white text-indigo-900 hover:bg-indigo-50 md:h-10"
+                            >
+                                <Link href="/transfer">
+                                    <ArrowRightLeft className="size-4" /> Cash
+                                    bank mein jama / bank se nikala
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 </div>
 

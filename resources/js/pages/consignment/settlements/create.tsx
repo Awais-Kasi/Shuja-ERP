@@ -27,6 +27,7 @@ type Dispatch = {
 };
 type Warehouse = { id: number; code: string; name: string };
 type AccountOption = { id: number; code: string; name: string };
+type Agent = { id: number; code: string; name: string };
 type Line = {
     consignment_dispatch_line_id: number;
     item_id: number;
@@ -41,17 +42,19 @@ export default function CreateSettlement({
     dispatch,
     returnWarehouses,
     fundingAccounts,
+    agents,
     today,
 }: {
     dispatch: Dispatch;
     returnWarehouses: Warehouse[];
     fundingAccounts: AccountOption[];
+    agents: Agent[];
     today: string;
 }) {
     const form = useForm<{
         consignment_dispatch_id: number;
         consignment_warehouse_id: number;
-        agent_customer_id: number | null;
+        agent_customer_id: string;
         return_warehouse_id: string;
         settlement_date: string;
         tax_amount: string;
@@ -62,7 +65,9 @@ export default function CreateSettlement({
     }>({
         consignment_dispatch_id: dispatch.id,
         consignment_warehouse_id: dispatch.consignment_warehouse_id,
-        agent_customer_id: dispatch.agent_customer_id,
+        agent_customer_id: dispatch.agent_customer_id
+            ? String(dispatch.agent_customer_id)
+            : '',
         return_warehouse_id: '',
         settlement_date: today,
         tax_amount: '',
@@ -125,6 +130,35 @@ export default function CreateSettlement({
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="grid gap-1.5">
+                        <Label>
+                            Agent (jis ke khate mein bika maal likha jaye)
+                        </Label>
+                        <Select
+                            value={form.data.agent_customer_id}
+                            onValueChange={(v) =>
+                                form.setData('agent_customer_id', v)
+                            }
+                        >
+                            <SelectTrigger
+                                aria-invalid={!!form.errors.agent_customer_id}
+                            >
+                                <SelectValue placeholder="Agent chunein" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {agents.map((a) => (
+                                    <SelectItem key={a.id} value={String(a.id)}>
+                                        {a.code} — {a.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {form.errors.agent_customer_id && (
+                            <p className="text-destructive text-xs">
+                                {form.errors.agent_customer_id}
+                            </p>
+                        )}
+                    </div>
                     <div className="grid gap-1.5">
                         <Label>Wapsi Godown (bachay hue maal ke liye)</Label>
                         <Select
@@ -197,7 +231,7 @@ export default function CreateSettlement({
                                 }
                             >
                                 <SelectTrigger>
-                                    <SelectValue placeholder="Cash / bank / dena" />
+                                    <SelectValue placeholder="Cash ya bank" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {fundingAccounts.map((a) => (

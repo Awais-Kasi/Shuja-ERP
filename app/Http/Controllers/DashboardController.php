@@ -164,7 +164,8 @@ class DashboardController extends Controller
             ->sum(DB::raw('l.base_debit - l.base_credit'));
         $expenses = $today()->where('a.type', 'expense')->where('a.code', 'not like', '5%')
             ->sum(DB::raw('l.base_debit - l.base_credit'));
-        $cashIn = $today()->whereIn('a.control_type', ['cash', 'bank'])->sum('l.base_debit');
+        // Cash moved from one of our own khate to another did not "come in".
+        $cashIn = JournalFilters::withoutInternalMoves($today())->whereIn('a.control_type', ['cash', 'bank'])->sum('l.base_debit');
 
         return [
             'sales' => round((float) $sales, 2),

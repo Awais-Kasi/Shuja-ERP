@@ -22,7 +22,8 @@ type Dispatch = {
     warehouse_id: number;
     items: string[];
 };
-type Account = { id: number; label: string };
+type Account = { id: number; label: string; control_type: string | null };
+type Supplier = { id: number; code: string; name: string };
 type Line = { expense_type: string; amount: string; capitalise: boolean };
 const emptyLine = (): Line => ({
     expense_type: 'freight',
@@ -34,16 +35,19 @@ const TYPES = ['freight', 'transport', 'loading', 'labour', 'other'];
 export default function CreateExpense({
     dispatch,
     accounts,
+    suppliers,
     today,
 }: {
     dispatch: Dispatch;
     accounts: Account[];
+    suppliers: Supplier[];
     today: string;
 }) {
     const form = useForm<{
         consignment_dispatch_id: number;
         warehouse_id: number;
         credit_account_id: string;
+        supplier_id: string;
         expense_date: string;
         allocation_basis: string;
         memo: string;
@@ -52,11 +56,16 @@ export default function CreateExpense({
         consignment_dispatch_id: dispatch.id,
         warehouse_id: dispatch.warehouse_id,
         credit_account_id: '',
+        supplier_id: '',
         expense_date: today,
         allocation_basis: 'value',
         memo: '',
         lines: [emptyLine()],
     });
+    // Owed to the carrier (Supplier ka udhaar) → whose khata it lands in.
+    const onCredit =
+        accounts.find((a) => String(a.id) === form.data.credit_account_id)
+            ?.control_type === 'ap';
     const lines = form.data.lines;
     const setLines = (n: Line[]) => form.setData('lines', n);
     const update = (i: number, f: keyof Line, v: string | boolean) =>
@@ -103,11 +112,19 @@ export default function CreateExpense({
                         <Select
                             value={form.data.credit_account_id}
                             onValueChange={(v) =>
-                                form.setData('credit_account_id', v)
+                                form.setData((d) => ({
+                                    ...d,
+                                    credit_account_id: v,
+                                    supplier_id:
+                                        accounts.find((a) => String(a.id) === v)
+                                            ?.control_type === 'ap'
+                                            ? d.supplier_id
+                                            : '',
+                                }))
                             }
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Naqdi / Bank / Payable" />
+                                <SelectValue placeholder="Naqdi / Bank / Supplier ka udhaar" />
                             </SelectTrigger>
                             <SelectContent>
                                 {accounts.map((a) => (
@@ -123,6 +140,38 @@ export default function CreateExpense({
                             </p>
                         )}
                     </div>
+                    {onCredit && (
+                        <div className="grid gap-1.5">
+                            <Label>Kis supplier ka udhaar?</Label>
+                            <Select
+                                value={form.data.supplier_id}
+                                onValueChange={(v) =>
+                                    form.setData('supplier_id', v)
+                                }
+                            >
+                                <SelectTrigger
+                                    aria-invalid={!!form.errors.supplier_id}
+                                >
+                                    <SelectValue placeholder="Supplier chunein" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {suppliers.map((sp) => (
+                                        <SelectItem
+                                            key={sp.id}
+                                            value={String(sp.id)}
+                                        >
+                                            {sp.code} — {sp.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {form.errors.supplier_id && (
+                                <p className="text-destructive text-xs">
+                                    {form.errors.supplier_id}
+                                </p>
+                            )}
+                        </div>
+                    )}
                     <div className="grid gap-1.5">
                         <Label>Taqseem kis hisaab se</Label>
                         <Select

@@ -8,6 +8,7 @@ use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -29,9 +30,14 @@ class MoneyAccountController extends Controller
     /** The standard account each kind sits next to. */
     private const BASE_CODE = ['cash' => '1101', 'bank' => '1102'];
 
-    public function index(): Response
+    /**
+     * What each cash / bank khata holds now (posted vouchers), by account id.
+     *
+     * @return Collection<int, float|string>
+     */
+    public static function balances(): Collection
     {
-        $balances = DB::table('journal_lines as l')
+        return DB::table('journal_lines as l')
             ->join('journals as j', 'j.id', '=', 'l.journal_id')
             ->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->where('j.status', 'posted')
@@ -40,6 +46,11 @@ class MoneyAccountController extends Controller
             ->groupBy('l.account_id')
             ->selectRaw('l.account_id, SUM(l.base_debit - l.base_credit) as balance')
             ->pluck('balance', 'account_id');
+    }
+
+    public function index(): Response
+    {
+        $balances = self::balances();
 
         $accounts = Account::query()
             ->whereIn('control_type', ['cash', 'bank'])

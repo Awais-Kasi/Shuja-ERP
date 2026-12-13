@@ -10,6 +10,7 @@ use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\ConsignmentDispatch;
 use App\Models\ConsignmentExpense;
+use App\Models\Supplier;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,8 +34,12 @@ class ConsignmentExpenseController extends Controller
                 'warehouse_id' => $dispatch->to_warehouse_id,
                 'items' => $dispatch->lines->map(fn ($l) => $l->item->code.' — '.$l->item->name),
             ],
-            'accounts' => Account::where('is_group', false)->orderBy('code')->get(['id', 'code', 'name'])
-                ->map(fn ($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name]),
+            // Paid in cash / from a bank, or owed to the carrier (Supplier ka udhaar).
+            'accounts' => Account::whereIn('control_type', ['cash', 'bank', 'ap'])
+                ->where('is_group', false)->where('is_active', true)->orderBy('code')
+                ->get(['id', 'code', 'name', 'control_type'])
+                ->map(fn ($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name, 'control_type' => $a->control_type]),
+            'suppliers' => Supplier::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
             'today' => now()->toDateString(),
         ]);
     }
@@ -45,7 +50,13 @@ class ConsignmentExpenseController extends Controller
         $validated = $request->validate([
             'consignment_dispatch_id' => ['required', 'integer', $scoped('consignment_dispatches')],
             'warehouse_id' => ['required', 'integer', $scoped('warehouses')],
-            'credit_account_id' => ['required', 'integer', $scoped('accounts')],
+            'credit_account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())
+                ->whereIn('control_type', ['cash', 'bank', 'ap'])->where(fn ($q) => $q->where('is_group', false)->where('is_active', true))],
+            // Owed (Supplier ka udhaar): whose khata it lands in.
+            'supplier_id' => [
+                Rule::requiredIf(fn () => Account::whereKey((int) $request->input('credit_account_id'))->value('control_type') === 'ap'),
+                'nullable', 'integer', $scoped('suppliers'),
+            ],
             'expense_date' => ['required', 'date'],
             'allocation_basis' => ['required', 'in:value,quantity'],
             'memo' => ['nullable', 'string', 'max:500'],
@@ -53,10 +64,13 @@ class ConsignmentExpenseController extends Controller
             'lines.*.expense_type' => ['required', 'in:freight,transport,loading,labour,other'],
             'lines.*.amount' => ['required', 'numeric', 'gt:0'],
             'lines.*.capitalise' => ['boolean'],
-        ], [], [
+        ], [
+            'supplier_id.required' => 'Supplier chunein — kharcha udhaar par hai to udhaar kis ka hai?',
+        ], [
             'consignment_dispatch_id' => 'Dispatch',
             'warehouse_id' => 'Godown',
             'credit_account_id' => 'Kis khate se diya',
+            'supplier_id' => 'Supplier',
             'expense_date' => 'Tareekh',
             'allocation_basis' => 'Kharcha baantne ka tareeqa',
             'lines' => 'Kharche',
@@ -72,6 +86,8 @@ class ConsignmentExpenseController extends Controller
                     'consignment_dispatch_id' => $validated['consignment_dispatch_id'],
                     'warehouse_id' => $validated['warehouse_id'],
                     'credit_account_id' => $validated['credit_account_id'],
+                    'party_type' => ! empty($validated['supplier_id']) ? (new Supplier)->getMorphClass() : null,
+                    'party_id' => $validated['supplier_id'] ?? null,
                     'expense_date' => $validated['expense_date'],
                     'allocation_basis' => $validated['allocation_basis'],
                     'memo' => $validated['memo'] ?? null,

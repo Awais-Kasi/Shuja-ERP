@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Banking\BankReconciliationController;
 use App\Http\Controllers\Banking\MoneyAccountController;
+use App\Http\Controllers\Banking\MoneyTransferController;
 use App\Http\Controllers\Budgeting\BudgetController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\Consignment\ConsignmentDispatchController;
@@ -120,6 +121,11 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
     Route::post('bank-accounts', [MoneyAccountController::class, 'store'])->middleware('can:accounting.account.manage')->name('bank-accounts.store');
     Route::post('bank-accounts/quick', [MoneyAccountController::class, 'quickStore'])->middleware('can:accounting.account.manage')->name('bank-accounts.quick');
     Route::put('bank-accounts/{account}', [MoneyAccountController::class, 'update'])->middleware('can:accounting.account.manage')->name('bank-accounts.update');
+    // Paisa ek khate se doosre mein — cash ↔ bank, bank ↔ bank (same right as Nai Kharcha).
+    Route::get('transfer', [MoneyTransferController::class, 'create'])->middleware('can:purchase.payment.manage')->name('transfer.create');
+    Route::post('transfer', [MoneyTransferController::class, 'store'])->middleware('can:purchase.payment.manage')->name('transfer.store');
+    Route::get('transfers', [MoneyTransferController::class, 'index'])->middleware('can:purchase.payment.manage')->name('transfer.index');
+    Route::post('transfers/{journal}/reverse', [MoneyTransferController::class, 'reverse'])->middleware('can:purchase.payment.manage')->name('transfer.reverse');
     Route::get('search', [SearchController::class, 'index'])->name('search');
 
     // Active-company switching

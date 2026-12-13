@@ -8,11 +8,15 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { moneyOrDash } from '@/lib/format';
 import { journalTypeLabel, statusLabel } from '@/lib/labels';
 
+type Party = { kind: string; name: string; url: string | null };
+
 type Line = {
     id: number;
     account: string;
     cost_center: string | null;
     description: string | null;
+    // Who a Khata (Lena / Dena / Tankhwa) line belongs to.
+    party: Party | null;
     debit: number;
     credit: number;
 };
@@ -80,7 +84,10 @@ export default function ShowJournal({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <Button asChild variant="ghost" size="icon">
-                            <Link href="/accounting/journals" aria-label="Wapas">
+                            <Link
+                                href="/accounting/journals"
+                                aria-label="Wapas"
+                            >
                                 <ArrowLeft className="size-4" />
                             </Link>
                         </Button>
@@ -115,8 +122,7 @@ export default function ShowJournal({
                         )}
                         {can_reverse && can('accounting.journal.post') && (
                             <Button variant="outline" onClick={reverse}>
-                                <Undo2 className="size-4" /> Galti? Wapas
-                                karein
+                                <Undo2 className="size-4" /> Galti? Wapas karein
                             </Button>
                         )}
                     </div>
@@ -170,7 +176,26 @@ export default function ShowJournal({
                         <tbody className="divide-y">
                             {journal.lines.map((l) => (
                                 <tr key={l.id}>
-                                    <td className="px-4 py-2.5">{l.account}</td>
+                                    <td className="px-4 py-2.5">
+                                        <div>{l.account}</div>
+                                        {l.party && (
+                                            <div className="text-muted-foreground mt-0.5 text-xs">
+                                                {l.party.kind}:{' '}
+                                                {l.party.url ? (
+                                                    <Link
+                                                        href={l.party.url}
+                                                        className="text-primary font-medium hover:underline"
+                                                    >
+                                                        {l.party.name}
+                                                    </Link>
+                                                ) : (
+                                                    <span className="text-foreground font-medium">
+                                                        {l.party.name}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+                                    </td>
                                     <td className="text-muted-foreground px-4 py-2.5">
                                         {l.description ?? '—'}
                                     </td>

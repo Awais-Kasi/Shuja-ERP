@@ -60,8 +60,9 @@ class DayBookController extends Controller
         $expenses = round((float) ($expense->other ?? 0), 2);
 
         // Cash & bank movement for the day.
+        // Money moved between our own cash / bank khate is neither in nor out.
         $cash = $companyId
-            ? $day()->whereIn('a.control_type', ['cash', 'bank'])
+            ? JournalFilters::withoutInternalMoves($day())->whereIn('a.control_type', ['cash', 'bank'])
                 ->selectRaw('SUM(l.base_debit) as inflow, SUM(l.base_credit) as outflow')
                 ->first()
             : null;

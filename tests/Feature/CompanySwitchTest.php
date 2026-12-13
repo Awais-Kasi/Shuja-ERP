@@ -49,6 +49,26 @@ class CompanySwitchTest extends TestCase
         $this->assertSame($b->id, (int) session('current_company_id'));
     }
 
+    public function test_saving_a_kaarobar_with_an_empty_or_wrong_time_zone_does_not_break_it(): void
+    {
+        $a = Company::create(['name' => 'Alpha', 'code' => 'A', 'base_currency' => 'PKR']);
+        $user = User::factory()->create(['default_company_id' => $a->id, 'email_verified_at' => now()]);
+        $role = Role::create(['company_id' => $a->id, 'name' => 'Owner', 'slug' => 'o-'.uniqid()]);
+        $role->permissions()->attach(Permission::firstOrCreate(['name' => 'company.manage'], ['label' => 'c', 'group' => 'X'])->id);
+        $user->companies()->attach($a->id, ['role_id' => $role->id, 'is_default' => true]);
+
+        // Empty box: was a 500 (NOT NULL); now keeps the current zone.
+        $this->actingAs($user)->put("/admin/companies/{$a->id}", ['name' => 'Alpha Traders', 'timezone' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Alpha Traders', $a->refresh()->name);
+        $this->assertSame('Asia/Karachi', $a->timezone);
+
+        // A typo would break every voucher date — refused with a form error.
+        $this->actingAs($user)->put("/admin/companies/{$a->id}", ['name' => 'Alpha Traders', 'timezone' => 'Asia/Karachee'])
+            ->assertSessionHasErrors('timezone');
+        $this->assertSame('Asia/Karachi', $a->refresh()->timezone);
+    }
+
     public function test_a_login_whose_only_company_is_switched_off_is_told_so(): void
     {
         $a = Company::create(['name' => 'Alpha', 'code' => 'A', 'base_currency' => 'PKR', 'is_active' => false]);
