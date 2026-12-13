@@ -1,5 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Wallet } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { List, TriangleAlert, Wallet } from 'lucide-react';
 import { ScreenHelp } from '@/components/screen-help';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +18,9 @@ type Props = {
     employees: Employee[];
     accounts: AccountOpt[];
     today: string;
+    /** This month, as Y-m. */
     month: string;
+    months: { value: string; label: string }[];
     baseCurrency: string;
 };
 
@@ -30,6 +32,7 @@ export default function TankhwaCreate({
     accounts,
     today,
     month,
+    months,
     baseCurrency,
 }: Props) {
     const form = useForm<{
@@ -57,11 +60,25 @@ export default function TankhwaCreate({
     };
 
     const amount = parseFloat(form.data.amount || '0') || 0;
-    const errors = Object.values(form.errors).filter(Boolean) as string[];
+    const errorBag = form.errors as Record<string, string | undefined>;
+    // Same month paid already — asked separately, not as a "mistake".
+    const duplicate = errorBag.duplicate;
+    const errors = Object.entries(errorBag)
+        .filter(([k, v]) => k !== 'duplicate' && !!v)
+        .map(([, v]) => v as string);
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
         form.post('/hr/tankhwa');
+    };
+
+    // "Haan, phir bhi dein" — an advance / part payment for a month already paid.
+    // transform() is set on its own (never chained) — see the form gotcha.
+    const payAnyway = () => {
+        form.transform((data) => ({ ...data, confirm_duplicate: true }));
+        form.post('/hr/tankhwa', {
+            onFinish: () => form.transform((data) => data),
+        });
     };
 
     return (
@@ -71,18 +88,53 @@ export default function TankhwaCreate({
                 onSubmit={submit}
                 className="mx-auto flex h-full w-full max-w-2xl flex-1 flex-col gap-4 p-4 md:p-6"
             >
-                <div className="flex items-center gap-2">
-                    <Wallet className="size-6 text-indigo-500" />
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        Tankhwa Dein
-                    </h1>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                        <Wallet className="size-6 text-indigo-500" />
+                        <h1 className="text-2xl font-bold tracking-tight">
+                            Tankhwa Dein
+                        </h1>
+                    </div>
+                    <Button asChild variant="outline" className="h-11 md:h-9">
+                        <Link href="/hr/tankhwa/list">
+                            <List className="size-4" /> Di gayi Tankhwa
+                        </Link>
+                    </Button>
                 </div>
 
                 <ScreenHelp>
-                    Mulazim chunein — uski tankhwa khud bhar jayegi. Cash ya Bank
-                    chunein aur <b>"Tankhwa Dein"</b> dabayein. Accounting khud ho
-                    jayegi aur "Aaj ka Hisaab" mein aa jayegi.
+                    Mulazim chunein — uski tankhwa khud bhar jayegi. Cash ya
+                    Bank chunein aur <b>"Tankhwa Dein"</b> dabayein. Accounting
+                    khud ho jayegi aur "Aaj ka Hisaab" mein aa jayegi.
                 </ScreenHelp>
+
+                {duplicate && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                        <p className="flex items-start gap-2">
+                            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                            <span>{duplicate}</span>
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                onClick={payAnyway}
+                                disabled={form.processing}
+                                className="h-11 bg-amber-600 hover:bg-amber-700 md:h-9"
+                            >
+                                Haan, phir bhi dein
+                            </Button>
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 md:h-9"
+                            >
+                                <Link href="/hr/tankhwa/list">
+                                    Pehle wali dekhein
+                                </Link>
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
                 {errors.length > 0 && (
                     <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
@@ -156,15 +208,21 @@ export default function TankhwaCreate({
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                         <Label htmlFor="month">Kis maheene ki?</Label>
-                        <Input
+                        <select
                             id="month"
-                            className="h-11"
-                            placeholder="e.g. December 2026"
+                            className={selectClass}
                             value={form.data.month}
                             onChange={(e) =>
                                 form.setData('month', e.target.value)
                             }
-                        />
+                        >
+                            {months.map((m) => (
+                                <option key={m.value} value={m.value}>
+                                    {m.label}
+                                    {m.value === month ? ' (yeh mahina)' : ''}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                     <div className="grid gap-1.5">
                         <Label htmlFor="pay_date">Tareekh</Label>

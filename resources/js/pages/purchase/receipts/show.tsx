@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ReceiptText } from 'lucide-react';
+import { CancelDialog, CancelledBanner } from '@/components/cancel-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAppMode } from '@/hooks/use-app-mode';
@@ -19,6 +20,11 @@ type Receipt = {
     memo: string | null;
     journal_id: number | null;
     total_value: number;
+    can_cancel?: boolean;
+    bill?: { id: number; number: string } | null;
+    cancelled_at?: string | null;
+    cancel_journal_id?: number | null;
+    cancel_journal?: string | null;
     lines: Line[];
 };
 
@@ -26,6 +32,7 @@ export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
     const { can } = usePermissions();
     const { mode } = useAppMode();
     const simple = mode === 'simple';
+    const posted = receipt.status === 'posted';
     return (
         <>
             <Head title={`Maal ki Rasid ${receipt.number ?? ''}`} />
@@ -70,18 +77,65 @@ export default function ShowReceipt({ receipt }: { receipt: Receipt }) {
                                 </Link>
                             </Button>
                         )}
-                        {!receipt.billed && can('purchase.bill.post') && (
-                            <Button asChild className="h-11 md:h-9">
+                        {posted && receipt.bill && (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 md:h-9"
+                            >
                                 <Link
-                                    href={`/purchase/bills/create?goods_receipt_id=${receipt.id}`}
+                                    href={`/purchase/bills/${receipt.bill.id}`}
                                 >
-                                    <ReceiptText className="size-4" /> Is ka
-                                    Bill Banayein
+                                    <ReceiptText className="size-4" /> Bill{' '}
+                                    {receipt.bill.number}
                                 </Link>
                             </Button>
                         )}
+                        {posted &&
+                            can('purchase.grn.create') &&
+                            (receipt.can_cancel || receipt.bill) && (
+                                <CancelDialog
+                                    url={`/purchase/receipts/${receipt.id}/cancel`}
+                                    title={`Maal-aamad ${receipt.number ?? ''} cancel karein?`}
+                                    body={
+                                        <p>
+                                            Yeh maal godown se nikal jayega
+                                            (jaise supplier ko wapas chala
+                                            gaya). Agar maal bik chuka ya
+                                            istemal ho chuka hai to cancel nahi
+                                            hoga.
+                                        </p>
+                                    }
+                                    blocker={
+                                        receipt.bill
+                                            ? `Is maal ka bill ${receipt.bill.number} bana hua hai — pehle woh bill cancel karein (wahan "maal bhi wapas" chun sakte hain).`
+                                            : undefined
+                                    }
+                                />
+                            )}
+                        {posted &&
+                            !receipt.billed &&
+                            can('purchase.bill.post') && (
+                                <Button asChild className="h-11 md:h-9">
+                                    <Link
+                                        href={`/purchase/bills/create?goods_receipt_id=${receipt.id}`}
+                                    >
+                                        <ReceiptText className="size-4" /> Is ka
+                                        Bill Banayein
+                                    </Link>
+                                </Button>
+                            )}
                     </div>
                 </div>
+                {receipt.status === 'cancelled' && (
+                    <CancelledBanner
+                        message="Yeh maal-aamad cancel ho chuki hai"
+                        date={receipt.cancelled_at}
+                        voucher={receipt.cancel_journal}
+                        voucherId={receipt.cancel_journal_id}
+                        showVoucher={!simple}
+                    />
+                )}
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">

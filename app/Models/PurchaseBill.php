@@ -16,7 +16,7 @@ class PurchaseBill extends Model
     protected $fillable = [
         'company_id', 'supplier_id', 'goods_receipt_id', 'number', 'supplier_invoice_no',
         'bill_date', 'due_date', 'status', 'currency', 'fx_rate', 'subtotal', 'tax_amount', 'total',
-        'amount_paid', 'journal_id', 'memo', 'posted_at', 'created_by',
+        'amount_paid', 'journal_id', 'memo', 'posted_at', 'created_by', 'cancel_journal_id', 'cancelled_at',
     ];
 
     protected function casts(): array
@@ -30,6 +30,7 @@ class PurchaseBill extends Model
             'total' => 'decimal:4',
             'amount_paid' => 'decimal:4',
             'posted_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -77,5 +78,16 @@ class PurchaseBill extends Model
     public function isPosted(): bool
     {
         return $this->status === 'posted';
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === 'cancelled';
+    }
+
+    /** The opposite (ulta) voucher that undid this document. */
+    public function cancelJournal(): BelongsTo
+    {
+        return $this->belongsTo(Journal::class, 'cancel_journal_id');
     }
 }

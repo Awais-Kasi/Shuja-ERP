@@ -63,8 +63,12 @@ class DocumentLinks
             ? collect()
             : Payment::whereIn('id', $paymentIds)->pluck('direction', 'id');
 
-        // Dihari entries carry no source; their wage rows point back at the journal.
-        $wageJournalIds = $journals->whereIn('type', ['wage_entry', 'wage_payment'])->pluck('id');
+        // Dihari entries carry no source; their wage rows point back at the journal
+        // (for an undone row, at the journal its ulta voucher reverses).
+        $wageKey = fn (Journal $j) => $j->reverses_id !== null && $j->source_type === null ? (int) $j->reverses_id : (int) $j->id;
+        $wageJournalIds = $journals
+            ->filter(fn (Journal $j) => in_array($j->type, ['wage_entry', 'wage_payment'], true) || ($j->type === 'reversal' && $j->reverses_id !== null))
+            ->map($wageKey)->unique()->values();
         $wageWorkers = $wageJournalIds->isEmpty()
             ? collect()
             : WageEntry::whereIn('journal_id', $wageJournalIds)->pluck('wage_worker_id', 'journal_id')
@@ -101,8 +105,8 @@ class DocumentLinks
                     $target = $routes[$type] ?? null;
                 }
                 $target = $target ? [$target[0].$id, $target[1]] : null;
-            } elseif ($wageWorkers->has($j->id)) {
-                $target = ['/hr/wages/'.$wageWorkers->get($j->id), 'hr.payroll.run'];
+            } elseif ($wageWorkers->has($wageKey($j))) {
+                $target = ['/hr/wages/'.$wageWorkers->get($wageKey($j)), 'hr.payroll.run'];
             }
 
             if ($target && $can($target[1])) {

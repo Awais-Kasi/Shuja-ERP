@@ -113,9 +113,22 @@ class StockAdjustmentController extends Controller
             ->with('success', "Stock durusti {$adjustment->number} pakki ho gayi.");
     }
 
+    /** "Galti? Cancel karein" — every line moves back the other way. */
+    public function cancel(StockAdjustment $adjustment, StockAdjustmentService $service): RedirectResponse
+    {
+        try {
+            $service->cancel($adjustment);
+        } catch (InventoryException|PostingException $e) {
+            return back()->with('error', 'Stock durusti cancel nahi ho saki — '.$e->getMessage());
+        }
+
+        return redirect()->route('inventory.adjustments.show', $adjustment)
+            ->with('success', "Stock durusti {$adjustment->number} cancel ho gayi — stock pehle jaisa ho gaya.");
+    }
+
     public function show(StockAdjustment $adjustment): Response
     {
-        $adjustment->load(['lines.item:id,code,name', 'lines.warehouse:id,code,name', 'offsetAccount:id,code,name']);
+        $adjustment->load(['lines.item:id,code,name', 'lines.warehouse:id,code,name', 'offsetAccount:id,code,name', 'cancelJournal:id,number']);
 
         return Inertia::render('inventory/adjustments/show', [
             'adjustment' => [
@@ -127,6 +140,10 @@ class StockAdjustmentController extends Controller
                 'status' => $adjustment->status,
                 'offset_account' => $adjustment->offsetAccount ? $adjustment->offsetAccount->code.' — '.$adjustment->offsetAccount->name : null,
                 'journal_id' => $adjustment->journal_id,
+                'can_cancel' => $adjustment->isPosted(),
+                'cancelled_at' => $adjustment->cancelled_at?->toDateString(),
+                'cancel_journal_id' => $adjustment->cancel_journal_id,
+                'cancel_journal' => $adjustment->cancelJournal?->number,
                 'lines' => $adjustment->lines->map(fn ($l) => [
                     'item' => $l->item->code.' — '.$l->item->name,
                     'warehouse' => $l->warehouse->name ?: $l->warehouse->code,

@@ -12,10 +12,10 @@ use Illuminate\Database\Eloquent\Builder;
  * the party's Khata but never touches the bill's amount_paid, so outstanding()
  * alone overstates the "Baqi".
  *
- * Returns are posted in the base currency (a purchase return at the carried
- * stock cost, a sales return at the bill's line rates), so they are netted only
- * against base-currency bills; a foreign-currency bill keeps its plain
- * outstanding() rather than mixing rupees into dollars.
+ * A sales return is booked in its bill's own currency, so it always nets. A
+ * purchase return leaves at the carried stock cost in the base currency, so it
+ * nets only against a base-currency bill; a foreign-currency purchase bill
+ * keeps its plain outstanding() rather than mixing rupees into dollars.
  *
  * The using model must define returns(): HasMany and outstanding(): float.
  */
@@ -27,7 +27,7 @@ trait NetsReturns
      */
     public function returnedTotal(): float
     {
-        if (! $this->isInBaseCurrency()) {
+        if ($this->status === 'cancelled' || ! $this->returnsShareCurrency()) {
             return 0.0;
         }
 
@@ -44,6 +44,11 @@ trait NetsReturns
      */
     public function balanceDue(): float
     {
+        // A cancelled bill is owed nothing (its voucher was undone).
+        if ($this->status === 'cancelled') {
+            return 0.0;
+        }
+
         return max(0.0, round($this->outstanding() - $this->returnedTotal(), 4));
     }
 
@@ -55,6 +60,12 @@ trait NetsReturns
     {
         return $query->withSum(['returns as posted_returns_total' => fn ($q) => $q->where('status', 'posted')
             ->when($asOf, fn ($w) => $w->whereDate('return_date', '<=', $asOf))], 'total');
+    }
+
+    /** Are this bill's returns booked in the bill's own currency? */
+    protected function returnsShareCurrency(): bool
+    {
+        return $this->isInBaseCurrency();
     }
 
     private function isInBaseCurrency(): bool

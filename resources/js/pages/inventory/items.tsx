@@ -1,11 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import {
-    ChevronDown,
-    ChevronRight,
-    Package,
-    Pencil,
-    Plus,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight, Package, Pencil, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -537,7 +531,7 @@ export default function Items({
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border">
-                    <table className="w-full text-sm">
+                    <table data-phone-cards className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-medium">
                                 <th className="w-28">Code</th>
@@ -692,7 +686,9 @@ function ItemEditDialog({
                         <DialogTitle>Maal ki maloomat badlein</DialogTitle>
                         <DialogDescription>
                             Code{' '}
-                            <span className="font-mono text-xs">{item.code}</span>{' '}
+                            <span className="font-mono text-xs">
+                                {item.code}
+                            </span>{' '}
                             aur qism / unit wahi rahenge. Naya rate sirf agle
                             bill se lagega — purane bill nahi badlenge.
                         </DialogDescription>
@@ -715,7 +711,11 @@ function ItemEditDialog({
                             )}
                         </div>
                         <div className="grid grid-cols-2 gap-3">
-                            {rate('sale_price', 'Bikri Rate', '(Nai Bikri mein)')}
+                            {rate(
+                                'sale_price',
+                                'Bikri Rate',
+                                '(Nai Bikri mein)',
+                            )}
                             {rate(
                                 'standard_cost',
                                 'Khareed Rate',

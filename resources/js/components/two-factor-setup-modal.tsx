@@ -104,7 +104,7 @@ function TwoFactorSetupStep({
                     <div className="relative flex w-full items-center justify-center">
                         <div className="bg-border absolute inset-0 top-1/2 h-px w-full" />
                         <span className="bg-card relative px-2 py-1">
-                            or, enter the code manually
+                            ya, yeh key khud app mein likhein
                         </span>
                     </div>
 
@@ -125,6 +125,7 @@ function TwoFactorSetupStep({
                                     <button
                                         onClick={() => copy(manualSetupKey)}
                                         className="border-border hover:bg-muted border-l px-3"
+                                        aria-label="Key copy karein"
                                     >
                                         <IconComponent className="w-4" />
                                     </button>
@@ -210,7 +211,7 @@ function TwoFactorVerificationStep({
                                 onClick={onBack}
                                 disabled={processing}
                             >
-                                Back
+                                Wapas
                             </Button>
                             <Button
                                 type="submit"
@@ -219,7 +220,7 @@ function TwoFactorVerificationStep({
                                     processing || code.length < OTP_MAX_LENGTH
                                 }
                             >
-                                Confirm
+                                Pakka Karein
                             </Button>
                         </div>
                     </div>
@@ -262,27 +263,27 @@ export default function TwoFactorSetupModal({
     }>(() => {
         if (twoFactorEnabled) {
             return {
-                title: 'Two-factor authentication enabled',
+                title: '2-step tasdeeq (2FA) chalu ho gayi',
                 description:
-                    'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
-                buttonText: 'Close',
+                    '2FA ab chalu hai. QR code apni authenticator app se scan karein, ya setup key us mein likhein.',
+                buttonText: 'Theek hai',
             };
         }
 
         if (showVerificationStep) {
             return {
-                title: 'Verify authentication code',
+                title: 'Code tasdeeq karein',
                 description:
-                    'Enter the 6-digit code from your authenticator app',
-                buttonText: 'Continue',
+                    'Authenticator app mein jo 6 hindson ka code dikh raha hai, woh yahan likhein',
+                buttonText: 'Aage barhein',
             };
         }
 
         return {
-            title: 'Enable two-factor authentication',
+            title: '2-step tasdeeq (2FA) chalu karein',
             description:
-                'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
-            buttonText: 'Continue',
+                'Apne phone ki authenticator app (jaise Google Authenticator) se yeh QR code scan karein, ya setup key us mein likhein',
+            buttonText: 'Aage barhein',
         };
     }, [twoFactorEnabled, showVerificationStep]);
 

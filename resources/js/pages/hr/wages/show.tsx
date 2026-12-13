@@ -1,6 +1,7 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, HandCoins, PackagePlus, Pencil } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { ArrowLeft, HandCoins, PackagePlus, Pencil, Undo2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -34,6 +35,7 @@ type Worker = {
     is_active: boolean;
 };
 type Row = {
+    id: number;
     date: string;
     number: string | null;
     type: string;
@@ -41,6 +43,8 @@ type Row = {
     earned: number;
     paid: number;
     balance: number;
+    /** The ulta voucher's number once the row was undone. */
+    reversed_by: string | null;
 };
 type Account = { id: number; code: string; name: string };
 
@@ -62,7 +66,37 @@ export default function WageWallet({
     accounts: Account[];
 }) {
     const { can } = usePermissions();
+    const confirm = useConfirm();
     const { errors } = usePage().props as { errors: Record<string, string> };
+
+    // "Galti? Wapas karein" on one row of the wallet.
+    const undo = async (r: Row) => {
+        const work = r.type === 'work';
+        if (
+            await confirm({
+                title: work
+                    ? `Kaam ${r.number ?? ''} wapas karein?`
+                    : `Adaigi ${r.number ?? ''} wapas karein?`,
+                body: work
+                    ? `Rs ${money(r.earned)} ki kamayi is mazdoor ke hisaab se nikal jayegi. Record mitega nahi — "Wapas" likha rahega.`
+                    : `Rs ${money(r.paid)} wapas Cash/Bank mein aa jayenge aur mazdoor ka baqi utna barh jayega. Record mitega nahi — "Wapas" likha rahega.`,
+                confirmLabel: 'Haan, wapas karein',
+                cancelLabel: 'Nahi',
+                destructive: true,
+            })
+        ) {
+            router.post(
+                work
+                    ? `/hr/wages/${worker.id}/work/${r.id}/reverse`
+                    : `/hr/wages/${worker.id}/pay/${r.id}/reverse`,
+                {},
+                { preserveScroll: true },
+            );
+        }
+    };
+    const canUndo = (r: Row) =>
+        !r.reversed_by &&
+        can(r.type === 'work' ? 'hr.payroll.run' : 'hr.payroll.pay');
     const [workOpen, setWorkOpen] = useState(false);
     const [payOpen, setPayOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
@@ -154,8 +188,8 @@ export default function WageWallet({
                             <Dialog open={workOpen} onOpenChange={setWorkOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline">
-                                        <PackagePlus className="size-4" />{' '}
-                                        Kaam Likhein
+                                        <PackagePlus className="size-4" /> Kaam
+                                        Likhein
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
@@ -261,7 +295,8 @@ export default function WageWallet({
                                             </div>
                                             <div className="bg-muted/40 flex items-center justify-between rounded-lg px-3 py-2 text-sm">
                                                 <span className="text-muted-foreground">
-                                                    Kamayi (mazdoor ke hisaab mein jayegi)
+                                                    Kamayi (mazdoor ke hisaab
+                                                    mein jayegi)
                                                 </span>
                                                 <span className="font-mono font-semibold tabular-nums">
                                                     {money(workAmount)}
@@ -289,7 +324,8 @@ export default function WageWallet({
                             <Dialog open={payOpen} onOpenChange={setPayOpen}>
                                 <DialogTrigger asChild>
                                     <Button>
-                                        <HandCoins className="size-4" /> Paisa Dein
+                                        <HandCoins className="size-4" /> Paisa
+                                        Dein
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
@@ -377,7 +413,9 @@ export default function WageWallet({
                                                 </div>
                                             </div>
                                             <div className="grid gap-1.5">
-                                                <Label>Paisa kahan se diya?</Label>
+                                                <Label>
+                                                    Paisa kahan se diya?
+                                                </Label>
                                                 <Select
                                                     value={
                                                         payForm.data.account_id
@@ -487,13 +525,16 @@ export default function WageWallet({
                                 <th className="w-32 text-right">Kamayi</th>
                                 <th className="w-32 text-right">Diya</th>
                                 <th className="w-36 text-right">Baqi</th>
+                                <th className="w-28 text-right">
+                                    <span className="sr-only">Galti?</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y">
                             {rows.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan={6}
+                                        colSpan={7}
                                         className="text-muted-foreground px-4 py-10 text-center"
                                     >
                                         Abhi koi entry nahi. Kaam ho to{' '}
@@ -504,7 +545,10 @@ export default function WageWallet({
                                 </tr>
                             )}
                             {rows.map((r, i) => (
-                                <tr key={i} className="[&>td]:px-4 [&>td]:py-2">
+                                <tr
+                                    key={i}
+                                    className={`[&>td]:px-4 [&>td]:py-2 ${r.reversed_by ? 'text-muted-foreground [&>td:nth-child(-n+5)]:line-through' : ''}`}
+                                >
                                     <td className="tabular-nums">{r.date}</td>
                                     <td className="font-mono text-xs">
                                         {r.number ?? '—'}
@@ -519,6 +563,14 @@ export default function WageWallet({
                                                 diya
                                             </Badge>
                                         )}
+                                        {r.reversed_by && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="ml-1 bg-rose-500/15 text-rose-600 no-underline dark:text-rose-400"
+                                            >
+                                                Wapas
+                                            </Badge>
+                                        )}
                                     </td>
                                     <td className="text-right font-mono tabular-nums">
                                         {r.earned ? money(r.earned) : '—'}
@@ -528,6 +580,21 @@ export default function WageWallet({
                                     </td>
                                     <td className="text-right font-mono tabular-nums">
                                         {money(r.balance)}
+                                    </td>
+                                    <td className="text-right">
+                                        {canUndo(r) && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => undo(r)}
+                                                className="text-rose-600 hover:text-rose-700"
+                                                title="Galti? Wapas karein"
+                                            >
+                                                <Undo2 className="size-3.5" />{' '}
+                                                Wapas
+                                            </Button>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
@@ -546,6 +613,7 @@ export default function WageWallet({
                                 <td className="text-right font-mono tabular-nums">
                                     {money(balance)}
                                 </td>
+                                <td />
                             </tr>
                         </tfoot>
                     </table>
@@ -557,8 +625,8 @@ export default function WageWallet({
                     />
                 )}
                 <p className="text-muted-foreground text-xs">
-                    Baqi = jo paisa abhi is mazdoor ko dena hai. Kamayi aur
-                    diya hua paisa khud hi khaate mein chala jata hai.
+                    Baqi = jo paisa abhi is mazdoor ko dena hai. Kamayi aur diya
+                    hua paisa khud hi khaate mein chala jata hai.
                 </p>
             </div>
         </>
@@ -580,7 +648,8 @@ function WorkerEditDialog({
         name: worker.name,
         phone: worker.phone ?? '',
         cnic: worker.cnic ?? '',
-        rate_per_kg: worker.rate_per_kg != null ? String(worker.rate_per_kg) : '',
+        rate_per_kg:
+            worker.rate_per_kg != null ? String(worker.rate_per_kg) : '',
         is_active: worker.is_active,
     });
 
@@ -623,8 +692,12 @@ function WorkerEditDialog({
                     <div className="grid gap-4 py-4">
                         {text('name', 'Naam')}
                         <div className="grid grid-cols-2 gap-3">
-                            {text('phone', 'Phone', { placeholder: 'Zaroori nahi' })}
-                            {text('cnic', 'CNIC', { placeholder: 'Zaroori nahi' })}
+                            {text('phone', 'Phone', {
+                                placeholder: 'Zaroori nahi',
+                            })}
+                            {text('cnic', 'CNIC', {
+                                placeholder: 'Zaroori nahi',
+                            })}
                         </div>
                         {text('rate_per_kg', 'Rate (fi KG)', {
                             placeholder: '0',

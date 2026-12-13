@@ -113,6 +113,23 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
         },
     },
     {
+        match: '/expenses',
+        entry: {
+            title: 'Saare Kharchay',
+            intro: 'Aap ke likhe hue saare kharchay — upar is mahine ka kul kharcha.',
+            steps: [
+                {
+                    text: 'Purane kharchay dekhne hon to "Se" / "Tak" tareekh chun kar "Dikhayein" dabayein.',
+                },
+                {
+                    text: 'Galat kharcha likha gaya ho to us ki line par "Wapas" dabayein — ulta voucher ban jayega aur kharcha kul se nikal jayega.',
+                    note: 'Kuch mitaya nahi jata — wapas kiya hua kharcha list mein kata hua dikhta hai, taake record saaf rahe.',
+                },
+                { text: 'Naya kharcha "Nai Kharcha" se likhein.' },
+            ],
+        },
+    },
+    {
         match: '/expense',
         entry: {
             title: 'Nai Kharcha',
@@ -126,6 +143,25 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 {
                     text: '"Kharcha Pakka Karein" dabayein — "Aaj ka Hisaab" mein khud shamil ho jayega.',
                 },
+                {
+                    text: 'Galti ho jaye to "Saare Kharchay" mein us kharche par "Wapas" dabayein.',
+                },
+            ],
+        },
+    },
+    {
+        match: '/hr/tankhwa/list',
+        entry: {
+            title: 'Di gayi Tankhwa',
+            intro: 'Jo tankhwa aap de chuke hain — kis mulazim ko, kis mahine ki aur kitni.',
+            steps: [
+                {
+                    text: 'Purani tankhwa dekhni ho to "Se" / "Tak" tareekh chun kar "Dikhayein" dabayein.',
+                },
+                {
+                    text: 'Galat tankhwa di gayi ho to us line par "Wapas" dabayein — ulta voucher ban jayega.',
+                },
+                { text: 'Nayi tankhwa "Tankhwa Dein" se dein.' },
             ],
         },
     },
@@ -138,7 +174,8 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 { text: 'Mulazim chunein — us ki tankhwa khud bhar jayegi.' },
                 { text: 'Zaroorat ho to Raqam badal dein.' },
                 {
-                    text: 'Cash ya Bank chunein, aur kis mahine ki tankhwa hai woh likhein.',
+                    text: 'Cash ya Bank chunein, aur kis mahine ki tankhwa hai woh chunein.',
+                    note: 'Agar is mahine ki tankhwa pehle hi di ja chuki ho to software aap ko bata dega — ghalti se do baar nahi jayegi.',
                 },
                 {
                     text: '"Tankhwa Dein" dabayein — "Aaj ka Hisaab" mein aa jayegi, aur Ghar par "Is Mahine ki Tankhwa" mein jud jayegi.',
@@ -167,6 +204,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 {
                     text: '"Baqi" woh raqam hai jo aap ne is mazdoor ko abhi deni hai.',
                 },
+                {
+                    text: 'Kaam ya paisa galat likha gaya ho to khate mein us line par "Wapas" dabayein — line kat jayegi aur Baqi theek ho jayega.',
+                },
             ],
         },
     },
@@ -194,6 +234,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
             steps: [
                 {
                     text: '"Naya Mulazim" se naya mulazim banayein — naam, kaam aur mahana tankhwa.',
+                },
+                {
+                    text: 'Tankhwa ya phone badalna ho to mulazim ki line par "Badlein" dabayein.',
                 },
                 {
                     text: 'Har mahine tankhwa "Tankhwa Dein" screen se dein — tankhwa khud bhar jayegi.',
@@ -255,7 +298,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 {
                     text: 'Gahak chunein jis ne paisa diya. "Udhaar" screen se aayein to gahak pehle se chuna hota hai.',
                 },
-                { text: 'Kitna paisa aaya (Raqam) aur Cash ya Bank — woh chunein.' },
+                {
+                    text: 'Kitna paisa aaya (Raqam) aur Cash ya Bank — woh chunein.',
+                },
                 {
                     text: '"Paisa Pakka Karein" dabayein — us ka udhaar khud kam ho jayega.',
                 },
@@ -302,7 +347,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 {
                     text: 'Supplier chunein jise paisa diya. "Udhaar" screen se aayein to supplier pehle se chuna hota hai.',
                 },
-                { text: 'Kitna diya (Raqam) aur Cash ya Bank se — woh chunein.' },
+                {
+                    text: 'Kitna diya (Raqam) aur Cash ya Bank se — woh chunein.',
+                },
                 {
                     text: '"Paisa Pakka Karein" dabayein — us ka dena khud kam ho jayega.',
                 },
@@ -356,6 +403,10 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                     text: 'Gahak baad mein paisa de to Ghar par "Paisa Aaya" dabayein — us ka udhaar khud kam ho jayega.',
                 },
                 { text: 'Agli bikri ke liye "Nai Bikri" dabayein.' },
+                {
+                    text: 'Bill galat ban gaya ho to "Galti? Cancel karein" dabayein — maal stock mein wapas aa jayega aur ulta voucher ban jayega.',
+                    note: 'Is bill par jo paisa aaya tha woh ya to wapas ho jayega, ya gahak ke khate mein advance ban kar agle bill mein lag jayega.',
+                },
             ],
         },
     },
@@ -371,7 +422,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 {
                     text: 'Purana bill dhoondna ho to upar "Dhoondo" mein bill no. ya gahak ka naam likhein, ya "Se" / "Tak" tareekh chun kar "Dikhayein" dabayein. Neeche "Agle »" se agla safha khulta hai.',
                 },
-                { text: 'Nayi bikri "Nai Bikri" se likhein — yeh sab se aasaan hai.' },
+                {
+                    text: 'Nayi bikri "Nai Bikri" se likhein — yeh sab se aasaan hai.',
+                },
                 {
                     text: 'Gahak maal wapas kare to "Gahak se Wapsi" screen use karein.',
                 },
@@ -388,6 +441,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                     text: 'Supplier ko paisa dena ho to Ghar par "Paisa Diya" dabayein — us ka dena khud kam ho jayega.',
                 },
                 { text: 'Agli khareed ke liye "Nai Khareed" dabayein.' },
+                {
+                    text: 'Bill galat ban gaya ho to "Galti? Cancel karein" dabayein — chahein to saath us ki Maal-aamad bhi cancel ho jayegi.',
+                },
             ],
         },
     },
@@ -485,6 +541,9 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                 },
                 {
                     text: '"Durusti Pakka Karein" dabayein — Maujooda Stock theek ho jayega.',
+                },
+                {
+                    text: 'Durusti galat ho gayi ho to us ko khol kar "Galti? Cancel karein" dabayein — stock pehle jaisa ho jayega.',
                 },
             ],
         },

@@ -34,8 +34,9 @@ class SecurityController extends Controller
                         'id' => $passkey->id,
                         'name' => $passkey->name,
                         'authenticator' => $passkey->authenticator,
-                        'created_at_diff' => $passkey->created_at->diffForHumans(),
-                        'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
+                        // Plain dates ("13 Dec 2026") — diffForHumans() would be English.
+                        'created_at_diff' => $passkey->created_at->format('d M Y'),
+                        'last_used_at_diff' => $passkey->last_used_at?->format('d M Y'),
                     ])
                     ->values()
                     ->all()
@@ -65,7 +66,7 @@ class SecurityController extends Controller
             'password' => $request->password,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password badal gaya.')]);
 
         return back();
     }

@@ -1,5 +1,11 @@
 import { usePage } from '@inertiajs/react';
-import { Compass, LifeBuoy, PlayCircle, Printer } from 'lucide-react';
+import {
+    Compass,
+    LifeBuoy,
+    PlayCircle,
+    Printer,
+    Smartphone,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     Dialog,
@@ -7,6 +13,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { toast } from '@/components/ui/sonner';
+import {
+    isIos,
+    isStandalone,
+    useInstallPrompt,
+} from '@/hooks/use-install-prompt';
 import { helpForPath } from '@/lib/help-content';
 
 /** Event names used to open the help modal, start the tour, or reopen the welcome card. */
@@ -41,6 +53,20 @@ export function HelpCenter() {
     const openWelcome = () => {
         setOpen(false);
         window.dispatchEvent(new Event(OPEN_WELCOME_EVENT));
+    };
+
+    // "Install as a phone app": the button only when the browser offered it,
+    // the Share-menu hint on iPhone (Safari never offers it), nothing when the
+    // app is already open from the home screen.
+    const { canInstall, install } = useInstallPrompt();
+    const standalone = isStandalone();
+    const showInstall = canInstall && !standalone;
+    const showIosHint = !canInstall && !standalone && isIos();
+    const installApp = async () => {
+        if (await install()) {
+            setOpen(false);
+            toast.success('App install ho gayi — ab Home screen se kholein.');
+        }
     };
 
     return (
@@ -81,12 +107,13 @@ export function HelpCenter() {
                             onClick={startTour}
                             className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 md:min-h-0"
                         >
-                            <PlayCircle className="size-4" /> App ka Tour dekhein
+                            <PlayCircle className="size-4" /> App ka Tour
+                            dekhein
                         </button>
                         <button
                             type="button"
                             onClick={openWelcome}
-                            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-muted md:min-h-0"
+                            className="hover:bg-muted flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors md:min-h-0"
                         >
                             <Compass className="size-4" /> Shuruaati madad
                         </button>
@@ -100,8 +127,29 @@ export function HelpCenter() {
                         <Printer className="size-4" /> Poora Guide (chaapein)
                     </button>
 
+                    {showInstall && (
+                        <button
+                            type="button"
+                            onClick={() => void installApp()}
+                            className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 md:min-h-0 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                            <Smartphone className="size-4" /> App install karein
+                            (Home screen par)
+                        </button>
+                    )}
+                    {showIosHint && (
+                        <p className="bg-muted mt-2 flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-center text-sm">
+                            <Smartphone className="size-4 shrink-0" />
+                            <span>
+                                Phone app banane ke liye: Share ⬆ dabayein →
+                                'Add to Home Screen'
+                            </span>
+                        </p>
+                    )}
+
                     <p className="text-muted-foreground mt-4 text-center text-xs">
-                        Phir bhi masla ho to apne software wale se raabta karein.
+                        Phir bhi masla ho to apne software wale se raabta
+                        karein.
                     </p>
                 </div>
             </DialogContent>

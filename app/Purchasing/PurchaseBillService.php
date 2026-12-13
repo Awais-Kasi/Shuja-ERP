@@ -8,6 +8,8 @@ use App\Ledger\PostingEngine;
 use App\Models\Account;
 use App\Models\NumberSequence;
 use App\Models\PurchaseBill;
+use App\Payments\AdvanceApplier;
+use App\Payments\BillPayments;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +28,9 @@ class PurchaseBillService
     public function __construct(
         private readonly PostingEngine $posting,
         private readonly TenantManager $tenant,
+        private readonly AdvanceApplier $advances,
+        private readonly BillPayments $billPayments,
+        private readonly GoodsReceiptService $receipts,
     ) {}
 
     public function post(PurchaseBill $bill): PurchaseBill
@@ -133,7 +138,64 @@ class PurchaseBillService
                 $bill->goodsReceipt()->update(['billed' => true]);
             }
 
-            return $bill;
+            // Money already paid to this supplier in advance pays this bill.
+            $this->advances->settleSupplier($bill->supplier);
+
+            return $bill->refresh();
+        });
+    }
+
+    /**
+     * "Galti? Bill cancel karein" — the opposite (ulta) voucher undoes the bill:
+     * the supplier's udhaar, the input tax and the charges. The goods stay in the
+     * godown (their maal-aamad can be billed again) unless $cancelReceipt is set,
+     * which cancels that maal-aamad too and takes the goods back out — together
+     * that undoes a whole mistaken Nai Khareed.
+     *
+     * Money already paid against the bill stays with the supplier as an advance,
+     * or — with $undoOwnPayments — a Paisa Diya made only for this bill is undone.
+     *
+     * @return array{freed: float, reversed: list<string>, receipt: ?string}
+     */
+    public function cancel(PurchaseBill $bill, bool $undoOwnPayments = false, bool $cancelReceipt = false): array
+    {
+        return DB::transaction(function () use ($bill, $undoOwnPayments, $cancelReceipt) {
+            $locked = PurchaseBill::whereKey($bill->id)->lockForUpdate()->first();
+            if (! $locked || $locked->isCancelled()) {
+                throw new PurchasingException('Yeh bill pehle hi cancel ho chuka hai.');
+            }
+            if (! $locked->isPosted() || ! $locked->journal_id) {
+                throw new PurchasingException('Sirf pakka bill cancel ho sakta hai.');
+            }
+            $returnNo = $locked->returns()->where('status', 'posted')->value('number');
+            if ($returnNo) {
+                throw new PurchasingException("Is bill ki wapsi {$returnNo} pehle cancel karein, phir bill cancel hoga.");
+            }
+
+            $money = $this->billPayments->release($locked, $undoOwnPayments);
+
+            $today = now()->toDateString();
+            $reversal = $this->posting->reverse($locked->journal()->firstOrFail(), $today);
+            $locked->update(['status' => 'cancelled', 'cancel_journal_id' => $reversal->id, 'cancelled_at' => now()]);
+
+            $receiptNo = null;
+            if ($locked->goods_receipt_id) {
+                $grn = $locked->goodsReceipt()->first();
+                if ($grn) {
+                    $grn->update(['billed' => false]);
+                    if ($cancelReceipt && $grn->isPosted()) {
+                        $this->receipts->cancel($grn);
+                        $receiptNo = $grn->number;
+                    }
+                }
+            }
+
+            // Money freed from this bill pays the supplier's other open bills.
+            $this->advances->settleSupplier($locked->supplier()->firstOrFail());
+
+            $bill->refresh();
+
+            return $money + ['receipt' => $receiptNo];
         });
     }
 

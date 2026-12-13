@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { BookOpenCheck, LogOut } from 'lucide-react';
+import { ALargeSmall, BookOpenCheck, LogOut } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -7,6 +7,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
+import { useFontSize } from '@/hooks/use-font-size';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { usePermissions } from '@/hooks/use-permissions';
 import { accountNav, type NavEntry } from '@/lib/nav';
@@ -30,6 +31,7 @@ export function UserMenuContent({ user, onNavigate }: Props) {
     const cleanup = useMobileNavigation();
     const { can } = usePermissions();
     const { personal, admin } = accountNav(can);
+    const { option: textSize, cycleFontSize } = useFontSize();
 
     const handleLogout = () => {
         cleanup();
@@ -58,7 +60,23 @@ export function UserMenuContent({ user, onNavigate }: Props) {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>{personal.map(linkRow)}</DropdownMenuGroup>
+            <DropdownMenuGroup>
+                {personal.map(linkRow)}
+                {/* Aam → Bara → Bohat Bara; the menu stays open to see it change. */}
+                <DropdownMenuItem
+                    className={ROW}
+                    onSelect={(e) => {
+                        e.preventDefault();
+                        cycleFontSize();
+                    }}
+                >
+                    <ALargeSmall className="mr-2" />
+                    Likhai bari / choti
+                    <span className="text-muted-foreground ml-auto pl-3 text-xs">
+                        {textSize.glyph} · {textSize.label}
+                    </span>
+                </DropdownMenuItem>
+            </DropdownMenuGroup>
             {admin.length > 0 && (
                 <>
                     <DropdownMenuSeparator />

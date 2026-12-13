@@ -7,6 +7,7 @@ use App\Ledger\LedgerLine;
 use App\Ledger\PostingEngine;
 use App\Models\NumberSequence;
 use App\Models\StockAdjustment;
+use App\Models\StockLedgerEntry;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\DB;
 
@@ -111,6 +112,109 @@ class StockAdjustmentService
                 'journal_id' => $journalId,
                 'posted_at' => now(),
             ]);
+
+            return $adjustment;
+        });
+    }
+
+    /**
+     * "Galti? Cancel karein" on a stock durusti: every line moves the other way
+     * (stock that was added goes out at its current cost, stock that was taken
+     * out comes back at the cost it left at) and the same "dusra khata" takes the
+     * opposite side, so stock and the ledger both return to where they were.
+     */
+    public function cancel(StockAdjustment $adjustment): StockAdjustment
+    {
+        return DB::transaction(function () use ($adjustment) {
+            $locked = StockAdjustment::whereKey($adjustment->id)->lockForUpdate()->first();
+            if (! $locked || $locked->isCancelled()) {
+                throw new InventoryException('Yeh stock durusti pehle hi cancel ho chuki hai.');
+            }
+            if (! $locked->isPosted()) {
+                throw new InventoryException('Sirf pakki stock durusti cancel ho sakti hai.');
+            }
+
+            $locked->load('lines.item', 'lines.warehouse');
+            // The movements the durusti made, in line order (lines of 0 made none).
+            $original = StockLedgerEntry::query()
+                ->where('source_type', $locked->getMorphClass())
+                ->where('source_id', $locked->id)
+                ->orderBy('id')
+                ->get()
+                ->values();
+
+            $today = now()->toDateString();
+            $inventoryNet = [];
+            $offsetNet = 0.0;
+            $moved = 0;
+            $newIds = [];
+            foreach ($locked->lines as $line) {
+                $qty = (float) $line->quantity;
+                if (abs($qty) < 1e-9) {
+                    continue;
+                }
+                $sle = $original->get($moved++);
+                $meta = [
+                    'posting_date' => $today,
+                    'entry_type' => 'adjustment',
+                    'source' => $locked,
+                    'voucher_no' => $locked->number,
+                    'remarks' => 'Stock durusti cancel',
+                ];
+                $accountId = $line->item->inventory_account_id;
+
+                if ($qty > 0) {
+                    // It was added — take it out again at the rate it came in at
+                    // (fails if it was already used).
+                    $added = $sle ? abs((float) $sle->value) : round($qty * (float) $line->rate, 4);
+                    $out = $this->inventory->issueAtCost($line->item, $line->warehouse, $qty, $added, $meta);
+                    array_push($newIds, ...array_map(fn ($e) => $e->id, $out['entries']));
+                    $value = $out['value'];
+                    $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) - $value, 4);
+                    $offsetNet = round($offsetNet + $value, 4);
+                } else {
+                    // It was taken out — put it back at the cost it left at.
+                    $unit = $sle && abs((float) $sle->quantity) > 1e-9
+                        ? round(abs((float) $sle->value) / abs((float) $sle->quantity), 6)
+                        : 0.0;
+                    $in = $this->inventory->receive($line->item, $line->warehouse, abs($qty), $unit, $meta);
+                    $newIds[] = $in->id;
+                    $value = abs((float) $in->value);
+                    $inventoryNet[$accountId] = round(($inventoryNet[$accountId] ?? 0) + $value, 4);
+                    $offsetNet = round($offsetNet - $value, 4);
+                }
+            }
+
+            $lines = [];
+            foreach ($inventoryNet as $accountId => $net) {
+                if ($net > 0.00005) {
+                    $lines[] = LedgerLine::debit((int) $accountId, $net, "Stock durusti {$locked->number} cancel");
+                } elseif ($net < -0.00005) {
+                    $lines[] = LedgerLine::credit((int) $accountId, -$net, "Stock durusti {$locked->number} cancel");
+                }
+            }
+            if ($offsetNet > 0.00005) {
+                $lines[] = LedgerLine::debit($locked->offset_account_id, $offsetNet, "Stock durusti {$locked->number} cancel");
+            } elseif ($offsetNet < -0.00005) {
+                $lines[] = LedgerLine::credit($locked->offset_account_id, -$offsetNet, "Stock durusti {$locked->number} cancel");
+            }
+
+            $journalId = null;
+            if (count($lines) >= 2) {
+                $journal = $this->posting->post(new LedgerEntry(
+                    entryDate: $today,
+                    lines: $lines,
+                    type: 'stock_adjustment_cancel',
+                    reference: $locked->number,
+                    memo: "Stock durusti {$locked->number} cancel",
+                    source: $locked,
+                ));
+                $journalId = $journal->id;
+                StockLedgerEntry::whereIn('id', $newIds)->update(['journal_id' => $journalId]);
+            }
+
+            $locked->update(['status' => 'cancelled', 'cancel_journal_id' => $journalId, 'cancelled_at' => now()]);
+            $adjustment->refresh();
 
             return $adjustment;
         });

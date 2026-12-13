@@ -1,8 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { CancelDialog, CancelledBanner } from '@/components/cancel-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAppMode } from '@/hooks/use-app-mode';
+import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
 import { statusLabel } from '@/lib/labels';
 
@@ -19,12 +21,53 @@ type Bill = {
     tax_amount: number;
     total: number;
     journal_id: number | null;
+    can_cancel?: boolean;
+    cancelled_at?: string | null;
+    cancel_journal_id?: number | null;
+    cancel_journal?: string | null;
+    open_returns?: string[];
+    payments?: {
+        id: number;
+        number: string;
+        amount: number;
+        only_this_bill: boolean;
+    }[];
+    receipt?: { id: number; number: string; status: string } | null;
     lines: Line[];
 };
 
 export default function ShowBill({ bill }: { bill: Bill }) {
     const { mode } = useAppMode();
+    const { can } = usePermissions();
     const simple = mode === 'simple';
+    const cancelled = bill.status === 'cancelled';
+    const payments = bill.payments ?? [];
+    const ownPayments = payments.filter((p) => p.only_this_bill);
+    const openReturns = bill.open_returns ?? [];
+    const receipt = bill.receipt?.status === 'posted' ? bill.receipt : null;
+
+    const cancelOptions = [
+        ...(receipt
+            ? [
+                  {
+                      key: 'cancel_receipt',
+                      label: `Maal-aamad ${receipt.number} bhi cancel karein (maal wapas)`,
+                      hint: 'Jab maal supplier ko wapas chala gaya ho, ya khareed hi galti thi. Maal stock se nikal jayega.',
+                      defaultChecked: true,
+                  },
+              ]
+            : []),
+        ...(ownPayments.length > 0
+            ? [
+                  {
+                      key: 'undo_payments',
+                      label: `Adaigi ${ownPayments.map((p) => p.number).join(', ')} bhi wapas karein`,
+                      hint: 'Jab supplier ne paisa wapas kar diya ho, ya galti se likha gaya ho — Cash/Bank mein wapas aa jayega.',
+                      defaultChecked: true,
+                  },
+              ]
+            : []),
+    ];
 
     return (
         <>
@@ -58,16 +101,77 @@ export default function ShowBill({ bill }: { bill: Bill }) {
                             </p>
                         </div>
                     </div>
-                    {!simple && bill.journal_id && (
-                        <Button asChild variant="outline" className="h-11 md:h-9">
-                            <Link
-                                href={`/accounting/journals/${bill.journal_id}`}
+                    <div className="flex flex-wrap items-center gap-2">
+                        {!simple && bill.journal_id && (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 md:h-9"
                             >
-                                Voucher Dekhein
-                            </Link>
-                        </Button>
-                    )}
+                                <Link
+                                    href={`/accounting/journals/${bill.journal_id}`}
+                                >
+                                    Voucher Dekhein
+                                </Link>
+                            </Button>
+                        )}
+                        {bill.can_cancel && can('purchase.bill.post') && (
+                            <CancelDialog
+                                url={`/purchase/bills/${bill.id}/cancel`}
+                                title={`Khareed bill ${bill.number ?? ''} cancel karein?`}
+                                body={
+                                    <>
+                                        <p>
+                                            Supplier ka udhaar (Dena hai) is
+                                            bill jitna kam ho jayega aur bill
+                                            "Cancel" ho jayega.
+                                        </p>
+                                        {receipt && (
+                                            <p>
+                                                Neeche wala nishan hata dein to
+                                                maal godown mein hi rahega — us
+                                                ka naya bill ban sakta hai.
+                                            </p>
+                                        )}
+                                        {payments.length > 0 && (
+                                            <p>
+                                                Is bill par{' '}
+                                                <b>
+                                                    Rs{' '}
+                                                    {money(
+                                                        payments.reduce(
+                                                            (t, p) =>
+                                                                t + p.amount,
+                                                            0,
+                                                        ),
+                                                    )}
+                                                </b>{' '}
+                                                diya ja chuka hai — woh supplier
+                                                ke paas advance ban kar rahega,
+                                                ya neeche chunein.
+                                            </p>
+                                        )}
+                                    </>
+                                }
+                                blocker={
+                                    openReturns.length > 0
+                                        ? `Is bill ki wapsi (${openReturns.join(', ')}) pehle cancel karein — phir bill cancel hoga.`
+                                        : undefined
+                                }
+                                options={cancelOptions}
+                            />
+                        )}
+                    </div>
                 </div>
+                {cancelled && (
+                    <CancelledBanner
+                        message="Yeh khareed bill cancel ho chuka hai"
+                        date={bill.cancelled_at}
+                        voucher={bill.cancel_journal}
+                        voucherId={bill.cancel_journal_id}
+                        showVoucher={!simple}
+                    />
+                )}
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">

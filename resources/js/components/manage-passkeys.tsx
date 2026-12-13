@@ -17,9 +17,10 @@ const EmptyState = () => {
             <div className="bg-muted mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl">
                 <KeyRound className="text-muted-foreground h-7 w-7" />
             </div>
-            <p className="font-medium">No passkeys yet</p>
+            <p className="font-medium">Abhi koi passkey nahi</p>
             <p className="text-muted-foreground mt-1 text-sm">
-                Add a passkey to sign in without a password
+                Passkey jorein taake password ke baghair, fingerprint ya face se
+                login ho sake
             </p>
         </div>
     );
@@ -47,8 +48,8 @@ export default function ManagePasskeys(props: Props) {
         <div className="space-y-6">
             <Heading
                 variant="small"
-                title="Passkeys"
-                description="Manage your passkeys for passwordless sign-in"
+                title="Passkey (fingerprint / face se login)"
+                description="Password likhe baghair, phone ke fingerprint ya face se login karein"
             />
 
             <div className="border-border overflow-hidden rounded-lg border">

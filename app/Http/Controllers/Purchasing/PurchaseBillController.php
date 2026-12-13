@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Purchasing;
 
 use App\Http\Controllers\Controller;
+use App\Inventory\InventoryException;
 use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\ExchangeRate;
 use App\Models\GoodsReceipt;
 use App\Models\PurchaseBill;
 use App\Models\Supplier;
+use App\Payments\BillPayments;
+use App\Payments\PaymentException;
 use App\Purchasing\PurchaseBillService;
 use App\Purchasing\PurchasingException;
 use App\Support\Tenancy\TenantManager;
@@ -184,9 +187,36 @@ class PurchaseBillController extends Controller
         return redirect()->route('purchase.bills.show', $bill)->with('success', "Bill {$bill->number} pakka ho gaya.");
     }
 
+    /**
+     * "Galti? Bill cancel karein". With cancel_receipt the bill's maal-aamad is
+     * cancelled too (goods leave the godown) — together that undoes a whole Nai
+     * Khareed; undo_payments also undoes a Paisa Diya made only for this bill.
+     */
+    public function cancel(Request $request, PurchaseBill $bill, PurchaseBillService $service): RedirectResponse
+    {
+        try {
+            $result = $service->cancel($bill, $request->boolean('undo_payments'), $request->boolean('cancel_receipt'));
+        } catch (PurchasingException|InventoryException|PaymentException|PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $parts = ["Bill {$bill->number} cancel ho gaya."];
+        $parts[] = $result['receipt']
+            ? "Maal-aamad {$result['receipt']} bhi cancel ho gayi — maal stock se nikal gaya."
+            : ($bill->goods_receipt_id ? 'Maal godown mein hi hai — us ka naya bill ban sakta hai.' : '');
+        if ($result['reversed'] !== []) {
+            $parts[] = 'Adaigi '.implode(', ', $result['reversed']).' bhi wapas ho gayi.';
+        }
+        if ($result['freed'] > 0.005) {
+            $parts[] = 'Is bill par diya Rs '.number_format($result['freed'], 0).' supplier ke paas advance ban kar raha.';
+        }
+
+        return redirect()->route('purchase.bills.show', $bill)->with('success', trim(implode(' ', array_filter($parts))));
+    }
+
     public function show(PurchaseBill $bill): Response
     {
-        $bill->load(['supplier:id,code,name', 'lines.item:id,code,name', 'lines.account:id,code,name']);
+        $bill->load(['supplier:id,code,name', 'lines.item:id,code,name', 'lines.account:id,code,name', 'cancelJournal:id,number', 'goodsReceipt:id,number,status']);
 
         return Inertia::render('purchase/bills/show', [
             'bill' => [
@@ -203,6 +233,18 @@ class PurchaseBillController extends Controller
                 'tax_amount' => (float) $bill->tax_amount,
                 'total' => (float) $bill->total,
                 'journal_id' => $bill->journal_id,
+                // "Galti? Bill cancel karein": what the dialog needs to say.
+                'can_cancel' => $bill->isPosted(),
+                'cancelled_at' => $bill->cancelled_at?->toDateString(),
+                'cancel_journal_id' => $bill->cancel_journal_id,
+                'cancel_journal' => $bill->cancelJournal?->number,
+                'open_returns' => $bill->returns()->where('status', 'posted')->pluck('number'),
+                'payments' => $bill->isPosted() ? BillPayments::ownPayments($bill) : [],
+                'receipt' => $bill->goodsReceipt ? [
+                    'id' => $bill->goodsReceipt->id,
+                    'number' => $bill->goodsReceipt->number,
+                    'status' => $bill->goodsReceipt->status,
+                ] : null,
                 'lines' => $bill->lines->map(fn ($l) => [
                     'label' => $l->item ? $l->item->code.' — '.$l->item->name : ($l->account ? $l->account->code.' — '.$l->account->name : '—'),
                     'quantity' => (float) $l->quantity,

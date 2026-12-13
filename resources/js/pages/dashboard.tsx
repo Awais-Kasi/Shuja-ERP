@@ -21,6 +21,8 @@ import {
     Package,
     Percent,
     Receipt,
+    ShieldAlert,
+    ShieldCheck,
     ShoppingCart,
     Sparkles,
     Trophy,
@@ -104,7 +106,11 @@ type DashboardProps = {
         status: string;
     } | null;
     role: string | null;
+    /** Admins only (user.manage); null hides the badge. */
+    backup: Backup | null;
 };
+
+type Backup = { last_at: string | null; days: number | null; count: number };
 
 const gradient = (from: string, to: string) => ({
     backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
@@ -310,6 +316,7 @@ export default function Dashboard({
     tankhwa,
     fiscalYear,
     role,
+    backup,
 }: DashboardProps) {
     const { auth, tenant } = usePage().props;
     const { can } = usePermissions();
@@ -556,6 +563,8 @@ export default function Dashboard({
                         <BannerClock />
                     </div>
                 </div>
+
+                {backup && <BackupBadge backup={backup} />}
 
                 {/* Jaldi Kaam — big tiles for the daily work: 2 per row, 4 once the
                     box itself is wide enough (it is narrower beside the open menu). */}
@@ -1402,6 +1411,45 @@ function TopItems({ items }: { items: TopItem[] }) {
                     </div>
                 </div>
             ))}
+        </div>
+    );
+}
+
+/**
+ * Is the record safe? The server writes a database backup every night at 02:00;
+ * this shows the owner (admins only) when the last one was made. A missing or
+ * old backup is shown in amber — it usually means the server's scheduler is
+ * not running, which only the person who runs the server can fix.
+ */
+function BackupBadge({ backup }: { backup: Backup }) {
+    const fresh = backup.days !== null && backup.days <= 1;
+
+    if (fresh) {
+        return (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="size-4 shrink-0" />
+                <span>
+                    Record mehfooz hai — aakhri backup:{' '}
+                    <span className="font-medium">{backup.last_at}</span>
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-800 dark:text-amber-300">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+            <div>
+                <div className="font-semibold">
+                    {backup.last_at
+                        ? `Backup ${backup.days} din purana hai (aakhri: ${backup.last_at})`
+                        : 'Abhi tak koi backup nahi bana'}
+                </div>
+                <div className="text-xs opacity-90">
+                    Record ki hifazat ke liye server par roz ka backup chalu
+                    karwayein — jo shakhs server chalata hai us se kahein.
+                </div>
+            </div>
         </div>
     );
 }

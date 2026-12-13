@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Hr;
 use App\Http\Controllers\Controller;
 use App\Ledger\PostingException;
 use App\Models\Account;
+use App\Models\WageEntry;
+use App\Models\WagePayment;
 use App\Models\WageWorker;
 use App\Payroll\WageException;
 use App\Payroll\WageService;
@@ -20,8 +22,8 @@ class WageController extends Controller
     public function index(): Response
     {
         $workers = WageWorker::query()
-            ->withSum('entries as earned', 'amount')
-            ->withSum('payments as paid', 'amount')
+            ->withSum(['entries as earned' => fn ($q) => $q->whereNull('reversed_at')], 'amount')
+            ->withSum(['payments as paid' => fn ($q) => $q->whereNull('reversed_at')], 'amount')
             ->orderBy('code')
             ->get()
             ->map(fn (WageWorker $w) => [
@@ -76,12 +78,15 @@ class WageController extends Controller
 
     public function show(WageWorker $worker): Response
     {
-        $worker->load(['entries', 'payments']);
+        $worker->load(['entries.reversalJournal:id,number', 'payments.reversalJournal:id,number']);
 
-        // Merge work + payments into one chronological wallet ledger with a running balance.
+        // Merge work + payments into one chronological wallet ledger with a running
+        // balance. A row undone with "Galti? Wapas karein" stays visible (struck
+        // through) but no longer counts.
         $items = collect();
         foreach ($worker->entries as $e) {
             $items->push([
+                'id' => $e->id,
                 'date' => $e->entry_date->toDateString(),
                 'ts' => (string) $e->created_at,
                 'number' => $e->number,
@@ -89,10 +94,12 @@ class WageController extends Controller
                 'detail' => ($e->description ?: 'Kaam').' — '.rtrim(rtrim(number_format((float) $e->quantity, 2), '0'), '.').' × '.rtrim(rtrim(number_format((float) $e->rate, 2), '0'), '.'),
                 'earned' => (float) $e->amount,
                 'paid' => 0.0,
+                'reversed_by' => $e->isReversed() ? ($e->reversalJournal?->number ?? '—') : null,
             ]);
         }
         foreach ($worker->payments as $p) {
             $items->push([
+                'id' => $p->id,
                 'date' => $p->payment_date->toDateString(),
                 'ts' => (string) $p->created_at,
                 'number' => $p->number,
@@ -100,14 +107,18 @@ class WageController extends Controller
                 'detail' => $p->reference ?: 'Paisa diya',
                 'earned' => 0.0,
                 'paid' => (float) $p->amount,
+                'reversed_by' => $p->isReversed() ? ($p->reversalJournal?->number ?? '—') : null,
             ]);
         }
 
         $balance = 0.0;
         $rows = $items->sortBy([['date', 'asc'], ['ts', 'asc']])->values()->map(function ($r) use (&$balance) {
-            $balance = round($balance + $r['earned'] - $r['paid'], 2);
+            if ($r['reversed_by'] === null) {
+                $balance = round($balance + $r['earned'] - $r['paid'], 2);
+            }
 
             return [
+                'id' => $r['id'],
                 'date' => $r['date'],
                 'number' => $r['number'],
                 'type' => $r['type'],
@@ -115,6 +126,7 @@ class WageController extends Controller
                 'earned' => $r['earned'],
                 'paid' => $r['paid'],
                 'balance' => $balance,
+                'reversed_by' => $r['reversed_by'],
             ];
         });
 
@@ -129,8 +141,8 @@ class WageController extends Controller
                 'is_active' => (bool) $worker->is_active,
             ],
             'rows' => $rows,
-            'totalEarned' => round((float) $worker->entries->sum('amount'), 2),
-            'totalPaid' => round((float) $worker->payments->sum('amount'), 2),
+            'totalEarned' => round((float) $worker->entries->filter(fn ($e) => ! $e->isReversed())->sum('amount'), 2),
+            'totalPaid' => round((float) $worker->payments->filter(fn ($p) => ! $p->isReversed())->sum('amount'), 2),
             'balance' => $balance,
             'today' => now()->toDateString(),
             'accounts' => Account::whereIn('control_type', ['cash', 'bank'])->where('is_active', true)
@@ -154,6 +166,34 @@ class WageController extends Controller
         }
 
         return back()->with('success', 'Kaam likh liya — raqam mazdoor ke hisaab mein jur gayi.');
+    }
+
+    /** "Galti? Wapas karein" on a work row. */
+    public function reverseEntry(WageWorker $worker, WageEntry $entry, WageService $service): RedirectResponse
+    {
+        abort_unless((int) $entry->wage_worker_id === (int) $worker->id, 404);
+
+        try {
+            $service->reverseEntry($entry);
+        } catch (WageException|PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Kaam {$entry->number} wapas ho gaya — raqam mazdoor ke hisaab se nikal gayi.");
+    }
+
+    /** "Galti? Wapas karein" on a payment row. */
+    public function reversePayment(WageWorker $worker, WagePayment $payment, WageService $service): RedirectResponse
+    {
+        abort_unless((int) $payment->wage_worker_id === (int) $worker->id, 404);
+
+        try {
+            $service->reversePayment($payment);
+        } catch (WageException|PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Adaigi {$payment->number} wapas ho gayi — paisa wapas khate mein aa gaya, mazdoor ka baqi barh gaya.");
     }
 
     public function pay(Request $request, WageWorker $worker, WageService $service, TenantManager $tenant): RedirectResponse

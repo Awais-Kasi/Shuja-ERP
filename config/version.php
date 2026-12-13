@@ -16,6 +16,6 @@
 */
 
 return [
-    'number' => '1.9.0',
-    'released_on' => '2026-12-10',
+    'number' => '1.10.0',
+    'released_on' => '2026-12-13',
 ];

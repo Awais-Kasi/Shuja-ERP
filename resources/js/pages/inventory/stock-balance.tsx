@@ -78,7 +78,7 @@ export default function StockBalance({
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border">
-                    <table className="w-full text-sm">
+                    <table data-phone-cards className="w-full text-sm">
                         <thead className="bg-muted/50 text-muted-foreground">
                             <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                                 <th className="text-left">Maal</th>

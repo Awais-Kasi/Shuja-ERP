@@ -11,6 +11,7 @@ import { PrintHeader } from '@/components/print-header';
 import { Toaster } from '@/components/ui/sonner';
 import { WelcomeGuide } from '@/components/welcome-guide';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { usePhoneCards } from '@/hooks/use-phone-cards';
 import type { AppLayoutProps } from '@/types';
 
 /** Room for the phone tab bar (bar + raised Nai Bikri + iPhone home strip). */
@@ -23,6 +24,8 @@ export default function AppSidebarLayout({
     // The tab bar shows below 768px, but the toaster's own phone layout only
     // starts below 600px, so lift toasts above the bar for the whole range.
     const isMobile = useIsMobile();
+    // <table data-phone-cards> → stacked cards on phones (labels per cell).
+    usePhoneCards();
 
     return (
         <ConfirmProvider>

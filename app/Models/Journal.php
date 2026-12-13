@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class Journal extends Model
@@ -44,6 +45,12 @@ class Journal extends Model
     public function reverses(): BelongsTo
     {
         return $this->belongsTo(Journal::class, 'reverses_id');
+    }
+
+    /** The opposite (ulta) voucher that undid this one, if any. */
+    public function reversedBy(): HasOne
+    {
+        return $this->hasOne(Journal::class, 'reverses_id');
     }
 
     public function source(): MorphTo

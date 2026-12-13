@@ -84,8 +84,7 @@ export default function CreatePayment({
               pick: 'Gahak chunein',
               account: 'Paisa kahan aaya?',
               due: 'Is gahak se lena baqi',
-              pickFirst:
-                  'Pehle gahak chunein — us ke baqi bill yahan aayenge.',
+              pickFirst: 'Pehle gahak chunein — us ke baqi bill yahan aayenge.',
               Icon: HandCoins,
               color: 'text-emerald-600',
           }
@@ -124,8 +123,11 @@ export default function CreatePayment({
         memo: '',
     });
 
-    const multiCurrency = currencies.length > 1;
-    const isForeign = form.data.currency !== baseCurrency;
+    // Simple mode never shows the currency / rate fields: like a one-currency
+    // business, everything is in the base currency at rate 1.
+    const multiCurrency = !simple && currencies.length > 1;
+    const currency = multiCurrency ? form.data.currency : baseCurrency;
+    const isForeign = currency !== baseCurrency;
     const fxRate = parseFloat(form.data.fx_rate) || 0;
     const amount = parseFloat(form.data.amount) || 0;
     const sym = (c: string) => (c === baseCurrency ? 'Rs' : c);
@@ -162,8 +164,8 @@ export default function CreatePayment({
     );
     // Only documents in the payment currency can be settled (each clears at its own booking rate).
     const docs = useMemo(
-        () => partyDocs.filter((d) => d.currency === form.data.currency),
-        [partyDocs, form.data.currency],
+        () => partyDocs.filter((d) => d.currency === currency),
+        [partyDocs, currency],
     );
     // What the party still owes / is owed, per currency (just Rs for most businesses).
     const dueByCurrency = useMemo(() => {
@@ -260,6 +262,8 @@ export default function CreatePayment({
         // transform() returns nothing here — call it on its own, then post.
         form.transform((data) => ({
             ...data,
+            // No currency fields on screen (Simple mode) = base currency, rate 1.
+            ...(multiCurrency ? {} : { currency: baseCurrency, fx_rate: '1' }),
             auto_allocate: auto,
             allocations: auto
                 ? []
@@ -405,15 +409,18 @@ export default function CreatePayment({
                                     dueByCurrency.length > 0 && (
                                         <p className="text-xs">
                                             Khule bill:{' '}
-                                            {dueByCurrency.map(([cur, v], i) => (
-                                                <span key={cur}>
-                                                    {i > 0 && ' · '}
-                                                    <span className="font-mono tabular-nums">
-                                                        {sym(cur)} {money(v.sum)}
-                                                    </span>{' '}
-                                                    ({v.count} bill)
-                                                </span>
-                                            ))}
+                                            {dueByCurrency.map(
+                                                ([cur, v], i) => (
+                                                    <span key={cur}>
+                                                        {i > 0 && ' · '}
+                                                        <span className="font-mono tabular-nums">
+                                                            {sym(cur)}{' '}
+                                                            {money(v.sum)}
+                                                        </span>{' '}
+                                                        ({v.count} bill)
+                                                    </span>
+                                                ),
+                                            )}
                                         </p>
                                     )}
                             </div>
@@ -421,9 +428,7 @@ export default function CreatePayment({
                     </div>
 
                     <div className="grid gap-1.5">
-                        <Label htmlFor="amount">
-                            Raqam ({sym(form.data.currency)})
-                        </Label>
+                        <Label htmlFor="amount">Raqam ({sym(currency)})</Label>
                         <div className="flex gap-2">
                             <Input
                                 id="amount"
@@ -614,8 +619,8 @@ export default function CreatePayment({
                                         disabled={amount <= 0}
                                         onClick={fillOldestFirst}
                                     >
-                                        <Wand2 className="size-4" /> Purane
-                                        bill pehle chukayein
+                                        <Wand2 className="size-4" /> Purane bill
+                                        pehle chukayein
                                     </Button>
                                     <Button
                                         type="button"
@@ -759,7 +764,7 @@ export default function CreatePayment({
                             <span
                                 className={`font-mono text-xl font-bold tabular-nums ${cfg.color}`}
                             >
-                                {sym(form.data.currency)} {money(amount)}
+                                {sym(currency)} {money(amount)}
                             </span>
                         </div>
                         {amount > 0 && form.data.party_id && (

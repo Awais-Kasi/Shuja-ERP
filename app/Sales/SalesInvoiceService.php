@@ -10,6 +10,9 @@ use App\Models\Account;
 use App\Models\NumberSequence;
 use App\Models\SalesInvoice;
 use App\Models\SalesOrderLine;
+use App\Models\StockLedgerEntry;
+use App\Payments\AdvanceApplier;
+use App\Payments\BillPayments;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +33,8 @@ class SalesInvoiceService
         private readonly InventoryService $inventory,
         private readonly PostingEngine $posting,
         private readonly TenantManager $tenant,
+        private readonly AdvanceApplier $advances,
+        private readonly BillPayments $billPayments,
     ) {}
 
     public function post(SalesInvoice $invoice): SalesInvoice
@@ -164,7 +169,77 @@ class SalesInvoiceService
 
             $this->syncSalesOrderStatus($invoice);
 
-            return $invoice;
+            // Money the customer paid in advance pays this bill straight away.
+            $this->advances->settleCustomer($invoice->customer);
+
+            return $invoice->refresh();
+        });
+    }
+
+    /**
+     * "Galti? Bill cancel karein" — undoes a posted bill completely: the goods go
+     * back into the godown at the cost they left at, and the opposite (ulta)
+     * voucher cancels the sale, tax, laagat and the customer's udhaar. The bill
+     * stays on record marked "Cancel".
+     *
+     * Money already taken against the bill either stays on the customer's Khata
+     * as an advance, or — with $undoOwnReceipts — a Paisa Aaya made only for this
+     * bill is undone too (e.g. the cash of a mistaken Nai Bikri).
+     *
+     * @return array{freed: float, reversed: list<string>}
+     */
+    public function cancel(SalesInvoice $invoice, bool $undoOwnReceipts = false): array
+    {
+        return DB::transaction(function () use ($invoice, $undoOwnReceipts) {
+            $locked = SalesInvoice::whereKey($invoice->id)->lockForUpdate()->first();
+            if (! $locked || $locked->isCancelled()) {
+                throw new SalesException('Yeh bill pehle hi cancel ho chuka hai.');
+            }
+            if (! $locked->isPosted() || ! $locked->journal_id) {
+                throw new SalesException('Sirf pakka bill cancel ho sakta hai.');
+            }
+            $returnNo = $locked->returns()->where('status', 'posted')->value('number');
+            if ($returnNo) {
+                throw new SalesException("Is bill ki wapsi {$returnNo} pehle cancel karein, phir bill cancel hoga.");
+            }
+
+            $money = $this->billPayments->release($locked, $undoOwnReceipts);
+
+            $locked->load('lines.item', 'warehouse', 'customer');
+            $today = now()->toDateString();
+            $sleIds = [];
+            foreach ($locked->lines as $line) {
+                $qty = (float) $line->quantity;
+                if ($qty <= 0) {
+                    continue;
+                }
+                // Back into stock at exactly the cost the sale took out.
+                $sleIds[] = $this->inventory->receive($line->item, $locked->warehouse, $qty, round((float) $line->cost / $qty, 6), [
+                    'posting_date' => $today,
+                    'entry_type' => 'receipt',
+                    'source' => $locked,
+                    'voucher_no' => $locked->number,
+                    'remarks' => 'Bill cancel — maal wapas stock mein',
+                ])->id;
+
+                if ($line->sales_order_line_id) {
+                    $orderLine = SalesOrderLine::whereKey($line->sales_order_line_id)->lockForUpdate()->first();
+                    $orderLine?->update(['delivered_qty' => round(max(0, (float) $orderLine->delivered_qty - $qty), 4)]);
+                }
+            }
+
+            $reversal = $this->posting->reverse($locked->journal()->firstOrFail(), $today);
+            StockLedgerEntry::whereIn('id', $sleIds)->update(['journal_id' => $reversal->id]);
+
+            $locked->update(['status' => 'cancelled', 'cancel_journal_id' => $reversal->id, 'cancelled_at' => now()]);
+            $this->syncSalesOrderStatus($locked);
+
+            // Money freed from this bill pays the customer's other open bills.
+            $this->advances->settleCustomer($locked->customer);
+
+            $invoice->refresh();
+
+            return $money;
         });
     }
 

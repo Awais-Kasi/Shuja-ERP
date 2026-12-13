@@ -1,9 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, MessageCircle, Printer } from 'lucide-react';
+import { CancelDialog, CancelledBanner } from '@/components/cancel-dialog';
 import { PhoneLink } from '@/components/phone-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAppMode } from '@/hooks/use-app-mode';
+import { usePermissions } from '@/hooks/use-permissions';
 import { money, whatsappUrl } from '@/lib/format';
 import { statusLabel } from '@/lib/labels';
 
@@ -27,17 +29,37 @@ type Invoice = {
     returned?: number;
     cogs_total: number;
     journal_id: number | null;
+    can_cancel?: boolean;
+    cancelled_at?: string | null;
+    cancel_journal_id?: number | null;
+    cancel_journal?: string | null;
+    open_returns?: string[];
+    payments?: BillPayment[];
     lines: Line[];
+};
+
+/** Money already tied to this bill (shown on the cancel dialog). */
+type BillPayment = {
+    id: number;
+    number: string;
+    amount: number;
+    only_this_bill: boolean;
 };
 
 export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
     const { mode } = useAppMode();
+    const { can } = usePermissions();
     const simple = mode === 'simple';
+    const cancelled = invoice.status === 'cancelled';
+    const payments = invoice.payments ?? [];
+    const ownReceipts = payments.filter((p) => p.only_this_bill);
+    const openReturns = invoice.open_returns ?? [];
     const grossProfit = invoice.subtotal - invoice.cogs_total;
     const posted = invoice.status === 'posted';
     const paid = invoice.amount_paid ?? 0;
     const returned = invoice.returned ?? 0;
-    const balance = invoice.balance ?? Math.max(0, invoice.total - paid - returned);
+    const balance =
+        invoice.balance ?? Math.max(0, invoice.total - paid - returned);
     const customerName = invoice.customer_name ?? invoice.customer;
 
     // 'Bill {n}: Rs {total}, baqi Rs {balance} — {company}'
@@ -121,8 +143,72 @@ export default function ShowInvoice({ invoice }: { invoice: Invoice }) {
                                 </Link>
                             </Button>
                         )}
+                        {invoice.can_cancel && can('sales.invoice.post') && (
+                            <CancelDialog
+                                url={`/sales/invoices/${invoice.id}/cancel`}
+                                title={`Bill ${invoice.number ?? ''} cancel karein?`}
+                                body={
+                                    <>
+                                        <p>
+                                            Bechaa hua maal wapas godown mein aa
+                                            jayega, aur bikri, munafa aur gahak
+                                            ka udhaar — sab pehle jaisa ho
+                                            jayega.
+                                        </p>
+                                        {payments.length > 0 && (
+                                            <p>
+                                                Is bill par{' '}
+                                                <b>
+                                                    Rs{' '}
+                                                    {money(
+                                                        payments.reduce(
+                                                            (t, p) =>
+                                                                t + p.amount,
+                                                            0,
+                                                        ),
+                                                    )}
+                                                </b>{' '}
+                                                aa chuka hai (
+                                                {payments
+                                                    .map((p) => p.number)
+                                                    .join(', ')}
+                                                ). Woh gahak ke khate mein
+                                                advance ban kar rahega — ya
+                                                neeche chunein.
+                                            </p>
+                                        )}
+                                    </>
+                                }
+                                blocker={
+                                    openReturns.length > 0
+                                        ? `Is bill ki wapsi (${openReturns.join(', ')}) pehle cancel karein — phir bill cancel hoga.`
+                                        : undefined
+                                }
+                                options={
+                                    ownReceipts.length > 0
+                                        ? [
+                                              {
+                                                  key: 'undo_receipts',
+                                                  label: `Raseed ${ownReceipts.map((p) => p.number).join(', ')} bhi wapas karein`,
+                                                  hint: 'Jab paisa gahak ko wapas de diya ho, ya galti se likha gaya ho — Cash/Bank se bhi nikal jayega.',
+                                                  defaultChecked: true,
+                                              },
+                                          ]
+                                        : []
+                                }
+                            />
+                        )}
                     </div>
                 </div>
+                {cancelled && (
+                    <CancelledBanner
+                        message="Yeh bill cancel ho chuka hai"
+                        date={invoice.cancelled_at}
+                        voucher={invoice.cancel_journal}
+                        voucherId={invoice.cancel_journal_id}
+                        showVoucher={!simple}
+                    />
+                )}
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground text-xs uppercase">

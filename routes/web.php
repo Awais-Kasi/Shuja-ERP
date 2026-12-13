@@ -76,6 +76,28 @@ Route::get('version', function () {
     ]);
 })->name('version');
 
+// "Install as an app" manifest (public — the browser fetches it before login).
+Route::get('manifest.webmanifest', function () {
+    $name = (string) config('app.name', 'ERP');
+
+    return response()->json([
+        'name' => $name,
+        'short_name' => mb_strlen($name) > 12 ? mb_substr($name, 0, 12) : $name,
+        'description' => 'Bikri, khareed, udhaar aur hisaab — ek jagah.',
+        'start_url' => '/dashboard',
+        'scope' => '/',
+        'display' => 'standalone',
+        'orientation' => 'portrait',
+        'background_color' => '#ffffff',
+        'theme_color' => '#4f46e5',
+        'icons' => [
+            ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/icons/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ],
+    ], 200, ['Content-Type' => 'application/manifest+json']);
+})->name('manifest');
+
 Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -88,6 +110,9 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
     // One-screen business expense ("Nai Kharcha") — posts a balanced journal behind the scenes.
     Route::get('expense', [ExpenseController::class, 'create'])->middleware('can:purchase.payment.manage')->name('expense.create');
     Route::post('expense', [ExpenseController::class, 'store'])->middleware('can:purchase.payment.manage')->name('expense.store');
+    // "Saare Kharchay" — the list of Nai Kharcha entries, each with an undo.
+    Route::get('expenses', [ExpenseController::class, 'index'])->middleware('can:purchase.payment.manage')->name('expense.index');
+    Route::post('expenses/{journal}/reverse', [ExpenseController::class, 'reverse'])->middleware('can:purchase.payment.manage')->name('expense.reverse');
     Route::get('search', [SearchController::class, 'index'])->name('search');
 
     // Active-company switching
@@ -154,6 +179,7 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
         Route::get('adjustments/create', [StockAdjustmentController::class, 'create'])->middleware('can:inventory.adjustment.create')->name('adjustments.create');
         Route::post('adjustments', [StockAdjustmentController::class, 'store'])->middleware('can:inventory.adjustment.create')->name('adjustments.store');
         Route::get('adjustments/{adjustment}', [StockAdjustmentController::class, 'show'])->middleware('can:inventory.stock.view')->name('adjustments.show');
+        Route::post('adjustments/{adjustment}/cancel', [StockAdjustmentController::class, 'cancel'])->middleware('can:inventory.adjustment.create')->name('adjustments.cancel');
 
         Route::get('transfers', [StockTransferController::class, 'index'])->middleware('can:inventory.stock.view')->name('transfers.index');
         Route::get('transfers/create', [StockTransferController::class, 'create'])->middleware('can:inventory.adjustment.create')->name('transfers.create');
@@ -182,11 +208,13 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
         Route::get('receipts/create', [GoodsReceiptController::class, 'create'])->middleware('can:purchase.grn.create')->name('receipts.create');
         Route::post('receipts', [GoodsReceiptController::class, 'store'])->middleware('can:purchase.grn.create')->name('receipts.store');
         Route::get('receipts/{receipt}', [GoodsReceiptController::class, 'show'])->middleware('can:purchase.grn.create')->name('receipts.show');
+        Route::post('receipts/{receipt}/cancel', [GoodsReceiptController::class, 'cancel'])->middleware('can:purchase.grn.create')->name('receipts.cancel');
 
         Route::get('bills', [PurchaseBillController::class, 'index'])->middleware('can:purchase.bill.post')->name('bills.index');
         Route::get('bills/create', [PurchaseBillController::class, 'create'])->middleware('can:purchase.bill.post')->name('bills.create');
         Route::post('bills', [PurchaseBillController::class, 'store'])->middleware('can:purchase.bill.post')->name('bills.store');
         Route::get('bills/{bill}', [PurchaseBillController::class, 'show'])->middleware('can:purchase.bill.post')->name('bills.show');
+        Route::post('bills/{bill}/cancel', [PurchaseBillController::class, 'cancel'])->middleware('can:purchase.bill.post')->name('bills.cancel');
 
         Route::get('supplier-ledger', [PurchaseReportController::class, 'supplierLedger'])->middleware('can:purchase.order.manage')->name('supplier-ledger');
         Route::get('supplier-ledger/{supplier}', [PurchaseReportController::class, 'supplierStatement'])->middleware('can:purchase.order.manage')->name('supplier-statement');
@@ -228,6 +256,7 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
         Route::post('invoices', [SalesInvoiceController::class, 'store'])->middleware('can:sales.invoice.post')->name('invoices.store');
         Route::get('invoices/{invoice}', [SalesInvoiceController::class, 'show'])->middleware('can:sales.invoice.post')->name('invoices.show');
         Route::get('invoices/{invoice}/print', [SalesInvoiceController::class, 'print'])->middleware('can:sales.invoice.post')->name('invoices.print');
+        Route::post('invoices/{invoice}/cancel', [SalesInvoiceController::class, 'cancel'])->middleware('can:sales.invoice.post')->name('invoices.cancel');
 
         Route::get('customer-ledger', [SalesReportController::class, 'customerLedger'])->middleware('can:sales.order.manage')->name('customer-ledger');
         Route::get('customer-ledger/{customer}', [SalesReportController::class, 'customerStatement'])->middleware('can:sales.order.manage')->name('customer-statement');
@@ -361,6 +390,8 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
         // One-click "Tankhwa Dein" — a simple salary payment (Dr salary / Cr cash|bank).
         Route::get('tankhwa', [TankhwaController::class, 'create'])->middleware('can:hr.payroll.pay')->name('tankhwa.create');
         Route::post('tankhwa', [TankhwaController::class, 'store'])->middleware('can:hr.payroll.pay')->name('tankhwa.store');
+        Route::get('tankhwa/list', [TankhwaController::class, 'index'])->middleware('can:hr.payroll.pay')->name('tankhwa.index');
+        Route::post('tankhwa/{journal}/reverse', [TankhwaController::class, 'reverse'])->middleware('can:hr.payroll.pay')->name('tankhwa.reverse');
 
         Route::get('employees', [EmployeeController::class, 'index'])->middleware('can:hr.employee.view')->name('employees.index');
         Route::post('employees', [EmployeeController::class, 'store'])->middleware('can:hr.employee.manage')->name('employees.store');
@@ -389,6 +420,8 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
         Route::put('wages/{worker}', [WageController::class, 'updateWorker'])->middleware('can:hr.payroll.run')->name('wages.update');
         Route::post('wages/{worker}/work', [WageController::class, 'recordWork'])->middleware('can:hr.payroll.run')->name('wages.work');
         Route::post('wages/{worker}/pay', [WageController::class, 'pay'])->middleware('can:hr.payroll.pay')->name('wages.pay');
+        Route::post('wages/{worker}/work/{entry}/reverse', [WageController::class, 'reverseEntry'])->middleware('can:hr.payroll.run')->name('wages.work.reverse');
+        Route::post('wages/{worker}/pay/{payment}/reverse', [WageController::class, 'reversePayment'])->middleware('can:hr.payroll.pay')->name('wages.pay.reverse');
     });
 });
 

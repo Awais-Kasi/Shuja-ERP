@@ -19,6 +19,19 @@
             })();
         </script>
 
+        {{-- "Likhai ka size" (Rang aur Likhai settings): apply the saved size before the first paint so text never jumps --}}
+        <script>
+            (function() {
+                try {
+                    var px = { large: '18px', xlarge: '20px' }[localStorage.getItem('erp-font-size')];
+
+                    if (px) {
+                        document.documentElement.style.fontSize = px;
+                    }
+                } catch (e) {}
+            })();
+        </script>
+
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {
@@ -32,7 +45,11 @@
 
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
+
+        {{-- Install as a phone app (PWA): manifest + the address-bar colour --}}
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#4f46e5">
 
         @fonts
 

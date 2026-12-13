@@ -7,6 +7,7 @@ use App\Inventory\InventoryException;
 use App\Ledger\PostingException;
 use App\Models\GoodsReceipt;
 use App\Models\Item;
+use App\Models\PurchaseBill;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\Warehouse;
@@ -133,9 +134,26 @@ class GoodsReceiptController extends Controller
         return redirect()->route('purchase.receipts.show', $grn)->with('success', "Goods receipt {$grn->number} posted.");
     }
 
+    /** "Galti? Cancel karein" — the goods leave the godown again. */
+    public function cancel(GoodsReceipt $receipt, GoodsReceiptService $service): RedirectResponse
+    {
+        try {
+            $service->cancel($receipt);
+        } catch (InventoryException $e) {
+            // The goods were sold / used meanwhile, so they can't be taken back out.
+            return back()->with('error', 'Maal-aamad cancel nahi ho sakti — '.$e->getMessage());
+        } catch (PurchasingException|PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('purchase.receipts.show', $receipt)
+            ->with('success', "Maal-aamad {$receipt->number} cancel ho gayi — maal stock se nikal gaya.");
+    }
+
     public function show(GoodsReceipt $receipt): Response
     {
-        $receipt->load(['supplier:id,code,name', 'warehouse:id,code,name', 'lines.item:id,code,name']);
+        $receipt->load(['supplier:id,code,name', 'warehouse:id,code,name', 'lines.item:id,code,name', 'cancelJournal:id,number']);
+        $bill = PurchaseBill::where('goods_receipt_id', $receipt->id)->where('status', 'posted')->first(['id', 'number']);
 
         return Inertia::render('purchase/receipts/show', [
             'receipt' => [
@@ -149,6 +167,12 @@ class GoodsReceiptController extends Controller
                 'memo' => $receipt->memo,
                 'journal_id' => $receipt->journal_id,
                 'total_value' => (float) $receipt->total_value,
+                // A maal-aamad that is billed must have its bill cancelled first.
+                'can_cancel' => $receipt->isPosted() && ! $bill,
+                'bill' => $bill ? ['id' => $bill->id, 'number' => $bill->number] : null,
+                'cancelled_at' => $receipt->cancelled_at?->toDateString(),
+                'cancel_journal_id' => $receipt->cancel_journal_id,
+                'cancel_journal' => $receipt->cancelJournal?->number,
                 'lines' => $receipt->lines->map(fn ($l) => [
                     'item' => $l->item->code.' — '.$l->item->name,
                     'quantity' => (float) $l->quantity,

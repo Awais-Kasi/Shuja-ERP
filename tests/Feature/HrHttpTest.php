@@ -88,7 +88,7 @@ class HrHttpTest extends TestCase
             ->assertSessionHas('success', fn ($m) => str_starts_with($m, 'Tankhwa de di'));
 
         $this->actingAs($this->userWith(['hr.payroll.pay', 'accounting.report.view']))
-            ->post('/hr/tankhwa', $payload)
+            ->post('/hr/tankhwa', $payload + ['confirm_duplicate' => true])
             ->assertRedirect('/day-book');
     }
 

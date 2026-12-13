@@ -128,6 +128,51 @@ class WageService
         });
     }
 
+    /**
+     * "Galti? Wapas karein" on a work row: posts the opposite (ulta) voucher so
+     * the earning leaves the worker's wallet and Profit & Loss. The row stays,
+     * marked Wapas — nothing is deleted.
+     */
+    public function reverseEntry(WageEntry $entry): WageEntry
+    {
+        return DB::transaction(function () use ($entry) {
+            $locked = WageEntry::whereKey($entry->id)->lockForUpdate()->first();
+            if (! $locked || $locked->isReversed()) {
+                throw new WageException('Yeh kaam pehle hi wapas ho chuka hai.');
+            }
+            if (! $locked->journal_id) {
+                throw new WageException('Is kaam ka voucher nahi mila — admin se rabta karein.');
+            }
+
+            $reversal = $this->posting->reverse($locked->journal()->firstOrFail());
+            $locked->update(['reversal_journal_id' => $reversal->id, 'reversed_at' => now()]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * "Galti? Wapas karein" on a payment row: the money goes back into Cash/Bank
+     * and the worker's baqi rises again by the same amount.
+     */
+    public function reversePayment(WagePayment $payment): WagePayment
+    {
+        return DB::transaction(function () use ($payment) {
+            $locked = WagePayment::whereKey($payment->id)->lockForUpdate()->first();
+            if (! $locked || $locked->isReversed()) {
+                throw new WageException('Yeh adaigi pehle hi wapas ho chuki hai.');
+            }
+            if (! $locked->journal_id) {
+                throw new WageException('Is adaigi ka voucher nahi mila — admin se rabta karein.');
+            }
+
+            $reversal = $this->posting->reverse($locked->journal()->firstOrFail());
+            $locked->update(['reversal_journal_id' => $reversal->id, 'reversed_at' => now()]);
+
+            return $locked;
+        });
+    }
+
     private function wagesPayableAccount(): int
     {
         $id = Account::where('control_type', 'wages_payable')->value('id');

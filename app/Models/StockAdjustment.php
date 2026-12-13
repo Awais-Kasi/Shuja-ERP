@@ -13,7 +13,7 @@ class StockAdjustment extends Model
 
     protected $fillable = [
         'company_id', 'number', 'adjustment_date', 'reason', 'offset_account_id',
-        'memo', 'status', 'journal_id', 'posted_at', 'created_by',
+        'memo', 'status', 'journal_id', 'posted_at', 'created_by', 'cancel_journal_id', 'cancelled_at',
     ];
 
     protected function casts(): array
@@ -21,6 +21,7 @@ class StockAdjustment extends Model
         return [
             'adjustment_date' => 'date',
             'posted_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -42,5 +43,16 @@ class StockAdjustment extends Model
     public function isPosted(): bool
     {
         return $this->status === 'posted';
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === 'cancelled';
+    }
+
+    /** The opposite (ulta) voucher that undid this document. */
+    public function cancelJournal(): BelongsTo
+    {
+        return $this->belongsTo(Journal::class, 'cancel_journal_id');
     }
 }

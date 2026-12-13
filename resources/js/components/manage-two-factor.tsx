@@ -48,15 +48,15 @@ export default function ManageTwoFactor(props: Props) {
         <div className="space-y-6">
             <Heading
                 variant="small"
-                title="Two-factor authentication"
-                description="Manage your two-factor authentication settings"
+                title="2-step tasdeeq (2FA)"
+                description="Login par password ke saath phone ka code bhi maanga jaye — is se account zyada mehfooz rehta hai"
             />
             {twoFactorEnabled ? (
                 <div className="flex flex-col items-start justify-start space-y-4">
                     <p className="text-muted-foreground text-sm">
-                        You will be prompted for a secure, random pin during
-                        login, which you can retrieve from the TOTP-supported
-                        application on your phone.
+                        2FA chalu hai. Login karte waqt aap se ek code maanga
+                        jayega — yeh code aap ke phone ki authenticator app
+                        (jaise Google Authenticator) mein dikhega.
                     </p>
 
                     <div className="relative inline">
@@ -67,7 +67,7 @@ export default function ManageTwoFactor(props: Props) {
                                     type="submit"
                                     disabled={processing}
                                 >
-                                    Disable 2FA
+                                    2FA band karein
                                 </Button>
                             )}
                         </Form>
@@ -82,17 +82,17 @@ export default function ManageTwoFactor(props: Props) {
             ) : (
                 <div className="flex flex-col items-start justify-start space-y-4">
                     <p className="text-muted-foreground text-sm">
-                        When you enable two-factor authentication, you will be
-                        prompted for a secure pin during login. This pin can be
-                        retrieved from a TOTP-supported application on your
-                        phone.
+                        2FA chalu karne ke baad login par password ke saath ek
+                        code bhi maanga jayega. Yeh code aap ke phone ki
+                        authenticator app (jaise Google Authenticator) mein
+                        dikhega.
                     </p>
 
                     <div>
                         {hasSetupData ? (
                             <Button onClick={() => setShowSetupModal(true)}>
                                 <ShieldCheck />
-                                Continue setup
+                                Setup jaari rakhein
                             </Button>
                         ) : (
                             <Form
@@ -101,7 +101,7 @@ export default function ManageTwoFactor(props: Props) {
                             >
                                 {({ processing }) => (
                                     <Button type="submit" disabled={processing}>
-                                        Enable 2FA
+                                        2FA chalu karein
                                     </Button>
                                 )}
                             </Form>

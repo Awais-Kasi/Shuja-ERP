@@ -23,6 +23,11 @@ use Illuminate\Support\Facades\DB;
  *   Dr Sales Revenue     (subtotal)      Dr Cost of Goods Sold reversal → Cr COGS (cost)
  *   Dr Output Tax        (tax)           Dr Inventory (cost)
  *       Cr Accounts Receivable (total, party = customer)
+ *
+ * A return against a foreign-currency bill carries revenue, tax and the
+ * receivable in THAT currency at the bill's own rate (the rates typed on the
+ * return are the bill's rates), so the customer's foreign balance drops by the
+ * right amount; stock and COGS always stay in the base currency.
  */
 class SalesReturnService
 {
@@ -40,7 +45,7 @@ class SalesReturnService
             throw new SalesException('Yeh wapsi pehle hi darj ho chuki hai.');
         }
 
-        $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse');
+        $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse', 'invoice');
         if ($return->lines->isEmpty()) {
             throw new SalesException('Kam az kam ek cheez daalein.');
         }
@@ -109,10 +114,12 @@ class SalesReturnService
             $tax = round((float) $return->tax_amount, 4);
             $total = round($subtotal + $tax, 4);
 
+            [$currency, $rate] = $this->documentCurrency($return);
+
             $lines = [];
             foreach ($revenueByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
-                    $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Sales return');
+                    $lines[] = new LedgerLine((int) $accountId, debit: $amount, description: 'Sales return', currency: $currency, fxRate: $rate);
                 }
             }
             if ($tax > self::EPSILON) {
@@ -120,9 +127,9 @@ class SalesReturnService
                 if (! $taxAccount) {
                     throw new SalesException('Sales tax ka khata nahi mila — admin se rabta karein.');
                 }
-                $lines[] = LedgerLine::debit($taxAccount->id, $tax, 'Output tax reversed');
+                $lines[] = new LedgerLine($taxAccount->id, debit: $tax, description: 'Output tax reversed', currency: $currency, fxRate: $rate);
             }
-            $lines[] = new LedgerLine(accountId: $receivable->id, credit: $total, description: "Gahak se wapsi {$number}", partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
+            $lines[] = new LedgerLine(accountId: $receivable->id, credit: $total, description: "Gahak se wapsi {$number}", currency: $currency, fxRate: $rate, partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
             foreach ($inventoryByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
                     $lines[] = LedgerLine::debit((int) $accountId, $amount, 'Inventory returned');
@@ -133,6 +140,8 @@ class SalesReturnService
                     $lines[] = LedgerLine::credit((int) $accountId, $amount, 'COGS reversed');
                 }
             }
+
+            $lines = $this->squareInBase($lines);
 
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date, lines: $lines, type: 'sales_return', reference: $number,
@@ -159,7 +168,7 @@ class SalesReturnService
             throw new SalesException('Sirf pakki wapsi hi cancel ho sakti hai.');
         }
 
-        $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse');
+        $return->load('lines.item', 'lines.invoiceLine', 'customer', 'warehouse', 'invoice');
 
         return DB::transaction(function () use ($return) {
             $locked = SalesReturn::whereKey($return->id)->lockForUpdate()->first();
@@ -209,17 +218,19 @@ class SalesReturnService
             $tax = round((float) $return->tax_amount, 4);
             $total = round($subtotal + $tax, 4);
 
+            [$currency, $rate] = $this->documentCurrency($return);
+
             $lines = [];
             foreach ($revenueByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
-                    $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Sales return reversed');
+                    $lines[] = new LedgerLine((int) $accountId, credit: $amount, description: 'Sales return reversed', currency: $currency, fxRate: $rate);
                 }
             }
             if ($tax > self::EPSILON) {
                 $taxAccount = Account::where('control_type', 'tax')->where('type', 'liability')->first();
-                $lines[] = LedgerLine::credit($taxAccount->id, $tax, 'Output tax restored');
+                $lines[] = new LedgerLine($taxAccount->id, credit: $tax, description: 'Output tax restored', currency: $currency, fxRate: $rate);
             }
-            $lines[] = new LedgerLine(accountId: $receivable->id, debit: $total, description: "Gahak se wapsi {$return->number} cancel", partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
+            $lines[] = new LedgerLine(accountId: $receivable->id, debit: $total, description: "Gahak se wapsi {$return->number} cancel", currency: $currency, fxRate: $rate, partyType: $return->customer->getMorphClass(), partyId: $return->customer->id);
             foreach ($inventoryByAccount as $accountId => $amount) {
                 if ($amount > self::EPSILON) {
                     $lines[] = LedgerLine::credit((int) $accountId, $amount, 'Inventory relieved');
@@ -231,6 +242,8 @@ class SalesReturnService
                 }
             }
 
+            $lines = $this->squareInBase($lines);
+
             $journal = $this->posting->post(new LedgerEntry(
                 entryDate: $date, lines: $lines, type: 'sales_return_reversal', reference: $return->number,
                 memo: "Gahak se wapsi {$return->number} cancel", source: $return,
@@ -241,6 +254,56 @@ class SalesReturnService
 
             return $return;
         });
+    }
+
+    /**
+     * The currency + rate the return is booked in: its bill's, so the customer's
+     * foreign balance drops by the right amount. No bill (or a rupee bill) = base.
+     *
+     * @return array{0: string, 1: float}
+     */
+    private function documentCurrency(SalesReturn $return): array
+    {
+        $base = $this->tenant->get()->base_currency;
+        $currency = $return->invoice?->currency ?: $base;
+        if ($currency === $base) {
+            return [$base, 1.0];
+        }
+
+        return [$currency, (float) $return->invoice->fx_rate ?: 1.0];
+    }
+
+    /**
+     * Converting each foreign line to base rounds on its own, so the base total
+     * can be off by a paisa fraction; put that crumb on Currency Gain/(Loss)
+     * (4400) so the voucher balances exactly.
+     *
+     * @param  array<int, LedgerLine>  $lines
+     * @return array<int, LedgerLine>
+     */
+    private function squareInBase(array $lines): array
+    {
+        $debit = 0.0;
+        $credit = 0.0;
+        foreach ($lines as $l) {
+            $r = (float) $l->fxRate ?: 1.0;
+            $debit = round($debit + round((float) $l->debit * $r, 4), 4);
+            $credit = round($credit + round((float) $l->credit * $r, 4), 4);
+        }
+        $gap = round($debit - $credit, 4);
+        if (abs($gap) < 0.00005) {
+            return $lines;
+        }
+
+        $fx = Account::where('code', '4400')->first();
+        if (! $fx) {
+            throw new SalesException('Currency ke farq ka khata (4400) nahi mila — admin se rabta karein.');
+        }
+        $lines[] = $gap > 0
+            ? LedgerLine::credit($fx->id, $gap, 'Currency rounding')
+            : LedgerLine::debit($fx->id, -$gap, 'Currency rounding');
+
+        return $lines;
     }
 
     /** Per-unit cost to restock at: the invoice line's snapshot, else current WAC, else the sale rate. */

@@ -7,6 +7,8 @@ use App\Ledger\LedgerLine;
 use App\Ledger\PostingEngine;
 use App\Ledger\PostingException;
 use App\Models\Account;
+use App\Models\Journal;
+use App\Support\MoneyEntries;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +34,44 @@ class ExpenseController extends Controller
         ['key' => 'bank_charges', 'label' => 'Bank Charges', 'icon' => 'landmark', 'code' => '6700'],
         ['key' => 'deegar', 'label' => 'Deegar (Doosra kharcha)', 'icon' => 'more', 'code' => '6900'],
     ];
+
+    /**
+     * "Saare Kharchay" — every Nai Kharcha in a date range (this month by
+     * default) with its total, and a "Galti? Wapas karein" on each row.
+     */
+    public function index(Request $request): Response
+    {
+        [$from, $to] = MoneyEntries::range($request);
+        $labels = collect(self::CATEGORIES)->pluck('label', 'code');
+
+        $rows = MoneyEntries::page('expense', $from, $to)->through(fn (array $r) => $r + [
+            'category' => $labels[$r['account_code']] ?? $r['account_name'],
+            // The memo is "Category — paid to — note"; show only what the owner typed.
+            'detail' => trim(implode(' — ', array_slice(explode(' — ', (string) $r['memo']), 1))) ?: null,
+        ]);
+
+        return Inertia::render('expense/index', [
+            'rows' => $rows,
+            'total' => MoneyEntries::total('expense', $from, $to),
+            'filters' => ['from' => $from, 'to' => $to],
+        ]);
+    }
+
+    /** Undo one Nai Kharcha: the opposite (ulta) voucher puts the money back. */
+    public function reverse(Journal $journal, PostingEngine $engine): RedirectResponse
+    {
+        if ($journal->type !== 'expense' || $journal->reverses_id !== null) {
+            return back()->with('error', 'Yeh kharcha yahan se wapas nahi ho sakta.');
+        }
+
+        try {
+            $reversal = $engine->reverse($journal);
+        } catch (PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Kharcha {$journal->number} wapas ho gaya — paisa wapas khate mein aa gaya (ulta voucher {$reversal->number}).");
+    }
 
     public function create(TenantManager $tenant): Response
     {

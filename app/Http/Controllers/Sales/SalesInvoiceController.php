@@ -13,6 +13,7 @@ use App\Models\Payment;
 use App\Models\SalesInvoice;
 use App\Models\SalesOrder;
 use App\Models\Warehouse;
+use App\Payments\BillPayments;
 use App\Payments\PaymentException;
 use App\Payments\PaymentService;
 use App\Sales\SalesException;
@@ -270,7 +271,10 @@ class SalesInvoiceController extends Controller
         $received = round((float) ($validated['amount_received'] ?? 0), 2);
         if ($received > 0.005 && ! empty($validated['account_id'])) {
             try {
-                $allocation = min($received, round((float) $invoice->total, 2));
+                // An old advance may already have paid part of this bill (see
+                // AdvanceApplier) — only what is still owed is tied to it; the
+                // rest stays on the Khata as an advance.
+                $allocation = min($received, round($invoice->fresh()->balanceDue(), 2));
                 $payment = DB::transaction(function () use ($validated, $received, $allocation, $invoice, $tenant) {
                     $payment = Payment::create([
                         'company_id' => $tenant->id(),
@@ -305,6 +309,30 @@ class SalesInvoiceController extends Controller
         }
 
         return redirect()->route('sales.invoices.show', $invoice)->with('success', "Bikri {$invoice->number} pakki ho gayi.");
+    }
+
+    /**
+     * "Galti? Bill cancel karein" — the goods go back into stock and the ulta
+     * voucher undoes the sale. Money taken on it stays as the gahak's advance,
+     * unless undo_receipts also undoes a Paisa Aaya made only for this bill.
+     */
+    public function cancel(Request $request, SalesInvoice $invoice, SalesInvoiceService $service): RedirectResponse
+    {
+        try {
+            $result = $service->cancel($invoice, $request->boolean('undo_receipts'));
+        } catch (SalesException|InventoryException|PaymentException|PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $parts = ["Bill {$invoice->number} cancel ho gaya — maal wapas stock mein aa gaya."];
+        if ($result['reversed'] !== []) {
+            $parts[] = 'Raseed '.implode(', ', $result['reversed']).' bhi wapas ho gayi.';
+        }
+        if ($result['freed'] > 0.005) {
+            $parts[] = 'Is bill par aaya Rs '.number_format($result['freed'], 0).' gahak ke khate mein advance ban kar raha.';
+        }
+
+        return redirect()->route('sales.invoices.show', $invoice)->with('success', implode(' ', $parts));
     }
 
     /** Print-ready A4 invoice document (browser Print / Save-PDF, no PDF library). */
@@ -359,7 +387,7 @@ class SalesInvoiceController extends Controller
 
     public function show(SalesInvoice $invoice, TenantManager $tenant): Response
     {
-        $invoice->load(['customer:id,code,name,phone', 'warehouse:id,code,name', 'lines.item:id,code,name']);
+        $invoice->load(['customer:id,code,name,phone', 'warehouse:id,code,name', 'lines.item:id,code,name', 'cancelJournal:id,number']);
 
         return Inertia::render('sales/invoices/show', [
             'invoice' => [
@@ -385,6 +413,13 @@ class SalesInvoiceController extends Controller
                 'balance' => round($invoice->balanceDue(), 2),
                 'cogs_total' => (float) $invoice->cogs_total,
                 'journal_id' => $invoice->journal_id,
+                // "Galti? Bill cancel karein": what the dialog needs to say.
+                'can_cancel' => $invoice->isPosted(),
+                'cancelled_at' => $invoice->cancelled_at?->toDateString(),
+                'cancel_journal_id' => $invoice->cancel_journal_id,
+                'cancel_journal' => $invoice->cancelJournal?->number,
+                'open_returns' => $invoice->returns()->where('status', 'posted')->pluck('number'),
+                'payments' => $invoice->isPosted() ? BillPayments::ownPayments($invoice) : [],
                 'lines' => $invoice->lines->map(fn ($l) => [
                     'item' => $l->item->code.' — '.$l->item->name,
                     'quantity' => (float) $l->quantity,

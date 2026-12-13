@@ -34,6 +34,6 @@ class WageWorker extends Model
     /** What we currently owe this worker (earned - paid). */
     public function walletBalance(): float
     {
-        return round((float) $this->entries()->sum('amount') - (float) $this->payments()->sum('amount'), 2);
+        return round((float) $this->entries()->whereNull('reversed_at')->sum('amount') - (float) $this->payments()->whereNull('reversed_at')->sum('amount'), 2);
     }
 }

@@ -106,6 +106,43 @@ class InventoryService
     }
 
     /**
+     * Take goods out at a KNOWN cost — e.g. cancelling a maal-aamad sends back
+     * exactly what it brought in. The goods leave at the valuation method's cost
+     * (average / FIFO), then the difference is moved onto the stock that stays
+     * (value only), so the stock value falls by exactly $targetValue.
+     *
+     * When the stock left can't take that difference (nothing left, or it would
+     * go below zero) the plain issue cost is kept and returned — the caller books
+     * the gap to Inventory Variance.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array{entries: list<StockLedgerEntry>, value: float}
+     */
+    public function issueAtCost(Item $item, Warehouse $warehouse, float $qty, float $targetValue, array $meta = []): array
+    {
+        $out = $this->issue($item, $warehouse, $qty, $meta);
+        $issued = abs((float) $out->value);
+        $gap = round($targetValue - $issued, 4);
+        if (abs($gap) < 0.0001) {
+            return ['entries' => [$out], 'value' => $issued];
+        }
+
+        $balance = $this->lockedBalance($item, $warehouse);
+        $remainingQty = (float) $balance->quantity;
+        $remainingValue = (float) $balance->value;
+        if ($remainingQty <= 1e-9 || ($gap > 0 && $gap > $remainingValue + 1e-9)) {
+            return ['entries' => [$out], 'value' => $issued];
+        }
+
+        $adjustMeta = array_merge(array_diff_key($meta, ['entry_type' => true]), ['remarks' => 'Keemat ka farq — '.($meta['remarks'] ?? '')]);
+        $fix = $gap > 0
+            ? $this->removeLandedCost($item, $warehouse, $gap, $adjustMeta)
+            : $this->addLandedCost($item, $warehouse, -$gap, $adjustMeta);
+
+        return ['entries' => [$out, $fix], 'value' => round($targetValue, 4)];
+    }
+
+    /**
      * Capitalise a landed cost (freight, handling, …) onto existing stock:
      * raises value with quantity unchanged. For FIFO items each remaining
      * layer's rate is bumped pro-rata so the cost reaches COGS only for units

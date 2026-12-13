@@ -9,6 +9,7 @@ use App\Ledger\PostingEngine;
 use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\CostCenter;
+use App\Models\Employee;
 use App\Models\Journal;
 use App\Models\RecurringJournal;
 use App\Support\DocumentLinks;
@@ -34,7 +35,9 @@ class JournalController extends Controller
         // per-voucher state (it only remembers the next due date), so undoing
         // one here is safe — and this is the only place it can be undone.
         $ownSource = $journal->source_type === null
-            || ($journal->type === 'recurring' && $journal->source_type === (new RecurringJournal)->getMorphClass());
+            || ($journal->type === 'recurring' && $journal->source_type === (new RecurringJournal)->getMorphClass())
+            // Tankhwa Dein points at the mulazim, who keeps no per-payment state.
+            || ($journal->type === 'tankhwa' && $journal->source_type === (new Employee)->getMorphClass());
 
         return $ownSource
             && $journal->reverses_id === null

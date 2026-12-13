@@ -1,8 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { CancelDialog, CancelledBanner } from '@/components/cancel-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAppMode } from '@/hooks/use-app-mode';
+import { usePermissions } from '@/hooks/use-permissions';
 import { money } from '@/lib/format';
 import { adjustmentReasonLabel, statusLabel } from '@/lib/labels';
 
@@ -23,6 +25,10 @@ type Adjustment = {
     status: string;
     offset_account: string | null;
     journal_id: number | null;
+    can_cancel?: boolean;
+    cancelled_at?: string | null;
+    cancel_journal_id?: number | null;
+    cancel_journal?: string | null;
     lines: Line[];
 };
 
@@ -32,6 +38,7 @@ export default function ShowAdjustment({
     adjustment: Adjustment;
 }) {
     const { mode } = useAppMode();
+    const { can } = usePermissions();
     const simple = mode === 'simple';
 
     return (
@@ -67,16 +74,47 @@ export default function ShowAdjustment({
                             </p>
                         </div>
                     </div>
-                    {!simple && adjustment.journal_id && (
-                        <Button asChild variant="outline" className="h-11 md:h-9">
-                            <Link
-                                href={`/accounting/journals/${adjustment.journal_id}`}
+                    <div className="flex flex-wrap items-center gap-2">
+                        {!simple && adjustment.journal_id && (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 md:h-9"
                             >
-                                Voucher Dekhein
-                            </Link>
-                        </Button>
-                    )}
+                                <Link
+                                    href={`/accounting/journals/${adjustment.journal_id}`}
+                                >
+                                    Voucher Dekhein
+                                </Link>
+                            </Button>
+                        )}
+                        {adjustment.can_cancel &&
+                            can('inventory.adjustment.create') && (
+                                <CancelDialog
+                                    url={`/inventory/adjustments/${adjustment.id}/cancel`}
+                                    title={`Stock durusti ${adjustment.number ?? ''} cancel karein?`}
+                                    body={
+                                        <p>
+                                            Har line ulti ho jayegi: jo maal
+                                            barhaya tha woh nikal jayega, jo
+                                            ghataya tha woh wapas aa jayega.
+                                            Agar barhaya hua maal bik chuka hai
+                                            to cancel nahi hoga.
+                                        </p>
+                                    }
+                                />
+                            )}
+                    </div>
                 </div>
+                {adjustment.status === 'cancelled' && (
+                    <CancelledBanner
+                        message="Yeh stock durusti cancel ho chuki hai"
+                        date={adjustment.cancelled_at}
+                        voucher={adjustment.cancel_journal}
+                        voucherId={adjustment.cancel_journal_id}
+                        showVoucher={!simple}
+                    />
+                )}
 
                 <dl className="grid grid-cols-2 gap-4 rounded-xl border p-4 sm:grid-cols-3">
                     <div>

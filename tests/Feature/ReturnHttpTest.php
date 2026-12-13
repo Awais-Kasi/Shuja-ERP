@@ -149,7 +149,7 @@ class ReturnHttpTest extends TestCase
         $this->assertEqualsWithDelta(900, (float) $invoice->refresh()->amount_paid, 0.01);
     }
 
-    public function test_returns_only_count_while_posted_and_only_on_rupee_bills(): void
+    public function test_returns_only_count_while_posted_and_in_the_bills_own_currency(): void
     {
         $f = $this->stockFixture(10);
         $tenant = app(TenantManager::class);
@@ -161,11 +161,16 @@ class ReturnHttpTest extends TestCase
         app(SalesReturnService::class)->reverse($return->fresh());   // return cancelled
         $this->assertEqualsWithDelta(1500, $invoice->fresh()->balanceDue(), 0.01);
 
-        // Returns post in rupees, so they are never netted against a dollar bill.
-        $this->postReturn($f, $invoice->fresh()->load('lines'), 2);
+        // A return against a dollar bill is booked in dollars at the bill's rate,
+        // so it nets against that bill and lowers the customer's dollar balance.
         $invoice->forceFill(['currency' => 'USD', 'fx_rate' => 280])->save();
-        $this->assertSame(0.0, $invoice->fresh()->returnedTotal());
-        $this->assertEqualsWithDelta(1500, $invoice->fresh()->balanceDue(), 0.01);
+        $dollarReturn = $this->postReturn($f, $invoice->fresh()->load('lines'), 2);   // $300 back
+        $this->assertEqualsWithDelta(300, $invoice->fresh()->returnedTotal(), 0.01);
+        $this->assertEqualsWithDelta(1200, $invoice->fresh()->balanceDue(), 0.01);
+        $ar = $dollarReturn->fresh()->journal->lines()->whereNotNull('party_id')->first();
+        $this->assertSame('USD', $ar->currency);
+        $this->assertEqualsWithDelta(300, (float) $ar->credit, 0.01);
+        $this->assertEqualsWithDelta(84000, (float) $ar->base_credit, 0.01);
         $tenant->forget();
     }
 

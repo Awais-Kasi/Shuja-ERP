@@ -9,9 +9,13 @@ use App\Ledger\PostingEngine;
 use App\Ledger\PostingException;
 use App\Models\Account;
 use App\Models\Employee;
+use App\Models\Journal;
+use App\Support\MoneyEntries;
 use App\Support\Tenancy\TenantManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,9 +42,92 @@ class TankhwaController extends Controller
             'accounts' => Account::whereIn('control_type', ['cash', 'bank'])->where('is_group', false)
                 ->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'control_type']),
             'today' => now()->toDateString(),
-            'month' => now()->format('F Y'),
+            'month' => now()->format('Y-m'),
+            'months' => self::monthOptions(),
             'baseCurrency' => $tenant->get()->base_currency,
         ]);
+    }
+
+    /**
+     * "Di gayi Tankhwa" — every Tankhwa Dein payment in a date range (this month
+     * by default), with a "Galti? Wapas karein" on each row.
+     */
+    public function index(Request $request): Response
+    {
+        [$from, $to] = MoneyEntries::range($request);
+
+        $rows = MoneyEntries::page('tankhwa', $from, $to)->through(function (array $r) {
+            // The memo is "Tankhwa — name — Month Year".
+            $parts = explode(' — ', (string) $r['memo']);
+
+            return $r + [
+                'employee' => $parts[1] ?? $r['reference'],
+                'month' => count($parts) >= 3 ? end($parts) : null,
+            ];
+        });
+
+        return Inertia::render('tankhwa/index', [
+            'rows' => $rows,
+            'total' => MoneyEntries::total('tankhwa', $from, $to),
+            'filters' => ['from' => $from, 'to' => $to],
+        ]);
+    }
+
+    /** Undo one Tankhwa Dein: the opposite (ulta) voucher puts the money back. */
+    public function reverse(Journal $journal, PostingEngine $engine): RedirectResponse
+    {
+        if ($journal->type !== 'tankhwa' || $journal->reverses_id !== null) {
+            return back()->with('error', 'Yeh tankhwa yahan se wapas nahi ho sakti.');
+        }
+
+        try {
+            $reversal = $engine->reverse($journal);
+        } catch (PostingException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Tankhwa {$journal->number} wapas ho gayi — paisa wapas khate mein aa gaya (ulta voucher {$reversal->number}).");
+    }
+
+    /**
+     * The months offered on the form: next month, this month and the eleven
+     * before it (value Y-m, label "December 2026").
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private static function monthOptions(): array
+    {
+        $months = [];
+        $m = now()->startOfMonth()->addMonth();
+        for ($i = 0; $i < 13; $i++) {
+            $months[] = ['value' => $m->format('Y-m'), 'label' => $m->format('F Y')];
+            $m = $m->subMonth();
+        }
+
+        return $months;
+    }
+
+    /**
+     * Tankhwa payments to this mulazim for this month that still stand (not
+     * undone). Newer entries point at the employee; older ones only carry the
+     * name as their reference.
+     *
+     * @return Collection<int, Journal>
+     */
+    private function alreadyPaid(Employee $employee, string $month): Collection
+    {
+        return Journal::query()
+            ->where('type', 'tankhwa')
+            ->where('status', 'posted')
+            ->whereNull('reverses_id')
+            ->whereDoesntHave('reversedBy')
+            ->where(fn ($q) => $q
+                ->where(fn ($w) => $w->where('source_type', $employee->getMorphClass())->where('source_id', $employee->id))
+                ->orWhere(fn ($w) => $w->whereNull('source_type')->where('reference', $employee->name)))
+            ->where('memo', 'like', '% — '.$month)
+            ->withSum('lines as amount', 'base_debit')
+            ->orderBy('entry_date')
+            ->get(['id', 'number', 'entry_date']);
     }
 
     public function store(Request $request, PostingEngine $engine, TenantManager $tenant): RedirectResponse
@@ -51,9 +138,30 @@ class TankhwaController extends Controller
             'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('company_id', $tenant->id())],
             'pay_date' => ['required', 'date'],
             'month' => ['nullable', 'string', 'max:40'],
+            'confirm_duplicate' => ['sometimes', 'boolean'],
         ]);
 
         $employee = Employee::findOrFail($validated['employee_id']);
+
+        // The form sends Y-m; older clients sent the label itself.
+        $monthInput = trim((string) ($validated['month'] ?? ''));
+        $month = match (true) {
+            $monthInput === '' => now()->format('F Y'),
+            (bool) preg_match('/^\d{4}-\d{2}$/', $monthInput) => Carbon::createFromFormat('!Y-m', $monthInput)->format('F Y'),
+            default => $monthInput,
+        };
+
+        // Paying the same month twice is usually a mistake (a double tap, or two
+        // people paying) — warn first; an advance / part payment can still go
+        // ahead with "Haan, phir bhi dein".
+        $paid = $this->alreadyPaid($employee, $month);
+        if ($paid->isNotEmpty() && ! $request->boolean('confirm_duplicate')) {
+            $list = $paid->map(fn (Journal $j) => $j->number.' (Rs '.number_format((float) $j->amount, 0).', '.$j->entry_date->format('d-m-Y').')')->implode(', ');
+
+            return back()->withErrors([
+                'duplicate' => "{$employee->name} ko {$month} ki tankhwa pehle hi di ja chuki hai: {$list}. Dobara dena ho to \"Haan, phir bhi dein\" dabayein.",
+            ])->withInput();
+        }
 
         // Salary expense account: the employee's own, else 6100 Salaries & Wages.
         $expenseAccountId = $employee->salary_expense_account_id
@@ -64,7 +172,6 @@ class TankhwaController extends Controller
 
         $cashBank = Account::whereKey($validated['account_id'])->first();
         $amount = round((float) $validated['amount'], 2);
-        $month = $validated['month'] ?? now()->format('F Y');
         $memo = "Tankhwa — {$employee->name} — {$month}";
 
         try {
@@ -77,6 +184,7 @@ class TankhwaController extends Controller
                     LedgerLine::debit($expenseAccountId, $amount, $memo, $employee->cost_center_id),
                     LedgerLine::credit($cashBank->id, $amount, 'Paid from '.$cashBank->name),
                 ],
+                source: $employee,
             ));
         } catch (PostingException $e) {
             return back()->withErrors(['posting' => $e->getMessage()])->withInput();

@@ -14,7 +14,7 @@ class GoodsReceipt extends Model
     protected $fillable = [
         'company_id', 'supplier_id', 'purchase_order_id', 'warehouse_id', 'number',
         'receipt_date', 'supplier_dn_no', 'status', 'total_value', 'journal_id',
-        'billed', 'memo', 'posted_at', 'created_by',
+        'billed', 'memo', 'posted_at', 'created_by', 'cancel_journal_id', 'cancelled_at',
     ];
 
     protected function casts(): array
@@ -24,6 +24,7 @@ class GoodsReceipt extends Model
             'total_value' => 'decimal:4',
             'billed' => 'boolean',
             'posted_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -55,5 +56,16 @@ class GoodsReceipt extends Model
     public function isPosted(): bool
     {
         return $this->status === 'posted';
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === 'cancelled';
+    }
+
+    /** The opposite (ulta) voucher that undid this document. */
+    public function cancelJournal(): BelongsTo
+    {
+        return $this->belongsTo(Journal::class, 'cancel_journal_id');
     }
 }

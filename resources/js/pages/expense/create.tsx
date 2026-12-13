@@ -1,7 +1,8 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import {
     Home,
     Landmark,
+    List,
     MoreHorizontal,
     Truck,
     Users,
@@ -80,18 +81,25 @@ export default function ExpenseCreate({
                 onSubmit={submit}
                 className="mx-auto flex h-full w-full max-w-2xl flex-1 flex-col gap-4 p-4 md:p-6"
             >
-                <div className="flex items-center gap-2">
-                    <Wallet className="size-6 text-rose-500" />
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        Nai Kharcha
-                    </h1>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                        <Wallet className="size-6 text-rose-500" />
+                        <h1 className="text-2xl font-bold tracking-tight">
+                            Nai Kharcha
+                        </h1>
+                    </div>
+                    <Button asChild variant="outline" className="h-11 md:h-9">
+                        <Link href="/expenses">
+                            <List className="size-4" /> Saare Kharchay
+                        </Link>
+                    </Button>
                 </div>
 
                 <ScreenHelp>
                     Business ka kharcha (kiraya, bijli, transport, mazdoori,
                     chai-paani) yahan likhein. Niche se qism chunein, raqam
-                    likhein, aur Cash ya Bank chunein — <b>accounting khud</b> ho
-                    jayegi aur "Aaj ka Hisaab" mein shaamil ho jayega.
+                    likhein, aur Cash ya Bank chunein — <b>accounting khud</b>{' '}
+                    ho jayegi aur "Aaj ka Hisaab" mein shaamil ho jayega.
                 </ScreenHelp>
 
                 {errors.length > 0 && (

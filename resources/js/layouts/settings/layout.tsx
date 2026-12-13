@@ -12,17 +12,17 @@ import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
     {
-        title: 'Profile',
+        title: 'Meri Maloomat',
         href: edit(),
         icon: null,
     },
     {
-        title: 'Security',
+        title: 'Password aur Hifazat',
         href: editSecurity(),
         icon: null,
     },
     {
-        title: 'Appearance',
+        title: 'Rang aur Likhai',
         href: editAppearance(),
         icon: null,
     },
@@ -35,7 +35,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         <div className="px-4 py-6">
             <Heading
                 title="Settings"
-                description="Manage your profile and account settings"
+                description="Apni maloomat, password aur app ka rang / likhai yahan badlein"
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">

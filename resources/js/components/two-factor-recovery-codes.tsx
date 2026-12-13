@@ -57,11 +57,12 @@ export default function TwoFactorRecoveryCodes({
             <CardHeader>
                 <CardTitle className="flex gap-3">
                     <LockKeyhole className="size-4" aria-hidden="true" />
-                    2FA recovery codes
+                    2FA bachao codes (recovery codes)
                 </CardTitle>
                 <CardDescription>
-                    Recovery codes let you regain access if you lose your 2FA
-                    device. Store them in a secure password manager.
+                    Agar 2FA wala phone gum ho jaye to in codes se account
+                    dobara khul sakta hai. Inhein kisi mehfooz jagah sambhal kar
+                    rakhein.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -76,7 +77,9 @@ export default function TwoFactorRecoveryCodes({
                             className="size-4"
                             aria-hidden="true"
                         />
-                        {codesAreVisible ? 'Hide' : 'View'} recovery codes
+                        {codesAreVisible
+                            ? 'Recovery codes chhupayein'
+                            : 'Recovery codes dekhein'}
                     </Button>
 
                     {canRegenerateCodes && (
@@ -92,7 +95,7 @@ export default function TwoFactorRecoveryCodes({
                                     disabled={processing}
                                     aria-describedby="regenerate-warning"
                                 >
-                                    <RefreshCw /> Regenerate codes
+                                    <RefreshCw /> Naye codes banayein
                                 </Button>
                             )}
                         </Form>
@@ -127,7 +130,7 @@ export default function TwoFactorRecoveryCodes({
                                     ) : (
                                         <div
                                             className="space-y-2"
-                                            aria-label="Loading recovery codes"
+                                            aria-label="Recovery codes aa rahe hain"
                                         >
                                             {Array.from(
                                                 { length: 8 },
@@ -145,13 +148,13 @@ export default function TwoFactorRecoveryCodes({
 
                                 <div className="text-muted-foreground text-xs select-none">
                                     <p id="regenerate-warning">
-                                        Each recovery code can be used once to
-                                        access your account and will be removed
-                                        after use. If you need more, click{' '}
+                                        Har recovery code sirf ek baar chalta
+                                        hai — istemal ke baad khatam ho jata
+                                        hai. Mazeed chahiye hon to upar{' '}
                                         <span className="font-bold">
-                                            Regenerate codes
+                                            Naye codes banayein
                                         </span>{' '}
-                                        above.
+                                        dabayein.
                                     </p>
                                 </div>
                             </>

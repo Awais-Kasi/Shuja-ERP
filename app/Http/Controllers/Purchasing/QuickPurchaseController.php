@@ -140,7 +140,9 @@ class QuickPurchaseController extends Controller
         $paid = round((float) ($validated['amount_paid'] ?? 0), 2);
         if ($paid > 0.005 && ! empty($validated['account_id'])) {
             try {
-                $allocation = min($paid, round((float) $bill->total, 2));
+                // An old advance may already have paid part of this bill (see
+                // AdvanceApplier) — only what is still owed is tied to it.
+                $allocation = min($paid, round($bill->fresh()->balanceDue(), 2));
                 $payment = DB::transaction(function () use ($validated, $paid, $allocation, $bill, $tenant) {
                     $payment = Payment::create([
                         'company_id' => $tenant->id(),

@@ -79,6 +79,8 @@ class DashboardController extends Controller
             'payables' => $this->partyBalances($companyId, 'ap', Supplier::class, 'suppliers', true),
             'payroll' => $this->payrollSummary($companyId),
             'tankhwa' => $this->tankhwaThisMonth($companyId),
+            // "Record mehfooz hai?" — only for whoever manages the logins.
+            'backup' => $request->user()->can('user.manage') ? $this->backupStatus() : null,
             'fiscalYear' => $fiscalYear ? [
                 'name' => $fiscalYear->name,
                 'starts_on' => $fiscalYear->starts_on->toDateString(),
@@ -87,6 +89,34 @@ class DashboardController extends Controller
             ] : null,
             'role' => $request->user()->currentRole()?->name,
         ]);
+    }
+
+    /**
+     * When the nightly database backup (backup:database, 02:00) last wrote a
+     * file. Honest either way: an old or missing backup is shown as a warning,
+     * because it usually means the server's scheduler cron is not running.
+     *
+     * @return array{last_at: ?string, days: ?int, count: int}
+     */
+    private function backupStatus(): array
+    {
+        $files = glob(storage_path('app/backups').DIRECTORY_SEPARATOR.'*.sql') ?: [];
+        $latest = 0;
+        foreach ($files as $file) {
+            $latest = max($latest, (int) @filemtime($file));
+        }
+
+        if ($latest === 0) {
+            return ['last_at' => null, 'days' => null, 'count' => 0];
+        }
+
+        $at = Carbon::createFromTimestamp($latest, config('app.timezone'));
+
+        return [
+            'last_at' => $at->format('d-m-Y h:i A'),
+            'days' => (int) $at->copy()->startOfDay()->diffInDays(Carbon::today(), true),
+            'count' => count($files),
+        ];
     }
 
     /**

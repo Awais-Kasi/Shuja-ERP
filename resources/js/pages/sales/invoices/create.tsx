@@ -11,6 +11,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { money } from '@/lib/format';
 
 type Option = { id: number; code: string; name: string };
@@ -65,6 +66,8 @@ export default function CreateInvoice({
     currencies: string[];
     rates: Record<string, number>;
 }) {
+    const { mode } = useAppMode();
+    const simple = mode === 'simple';
     const form = useForm<{
         customer_id: string;
         warehouse_id: string;
@@ -108,10 +111,13 @@ export default function CreateInvoice({
     const tax = parseFloat(form.data.tax_amount) || 0;
     const postingError = (form.errors as Record<string, string>).posting;
 
-    // A one-currency business never sees the currency picker or "PKR" noise.
-    const multiCurrency = currencies.length > 1;
-    const curSuffix = multiCurrency ? ` ${form.data.currency}` : '';
-    const isForeign = form.data.currency !== baseCurrency;
+    // A one-currency business never sees the currency picker or "PKR" noise —
+    // and neither does Simple mode: there the bill is always in the base
+    // currency at rate 1.
+    const multiCurrency = !simple && currencies.length > 1;
+    const currency = multiCurrency ? form.data.currency : baseCurrency;
+    const curSuffix = multiCurrency ? ` ${currency}` : '';
+    const isForeign = currency !== baseCurrency;
     const fxRate = parseFloat(form.data.fx_rate) || 0;
     const pickCurrency = (c: string) => {
         form.setData('currency', c);
@@ -125,6 +131,8 @@ export default function CreateInvoice({
         e.preventDefault();
         form.transform((data) => ({
             ...data,
+            // No currency fields on screen (Simple mode) = base currency, rate 1.
+            ...(multiCurrency ? {} : { currency: baseCurrency, fx_rate: '1' }),
             lines: data.lines.map((l) => ({
                 ...l,
                 sales_order_line_id: l.sales_order_line_id || null,
@@ -279,7 +287,9 @@ export default function CreateInvoice({
                                     {currencies.map((c) => (
                                         <SelectItem key={c} value={c}>
                                             {c}
-                                            {c === baseCurrency ? ' · base' : ''}
+                                            {c === baseCurrency
+                                                ? ' · base'
+                                                : ''}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
