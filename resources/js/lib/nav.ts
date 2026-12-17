@@ -438,12 +438,20 @@ const KHAREED: NavEntry[] = [
     {
         key: 'kharcha.fehrist',
         label: 'Saare Kharchay',
-        hint: 'Expenses list + undo',
+        hint: 'Expenses list, edit + undo',
         href: '/expenses',
         perm: 'purchase.payment.manage',
         icon: Banknote,
         simple: 'more',
-        keywords: ['kharche', 'expense list', 'galti', 'wapas'],
+        keywords: [
+            'kharche',
+            'expense list',
+            'galti',
+            'wapas',
+            'badlein',
+            'edit',
+            'theek',
+        ],
     },
     {
         key: 'paisa.diya.fehrist',
@@ -938,6 +946,7 @@ const MODULE_GROUPS: NavGroupDef[] = [
 
 /** Aasaan mode's collapsible "Aur" group, in this order. */
 const AUR_KEYS = [
+    'kharcha.fehrist',
     'bikri.fehrist',
     'bikri.wapsi',
     'khareed.wapsi',

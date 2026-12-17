@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Plus, Undo2, type LucideIcon } from 'lucide-react';
+import { Pencil, Plus, Undo2, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
@@ -23,6 +23,10 @@ export type MoneyEntryRow = {
     title: string;
     /** Smaller second line (who it was paid to / which month). */
     subtitle?: string | null;
+    /** Changed with "Badlein": the number of the corrected entry. */
+    replaced_by?: string | null;
+    /** This entry is the corrected one: the number it replaced. */
+    replaces?: string | null;
 };
 
 const gradient = (from: string, to: string) => ({
@@ -32,7 +36,8 @@ const gradient = (from: string, to: string) => ({
 /**
  * The shared list behind "Saare Kharchay" and "Di gayi Tankhwa": a date range
  * (this month by default), the total that still stands, every entry with
- * "Galti? Wapas karein", and a big button to add a new one.
+ * "Galti? Wapas karein" (and "Badlein" where the screen offers it), and a big
+ * button to add a new one.
  */
 export function MoneyEntryList({
     heading,
@@ -53,6 +58,7 @@ export function MoneyEntryList({
     undoUrl,
     undoTitle,
     undoBody,
+    editUrl,
 }: {
     heading: string;
     kicker: string;
@@ -73,6 +79,8 @@ export function MoneyEntryList({
     undoUrl: (row: MoneyEntryRow) => string;
     undoTitle: (row: MoneyEntryRow) => string;
     undoBody: (row: MoneyEntryRow) => string;
+    /** Where "Badlein" opens an entry; omit when entries can only be undone. */
+    editUrl?: (row: MoneyEntryRow) => string;
 }) {
     const confirm = useConfirm();
     const [from, setFrom] = useState(filters.from);
@@ -170,7 +178,9 @@ export function MoneyEntryList({
                             <th className="w-36">Kahan se diya</th>
                             <th className="w-36 text-right">Raqam</th>
                             <th className="w-28">Voucher</th>
-                            <th className="w-32 text-right">
+                            <th
+                                className={`${editUrl ? 'w-48' : 'w-32'} text-right`}
+                            >
                                 <span className="sr-only">Galti?</span>
                             </th>
                         </tr>
@@ -201,12 +211,28 @@ export function MoneyEntryList({
                                     >
                                         {r.title}
                                     </span>
-                                    {r.reversed_by && (
+                                    {r.reversed_by && r.replaced_by && (
+                                        <Badge
+                                            variant="secondary"
+                                            className="ml-2 bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                                        >
+                                            Badal diya → {r.replaced_by}
+                                        </Badge>
+                                    )}
+                                    {r.reversed_by && !r.replaced_by && (
                                         <Badge
                                             variant="secondary"
                                             className="ml-2 bg-rose-500/15 text-rose-600 dark:text-rose-400"
                                         >
                                             Wapas ({r.reversed_by})
+                                        </Badge>
+                                    )}
+                                    {!r.reversed_by && r.replaces && (
+                                        <Badge
+                                            variant="secondary"
+                                            className="ml-2 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                        >
+                                            Theek kiya ({r.replaces} ki jagah)
                                         </Badge>
                                     )}
                                     {r.subtitle && (
@@ -224,7 +250,20 @@ export function MoneyEntryList({
                                 <td className="font-mono text-xs">
                                     {r.number}
                                 </td>
-                                <td className="text-right">
+                                <td className="text-right whitespace-nowrap">
+                                    {canUndo && !r.reversed_by && editUrl && (
+                                        <Button
+                                            asChild
+                                            variant="ghost"
+                                            size="sm"
+                                            title="Raqam, qism, tareekh ya note badlein"
+                                        >
+                                            <Link href={editUrl(r)}>
+                                                <Pencil className="size-3.5" />{' '}
+                                                Badlein
+                                            </Link>
+                                        </Button>
+                                    )}
                                     {canUndo && !r.reversed_by && (
                                         <Button
                                             type="button"

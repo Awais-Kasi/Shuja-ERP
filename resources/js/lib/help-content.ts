@@ -122,7 +122,11 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                     text: 'Purane kharchay dekhne hon to "Se" / "Tak" tareekh chun kar "Dikhayein" dabayein.',
                 },
                 {
-                    text: 'Galat kharcha likha gaya ho to us ki line par "Wapas" dabayein — ulta voucher ban jayega aur kharcha kul se nikal jayega.',
+                    text: 'Raqam, qism, Cash/Bank, tareekh ya note ghalat likha gaya ho to us ki line par "Badlein" dabayein, theek karein aur "Tabdeeli Pakki Karein" dabayein.',
+                    note: 'Purana kharcha kata hua dikhega ("Badal diya → naya number") aur theek kiya hua us ki jagah aa jayega.',
+                },
+                {
+                    text: 'Kharcha hua hi nahi tha (ghalti se likh diya) to us ki line par "Wapas" dabayein — paisa wapas Cash/Bank mein aa jayega aur kharcha kul se nikal jayega.',
                     note: 'Kuch mitaya nahi jata — wapas kiya hua kharcha list mein kata hua dikhta hai, taake record saaf rahe.',
                 },
                 { text: 'Naya kharcha "Nai Kharcha" se likhein.' },
@@ -149,7 +153,26 @@ const ENTRIES: Array<{ match: string; entry: HelpEntry }> = [
                     text: '"Kharcha Pakka Karein" dabayein — "Aaj ka Hisaab" mein khud shamil ho jayega.',
                 },
                 {
-                    text: 'Galti ho jaye to "Saare Kharchay" mein us kharche par "Wapas" dabayein.',
+                    text: 'Save karte hi "Saare Kharchay" khul jayega — galti ho to wahin us kharche par "Badlein" ya "Wapas" dabayein.',
+                },
+            ],
+        },
+    },
+    {
+        match: '/expenses/:id/edit',
+        entry: {
+            title: 'Kharcha Badlein',
+            intro: 'Pehle likha hua kharcha theek karein — raqam, qism, Cash/Bank, tareekh ya note.',
+            steps: [
+                {
+                    text: 'Jo cheez ghalat hai sirf woh badlein, baqi waisa hi rehne dein.',
+                },
+                {
+                    text: '"Tabdeeli Pakki Karein" dabayein.',
+                    note: 'Purana kharcha us ke apne din se hat jata hai aur theek kiya hua us ki jagah likha jata hai — Aaj ka Hisaab aur reports khud theek ho jati hain.',
+                },
+                {
+                    text: 'Kharcha hua hi nahi tha to yahan nahi — "Saare Kharchay" mein us ki line par "Wapas" dabayein.',
                 },
             ],
         },

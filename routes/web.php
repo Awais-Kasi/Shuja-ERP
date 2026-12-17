@@ -116,6 +116,9 @@ Route::middleware(['auth', 'verified', EnsureCompanyBound::class])->group(functi
     // "Saare Kharchay" — the list of Nai Kharcha entries, each with an undo.
     Route::get('expenses', [ExpenseController::class, 'index'])->middleware('can:purchase.payment.manage')->name('expense.index');
     Route::post('expenses/{journal}/reverse', [ExpenseController::class, 'reverse'])->middleware('can:purchase.payment.manage')->name('expense.reverse');
+    // "Badlein": the old kharcha is undone and the corrected one posted in its place.
+    Route::get('expenses/{journal}/edit', [ExpenseController::class, 'edit'])->middleware('can:purchase.payment.manage')->name('expense.edit');
+    Route::put('expenses/{journal}', [ExpenseController::class, 'update'])->middleware('can:purchase.payment.manage')->name('expense.update');
     // "Bank aur Cash Khate" — the owner's own bank accounts / cash boxes.
     Route::get('bank-accounts', [MoneyAccountController::class, 'index'])->middleware('can:accounting.account.view')->name('bank-accounts.index');
     Route::post('bank-accounts', [MoneyAccountController::class, 'store'])->middleware('can:accounting.account.manage')->name('bank-accounts.store');

@@ -5,6 +5,7 @@ import {
     Landmark,
     List,
     MoreHorizontal,
+    Pencil,
     Plus,
     Tag,
     Truck,
@@ -41,11 +42,26 @@ type Category = {
     icon: string;
 };
 
+/** The kharcha being changed with "Badlein" (null on Nai Kharcha). */
+type Editing = {
+    id: number;
+    number: string;
+    /** Null when its old qism is no longer offered (then pick one again). */
+    category: string | null;
+    old_category: string | null;
+    amount: number;
+    account_id: number;
+    expense_date: string;
+    paid_to: string;
+    note: string;
+};
+
 type Props = {
     categories: Category[];
     accounts: MoneyAccount[];
     today: string;
     baseCurrency: string;
+    editing?: Editing | null;
 };
 
 const ICONS: Record<string, LucideIcon> = {
@@ -67,6 +83,7 @@ export default function ExpenseCreate({
     accounts,
     today,
     baseCurrency,
+    editing = null,
 }: Props) {
     const form = useForm<{
         category: string;
@@ -75,17 +92,30 @@ export default function ExpenseCreate({
         expense_date: string;
         paid_to: string;
         note: string;
-    }>({
-        category: '',
-        amount: '',
-        account_id: String(
-            (accounts.find((a) => a.control_type === 'cash') ?? accounts[0])
-                ?.id ?? '',
-        ),
-        expense_date: today,
-        paid_to: '',
-        note: '',
-    });
+    }>(
+        editing
+            ? {
+                  category: editing.category ?? '',
+                  amount: String(editing.amount),
+                  account_id: String(editing.account_id),
+                  expense_date: editing.expense_date,
+                  paid_to: editing.paid_to,
+                  note: editing.note,
+              }
+            : {
+                  category: '',
+                  amount: '',
+                  account_id: String(
+                      (
+                          accounts.find((a) => a.control_type === 'cash') ??
+                          accounts[0]
+                      )?.id ?? '',
+                  ),
+                  expense_date: today,
+                  paid_to: '',
+                  note: '',
+              },
+    );
 
     // Heads added with "+ Nayi Qism" on this visit (the server list comes back
     // with them on the next visit).
@@ -101,21 +131,33 @@ export default function ExpenseCreate({
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.post('/expense');
+        if (editing) {
+            form.put(`/expenses/${editing.id}`);
+        } else {
+            form.post('/expense');
+        }
     };
+
+    const heading = editing
+        ? `Kharcha Badlein — ${editing.number}`
+        : 'Nai Kharcha';
 
     return (
         <>
-            <Head title="Nai Kharcha" />
+            <Head title={editing ? 'Kharcha Badlein' : 'Nai Kharcha'} />
             <form
                 onSubmit={submit}
                 className="mx-auto flex h-full w-full max-w-2xl flex-1 flex-col gap-4 p-4 md:p-6"
             >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                        <Wallet className="size-6 text-rose-500" />
+                        {editing ? (
+                            <Pencil className="size-6 text-rose-500" />
+                        ) : (
+                            <Wallet className="size-6 text-rose-500" />
+                        )}
                         <h1 className="text-2xl font-bold tracking-tight">
-                            Nai Kharcha
+                            {heading}
                         </h1>
                     </div>
                     <Button asChild variant="outline" className="h-11 md:h-9">
@@ -125,12 +167,31 @@ export default function ExpenseCreate({
                     </Button>
                 </div>
 
-                <ScreenHelp>
-                    Business ka kharcha (kiraya, bijli, transport, mazdoori,
-                    chai-paani) yahan likhein. Niche se qism chunein, raqam
-                    likhein, aur Cash ya Bank chunein — <b>accounting khud</b>{' '}
-                    ho jayegi aur "Aaj ka Hisaab" mein shaamil ho jayega.
-                </ScreenHelp>
+                {editing ? (
+                    <ScreenHelp>
+                        Jo ghalat hai woh theek karein — raqam, qism, Cash/Bank,
+                        tareekh ya note — aur &quot;Tabdeeli Pakki Karein&quot;
+                        dabayein. Purana kharcha {editing.number} us ke apne din
+                        se hat jayega aur theek kiya hua kharcha us ki jagah
+                        likha jayega. <b>Record mehfooz rahega</b> — Saare
+                        Kharchay mein purana kata hua dikhega.
+                    </ScreenHelp>
+                ) : (
+                    <ScreenHelp>
+                        Business ka kharcha (kiraya, bijli, transport, mazdoori,
+                        chai-paani) yahan likhein. Niche se qism chunein, raqam
+                        likhein, aur Cash ya Bank chunein —{' '}
+                        <b>accounting khud</b> ho jayegi aur &quot;Aaj ka
+                        Hisaab&quot; mein shaamil ho jayega.
+                    </ScreenHelp>
+                )}
+
+                {editing?.old_category && !form.data.category && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                        Pehle qism thi: <b>{editing.old_category}</b> — yeh qism
+                        ab list mein nahi. Niche se qism dobara chunein.
+                    </div>
+                )}
 
                 {errors.length > 0 && (
                     <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
@@ -297,7 +358,9 @@ export default function ExpenseCreate({
                         <Wallet className="size-4" />{' '}
                         {form.processing
                             ? 'Save ho raha hai…'
-                            : 'Kharcha Pakka Karein'}
+                            : editing
+                              ? 'Tabdeeli Pakki Karein'
+                              : 'Kharcha Pakka Karein'}
                     </Button>
                 </div>
             </form>

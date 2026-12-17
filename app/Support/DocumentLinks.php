@@ -25,14 +25,16 @@ class DocumentLinks
 {
     /**
      * Where each journal's row should open — only when the user may open that
-     * screen. A reversal opens the document of the entry it undid. Entries with
-     * no document (manual vouchers, Nai Kharcha, Tankhwa…) get no URL.
-     * Batch-loaded (no N+1).
+     * screen. A reversal opens the document of the entry it undid. A Nai
+     * Kharcha (and its ulta) opens Saare Kharchay on its day, where it can be
+     * changed or undone — unless $lists is false (the voucher screen, which
+     * only wants a real bill / raseed). Other entries with no document (manual
+     * vouchers, Tankhwa…) get no URL. Batch-loaded (no N+1).
      *
      * @param  Collection<int, Journal>  $journals
      * @return array<int, string> journal id => url
      */
-    public static function forJournals(Collection $journals, ?User $user): array
+    public static function forJournals(Collection $journals, ?User $user, bool $lists = true): array
     {
         if (! $user || $journals->isEmpty()) {
             return [];
@@ -44,15 +46,20 @@ class DocumentLinks
             ->pluck('reverses_id')->unique()->values();
         $originals = $originalIds->isEmpty()
             ? collect()
-            : Journal::whereIn('id', $originalIds)->get(['id', 'source_type', 'source_id'])->keyBy('id');
+            : Journal::whereIn('id', $originalIds)->get(['id', 'type', 'entry_date', 'source_type', 'source_id'])->keyBy('id');
 
         /** @var array<int, array{0: ?string, 1: ?int}> $sources journal id => [source_type, source_id] */
         $sources = [];
+        /** @var array<int, string> $expenseDays journal id => the Nai Kharcha's day (for it and its ulta) */
+        $expenseDays = [];
         foreach ($journals as $j) {
             $origin = ($j->source_type === null && $j->reverses_id !== null)
                 ? $originals->get($j->reverses_id)
                 : $j;
             $sources[$j->id] = [$origin?->source_type, $origin?->source_id !== null ? (int) $origin->source_id : null];
+            if ($origin?->type === 'expense' && $origin->entry_date !== null) {
+                $expenseDays[$j->id] = $origin->entry_date->toDateString();
+            }
         }
 
         $paymentClass = (new Payment)->getMorphClass();
@@ -94,7 +101,11 @@ class DocumentLinks
             [$type, $id] = $sources[$j->id];
             $target = null;
 
-            if ($type !== null && $id !== null) {
+            if ($lists && isset($expenseDays[$j->id])) {
+                // Nai Kharcha (a corrected one points at the kharcha it replaced).
+                $day = $expenseDays[$j->id];
+                $target = ["/expenses?from={$day}&to={$day}", 'purchase.payment.manage'];
+            } elseif ($type !== null && $id !== null) {
                 if ($type === $paymentClass) {
                     $target = match ($directions->get($id)) {
                         'receive' => ['/sales/receipts/', 'sales.receipt.manage'],

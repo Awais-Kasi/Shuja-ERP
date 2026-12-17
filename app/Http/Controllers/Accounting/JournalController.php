@@ -43,7 +43,9 @@ class JournalController extends Controller
         $ownSource = $journal->source_type === null
             || ($journal->type === 'recurring' && $journal->source_type === (new RecurringJournal)->getMorphClass())
             // Tankhwa Dein points at the mulazim, who keeps no per-payment state.
-            || ($journal->type === 'tankhwa' && $journal->source_type === (new Employee)->getMorphClass());
+            || ($journal->type === 'tankhwa' && $journal->source_type === (new Employee)->getMorphClass())
+            // A kharcha changed with "Badlein" points at the kharcha it replaced.
+            || ($journal->type === 'expense' && $journal->source_type === (new Journal)->getMorphClass());
 
         return $ownSource
             && $journal->reverses_id === null
@@ -203,12 +205,19 @@ class JournalController extends Controller
     {
         $journal->load(['lines.account', 'lines.costCenter', 'creator', 'reverses']);
         $reversedBy = Journal::query()->where('reverses_id', $journal->id)->first(['id', 'number']);
-        $sourceUrl = DocumentLinks::forJournals(collect([$journal]), $request->user())[$journal->id] ?? null;
+        $sourceUrl = DocumentLinks::forJournals(collect([$journal]), $request->user(), lists: false)[$journal->id] ?? null;
         $parties = $this->partyNames($journal, $request->user());
+
+        // A standing Nai Kharcha can also be changed ("Badlein") on its own screen.
+        $editUrl = $journal->type === 'expense' && $journal->isPosted() && ! $reversedBy
+            && $journal->reverses_id === null && $request->user()?->can('purchase.payment.manage')
+            ? "/expenses/{$journal->id}/edit"
+            : null;
 
         return Inertia::render('accounting/journals/show', [
             'can_reverse' => $journal->isPosted() && ! $reversedBy && $this->reversibleHere($journal),
             'source_url' => $sourceUrl,
+            'edit_url' => $editUrl,
             'reversed_by' => $reversedBy ? ['id' => $reversedBy->id, 'number' => $reversedBy->number] : null,
             'journal' => [
                 'id' => $journal->id,
@@ -275,7 +284,7 @@ class JournalController extends Controller
     public function reverse(Request $request, Journal $journal, PostingEngine $engine): RedirectResponse
     {
         if (! $this->reversibleHere($journal)) {
-            $fromDocument = isset(DocumentLinks::forJournals(collect([$journal]), $request->user())[$journal->id]);
+            $fromDocument = isset(DocumentLinks::forJournals(collect([$journal]), $request->user(), lists: false)[$journal->id]);
 
             return back()->with('error', $fromDocument
                 ? 'Yeh voucher kisi bill / raseed se bana hai — usi ki screen khol kar theek karein, warna stock aur khata ghalat ho jayenge.'

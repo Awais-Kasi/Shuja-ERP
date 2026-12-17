@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, ExternalLink, Undo2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil, Undo2 } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -50,6 +50,7 @@ export default function ShowJournal({
     journal,
     can_reverse,
     source_url,
+    edit_url,
     reversed_by,
 }: {
     journal: Journal;
@@ -57,6 +58,8 @@ export default function ShowJournal({
     can_reverse: boolean;
     /** The bill / raseed / return this voucher came from, if any. */
     source_url: string | null;
+    /** A Nai Kharcha opens "Kharcha Badlein" from here. */
+    edit_url: string | null;
     reversed_by: { id: number; number: string | null } | null;
 }) {
     const { can } = usePermissions();
@@ -117,6 +120,14 @@ export default function ShowJournal({
                                 <Link href={source_url}>
                                     <ExternalLink className="size-4" /> Asal
                                     bill / raseed kholein
+                                </Link>
+                            </Button>
+                        )}
+                        {edit_url && (
+                            <Button asChild variant="outline">
+                                <Link href={edit_url}>
+                                    <Pencil className="size-4" /> Kharcha
+                                    Badlein
                                 </Link>
                             </Button>
                         )}

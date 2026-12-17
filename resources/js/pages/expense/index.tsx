@@ -17,9 +17,11 @@ type Row = {
     reversed_by: string | null;
     category: string | null;
     detail: string | null;
+    replaced_by: string | null;
+    replaces: string | null;
 };
 
-/** "Saare Kharchay" — every Nai Kharcha, with "Galti? Wapas karein". */
+/** "Saare Kharchay" — every Nai Kharcha, with "Badlein" and "Galti? Wapas karein". */
 export default function ExpenseIndex({
     rows,
     total,
@@ -46,7 +48,7 @@ export default function ExpenseIndex({
             <MoneyEntryList
                 heading="Saare Kharchay"
                 kicker="Kharcha"
-                help="Is mahine ke saare kharchay yahan hain. Koi kharcha galti se likha gaya ho to us ki line par 'Wapas' dabayein — paisa wapas Cash/Bank mein aa jayega."
+                help="Is mahine ke saare kharchay yahan hain. Raqam, qism, tareekh ya note ghalat ho to us ki line par 'Badlein' dabayein. Kharcha hua hi nahi tha to 'Wapas' dabayein — paisa wapas Cash/Bank mein aa jayega."
                 icon={Wallet}
                 colors={['#b45309', '#7c2d12']}
                 path="/expenses"
@@ -60,6 +62,7 @@ export default function ExpenseIndex({
                 emptyHint="Kiraya, bijli, petrol — jo bhi kharcha ho, 'Nai Kharcha' se likhein."
                 canUndo={can('purchase.payment.manage')}
                 undoUrl={(r) => `/expenses/${r.id}/reverse`}
+                editUrl={(r) => `/expenses/${r.id}/edit`}
                 undoTitle={(r) => `Kharcha ${r.number} wapas karein?`}
                 undoBody={(r) =>
                     `Rs ${money(r.amount)} (${r.title}) wapas ${r.paid_from ?? 'khate'} mein aa jayenge. Record mitega nahi — "Wapas" likha rahega.`
